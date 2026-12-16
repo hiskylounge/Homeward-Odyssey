@@ -9,7 +9,7 @@ const SOFT := Color("a7bfd7")
 const WHITE := Color("f2f8ff")
 const DARK := Color("071729")
 const MENU := {
-	"home":["개별 모드 테스트", "통합 플레이    ·    8단계 예정", "환경 설정", "개발 로그", "종료"],
+	"home":["개별 모드 테스트", "통합 플레이    ·    8단계 예정", "환경 설정", "개발 로그", "패드 진단", "종료"],
 	"modes":["공통 판정 테스트", "RUN    ·    2단계 예정", "FLAPPY    ·    3단계 예정", "SHOOTING    ·    4단계 예정", "뒤로"],
 	"settings":["화면 모드","창 해상도","FPS 표시","뒤로"],
 	"setup":["스테이지", "테스트 시작", "뒤로"],
@@ -18,6 +18,7 @@ const MENU := {
 	"log":["뒤로"]
 }
 const TITLES := {"home":"HOMEWARD","modes":"개별 모드 테스트","settings":"환경 설정","setup":"공통 판정 테스트","log":"개발 로그","pause":"일시정지","result":"테스트 결과"}
+var probe := preload("res://debug/pad_probe.gd").new()
 var page := "home"
 var index := 0
 var scenario := 0
@@ -50,8 +51,12 @@ func _ready():
 	settings.apply(get_window(),false)
 	journal.record("시작  /  %s  /  패드 %d대" % [Engine.get_architecture_name(),Input.get_connected_joypads().size()])
 	Input.joy_connection_changed.connect(_device)
+	if "--probe" in OS.get_cmdline_user_args():
+		open_probe()
 
 func _device(id:int, connected:bool):
+	if page=="probe":
+		probe.reset(id if connected else -1)
 	stick = Vector2.ZERO
 	journal.record("패드 %d  %s" % [id,Input.get_joy_name(id) if connected else "연결 종료"])
 
@@ -88,6 +93,23 @@ func _finish(result:Dictionary):
 	go("result")
 
 func _input(e:InputEvent):
+	if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_F2 and page=="home":
+		open_probe()
+		return
+	if page=="probe":
+		if e is InputEventKey and e.pressed and e.keycode in [KEY_ESCAPE,KEY_ENTER]:
+			go("home",4)
+		elif e is InputEventJoypadButton or e is InputEventJoypadMotion:
+			if e.device!=probe.device:
+				if not e is InputEventJoypadButton or not e.pressed:
+					return
+				probe.reset(e.device)
+			if e is InputEventJoypadButton and e.pressed and e.button_index==JOY_BUTTON_BACK:
+				go("home",4)
+				return
+			if probe.receive(e,Controls.nintendo(e.device))>=0:
+				journal.record("패드 %d  %s" % [e.device,probe.last])
+		return
 	var cmd := Controls.command(e,page=="play")
 	if e is InputEventJoypadMotion:
 		if e.axis not in [JOY_AXIS_LEFT_X,JOY_AXIS_LEFT_Y]:
@@ -129,7 +151,7 @@ func handle(cmd:String):
 	elif cmd=="back" or (cmd=="pause" and page=="pause"):
 		match page:
 			"pause": resume()
-			"home": index=4
+			"home": index=5
 			"setup","result": go("modes")
 			"settings": go("home",2)
 			"log": go("home",3)
@@ -169,7 +191,8 @@ func choose():
 				1: notice("통합 플레이는 8단계에서 연결합니다.")
 				2: go("settings")
 				3: go("log")
-				4: get_tree().quit()
+				4: open_probe()
+				5: get_tree().quit()
 		"modes":
 			if index==0: go("setup",1)
 			elif index==4: go("home")
@@ -204,8 +227,11 @@ func _draw():
 	label(112,86,"H O    /    0 1     +     SYSTEM TEST",22,ICE,true)
 	if settings.show_fps:
 		label(1600,86,"%d FPS" % Engine.get_frames_per_second(),23,WHITE,true)
-	label(1750,86,"v0.1",23,SOFT)
+	label(1750,86,"v0.1.1",23,SOFT)
 	box(112,122,1696,2,Color("a1cce134"))
+	if page=="probe":
+		draw_probe()
+		return
 	if page=="play":
 		draw_play()
 	else:
@@ -217,10 +243,10 @@ func _draw():
 		help="Space / A  모의 피격       Esc / +  일시정지       F11  화면 모드"
 	label(112,1021,help,25,SOFT)
 	if hint_time>0:
-		label(115,922,hint,26,ICE)
+		label(115,937,hint,26,ICE)
 
 func draw_menu():
-	var y := 440
+	var y := 402
 	if page=="home":
 		label(105,269,"HOMEWARD",101,WHITE,true)
 		label(106,368,"ODYSSEY",101,ICE,true)
@@ -260,7 +286,7 @@ func draw_menu():
 		label(144,y+48,row,29,ink)
 		if value!="": label(500,y+48,value,28,ink)
 		if selected: label(850,y+48,"›",37,DARK,true)
-		y+=85
+		y+=82
 
 func draw_play():
 	var t := clock.elapsed/1e6
@@ -274,3 +300,32 @@ func draw_play():
 	ship(Vector2(208+clock.progress()*1480,735+sin(elapsed_ui*2)*7))
 	box(112,819,1696,10,Color("365270"))
 	box(112,819,1696*clock.progress(),10,ICE)
+
+func open_probe():
+	var ids:=Input.get_connected_joypads()
+	probe.reset(-1 if ids.is_empty() else ids[0])
+	journal.record("패드 진단  %s  /  %d대" % [Engine.get_architecture_name(),ids.size()])
+	go("probe")
+
+func draw_probe():
+	label(108,242,"패드 진단",56,WHITE,true)
+	var id:=probe.device
+	var ids:=Input.get_connected_joypads()
+	if not id in ids and not ids.is_empty():
+		probe.reset(ids[0])
+		id=probe.device
+	var name:="인식된 패드가 없습니다. 패드 연결을 확인하세요."
+	if id in ids:
+		name=Input.get_joy_name(id)+("   /   Nintendo" if Controls.nintendo(id) else "   /   표준")
+	label(112,320,name,30,ICE)
+	label(112,385,"입력 확인   %d / 11      ·      %s" % [probe.seen.size(),probe.last],27,WHITE)
+	for i in probe.NAMES.size():
+		var column:=0 if i<3 else (1 if i<7 else 2)
+		var row:=i if i<3 else (i-3)%4
+		var x:=112+column*350
+		var y:=442+row*95
+		box(x,y,325,78,ICE if probe.seen.has(i) else Color("132942ee"))
+		label(x+23,y+51,probe.NAMES[i],29,DARK if probe.seen.has(i) else WHITE)
+	label(112,858,"A → 확인 / 액션     B → 취소     + → 일시정지",27,WHITE)
+	label(112,908,"십자키와 왼쪽 스틱을 각각 네 방향으로 움직이세요.",25,SOFT)
+	label(112,1018,"Esc / Enter / 패드 −   뒤로          %s     ·     연결 %d대" % [Engine.get_architecture_name(),ids.size()],25,SOFT)

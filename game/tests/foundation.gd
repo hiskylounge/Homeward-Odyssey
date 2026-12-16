@@ -93,5 +93,24 @@ func run():
 	view._input(axis)
 	view._input(axis)
 	check(view.index==2,"stick latch")
+	view.open_probe()
+	check(view.page=="probe","open controller diagnostics")
+	for button in [JOY_BUTTON_B,JOY_BUTTON_A,JOY_BUTTON_START,JOY_BUTTON_DPAD_UP,JOY_BUTTON_DPAD_DOWN,JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_RIGHT]:
+		pad.button_index=button
+		view.probe.receive(pad,true)
+	for a in [JOY_AXIS_LEFT_X,JOY_AXIS_LEFT_Y]:
+		axis.axis=a
+		for direction in [-1.0,1.0]:
+			axis.axis_value=0
+			view.probe.receive(axis,true)
+			axis.axis_value=direction
+			view.probe.receive(axis,true)
+	check(view.probe.seen.size()==11,"all probe slots")
+	view.probe.reset(-1)
+	check(view.probe.seen.is_empty(),"reset diagnostics")
+	ev.echo=false
+	ev.keycode=KEY_ESCAPE
+	view._input(ev)
+	check(view.page=="home" and view.index==4,"exit diagnostics")
 	print("CHECKS=",checks," FAILED=",failures)
 	quit(1 if failures else 0)

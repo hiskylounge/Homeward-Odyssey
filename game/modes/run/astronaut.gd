@@ -16,7 +16,7 @@ var gap := 0.0
 func pose(sim, debug:bool):
 	position = Vector2(576,972-sim.y/sim.zoom_out)
 	scale = Vector2.ONE/sim.zoom_out
-	phase = sim.clock.elapsed/1e6 * (12.0 if sim.zoom_out == 1.0 else 15.0)*TAU/8
+	phase = sim.clock.elapsed/1e6 * (15.0 if sim.is_fast else 12.0)*TAU/8
 	active = sim.clock.elapsed >= 0
 	airborne = sim.jumps
 	vertical = sim.vy

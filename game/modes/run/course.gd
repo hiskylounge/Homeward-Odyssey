@@ -7,7 +7,7 @@ extends Resource
 @export_range(1,500) var jump_height := 270.0
 @export_range(0.1,1.5) var apex_seconds := 0.6
 @export_range(1,3) var fall_ratio := 1.5
-@export_range(1,3.5) var fast_view := 1.4
+@export_range(1,3.5) var base_view := 1.4
 @export var capsule_size := Vector2(60,120)
 @export var foot_gap := 8.0
 

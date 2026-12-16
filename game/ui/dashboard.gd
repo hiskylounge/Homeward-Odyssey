@@ -258,7 +258,7 @@ func _draw():
 	label(112,86,"H O    /    0 2     +     RUN LAB",22,ICE,true)
 	if settings.show_fps:
 		label(1600,86,"%d FPS" % Engine.get_frames_per_second(),23,WHITE,true)
-	label(1750,86,"v0.2.0",23,SOFT)
+	label(1750,86,"v"+str(ProjectSettings.get_setting("application/config/version")),23,SOFT)
 	box(112,122,1696,2,Color("a1cce134"))
 	if page=="probe":
 		draw_probe()

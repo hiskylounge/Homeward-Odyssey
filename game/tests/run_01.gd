@@ -33,7 +33,7 @@ func run():
 		for fast in [false,true]:
 			var m := Sim.new(DATA,fast)
 			var speed := 960 if fast else 600
-			check(m.speed==speed and m.zoom_out==(1.4 if fast else 1.0),"type")
+			check(m.speed==speed and m.is_fast==fast and m.zoom_out==1.4,"shared view")
 			for i in hz*3-1: m.step()
 			check(not m.press() and m.x==0,"no buffering")
 			m.step()
@@ -88,6 +88,10 @@ func run():
 	for i in 36: lab.tick(1./60)
 	key(view,KEY_F3)
 	check(lab.inspect and lab.sim.y==270,"inspector")
+	var normal_pos:Vector2 = lab.runner.position
+	var normal_scale:Vector2 = lab.runner.scale
+	check(normal_scale.is_equal_approx(Vector2.ONE/1.4),"normal framing")
+	check(is_equal_approx(lab.runner.phase,lab.sim.clock.elapsed/1e6*12*TAU/8),"normal cadence")
 	if render: await capture("air")
 	key(view,KEY_ESCAPE)
 	var snap = lab.sim.sample()
@@ -110,7 +114,12 @@ func run():
 	key(view,KEY_DOWN)
 	key(view,KEY_ENTER)
 	check(lab.sim.speed==960 and lab.sim.tick==0,"fresh fast")
-	for i in 3800: lab.tick(1./60)
+	for i in 180: lab.tick(1./60)
+	key(view,KEY_SPACE)
+	for i in 36: lab.tick(1./60)
+	check(lab.runner.position.is_equal_approx(normal_pos) and lab.runner.scale==normal_scale,"same framing at apex")
+	check(is_equal_approx(lab.runner.phase,lab.sim.clock.elapsed/1e6*15*TAU/8),"fast cadence")
+	for i in 3584: lab.tick(1./60)
 	check(lab.sim.clock.result.success and lab.sim.x==57600,"complete")
 	if render: await capture("done")
 	key(view,KEY_ENTER)

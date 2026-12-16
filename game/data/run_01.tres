@@ -11,6 +11,6 @@ fast_ratio = 1.6
 jump_height = 270.0
 apex_seconds = 0.6
 fall_ratio = 1.5
-fast_view = 1.4
+base_view = 1.4
 capsule_size = Vector2(60, 120)
 foot_gap = 8.0

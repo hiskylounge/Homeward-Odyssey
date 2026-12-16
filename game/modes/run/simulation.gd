@@ -7,6 +7,7 @@ var course: Course
 var clock: Clock
 var speed: float
 var zoom_out: float
+var is_fast: bool
 var x := 0.0
 var y := 0.0
 var vy := 0.0
@@ -27,7 +28,8 @@ func _init(data:Course, fast:bool):
 	rules.target_seconds = data.target_seconds
 	clock = Clock.new(data.stage_id + ("_FAST" if fast else "_NORMAL"),rules)
 	speed = data.base_speed * (data.fast_ratio if fast else 1.0)
-	zoom_out = data.fast_view if fast else 1.0
+	is_fast = fast
+	zoom_out = data.base_view
 
 func sample() -> Dictionary:
 	return {"tick":tick,"us":clock.elapsed,"x":x,"height":y,"vy":vy,"jumps":jumps}

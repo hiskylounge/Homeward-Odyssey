@@ -1,16 +1,23 @@
 extends RefCounted
-## Positions in world pixels. Positive y points up from the flat surface.
+## Positive Y is up. The same solver runs in the lab and automated route tests.
 const Clock = preload("res://modes/common/action_clock.gd")
 const Course = preload("res://modes/run/course.gd")
+const Track = preload("res://modes/run/track.gd")
+const Camera = preload("res://modes/run/framing.gd")
 const COMMON = preload("res://data/common.tres")
 var course: Course
 var clock: Clock
+var track: Track
+var camera := Camera.new()
 var speed: float
 var zoom_out: float
 var is_fast: bool
 var x := 0.0
 var y := 0.0
+var vx := 0.0
 var vy := 0.0
+var extra := 0.0
+var angle := 0.0
 var jumps := 0
 var counts := [0,0]
 var peak := 0.0
@@ -19,72 +26,277 @@ var events: Array[Dictionary] = []
 var history: Array[Dictionary] = []
 var trail := PackedVector2Array()
 var launch_us := 0
+var origin_y := 0.0
 var launch_y := 0.0
 var landed_us := -1
+var air := false
+var auto := false
+var coyote_end := -1.0
+var part := 0
+var now := 0.0
+var fail := ""
+var auto_count := 0
+var flight_start := 0.0
+var initial_v := 0.0
 
-func _init(data:Course, fast:bool):
+static func route(id:String,fast:bool) -> Track:
+	var data:Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/routes.json"))
+	return Track.new(data[id+("_FAST" if fast else "_NORMAL")])
+
+func _init(data:Course, fast:bool, field:Track=null, cap:=0.0):
 	course = data
+	track = field
 	var rules := COMMON.duplicate()
-	rules.target_seconds = data.target_seconds
-	clock = Clock.new(data.stage_id + ("_FAST" if fast else "_NORMAL"),rules)
+	rules.target_seconds = field.seconds if field else data.target_seconds
+	clock = Clock.new((field.label if field else data.stage_id) + ("_FAST" if fast else "_NORMAL"),rules)
 	speed = data.base_speed * (data.fast_ratio if fast else 1.0)
+	vx = speed
 	is_fast = fast
 	zoom_out = data.base_view
+	camera.limit = cap if cap>0 else data.view_limit
 
 func sample() -> Dictionary:
-	return {"tick":tick,"us":clock.elapsed,"x":x,"height":y,"vy":vy,"jumps":jumps}
+	return {"tick":tick,"us":clock.elapsed if clock.elapsed<0 else roundi(now*1e6),
+		"x":x,"height":y,"vx":vx,"vy":vy,"jumps":jumps,"air":air,"auto":auto,"extra":extra,
+		"angle":rad_to_deg(angle),"terrain":part+1,"base":camera.base,"zoom":zoom_out,
+		"counts":counts.duplicate(),"auto_count":auto_count,"peak":peak,"landed_us":landed_us,
+		"launch_y":launch_y,"launch_us":launch_us,"initial_v":initial_v,"lock":camera.locked,"coyote_end":coyote_end}
 
 func mark(kind:String):
 	var entry := sample()
 	entry.event = kind
 	events.append(entry)
 
+func available() -> int:
+	if auto or jumps>=2: return 0
+	if not air or (jumps==0 and now<=coyote_end+1e-10): return 2
+	return 1
+
+func begin_flight(v:float):
+	if not air:
+		trail.clear()
+		origin_y=y
+	trail.append(Vector2(x,y))
+	air = true
+	launch_us = roundi(now*1e6)
+	flight_start = now
+	launch_y = y
+	initial_v = v
+	vy = v
+
 func press() -> bool:
-	if clock.paused or not clock.result.is_empty():
-		return false
-	if clock.elapsed < 0 or jumps == 2:
+	if clock.paused or not clock.result.is_empty(): return false
+	var left := available()
+	if clock.elapsed < 0 or left==0:
 		mark("countdown_ignored" if clock.elapsed < 0 else "spent")
 		return false
-	if jumps == 0:
-		trail.clear()
-		trail.append(Vector2(x,y))
-	counts[jumps] += 1
-	jumps += 1
-	launch_us = clock.elapsed
-	launch_y = y
-	vy = course.launch_speed()
-	mark("jump" if jumps == 1 else "double")
+	if left==2:
+		var adjust := -course.slope_adjust*clampf(rad_to_deg(angle)/course.slope_limit,-1,1)
+		vx = speed*clampf(1.0+extra+adjust,.90,1.50)
+	jumps = 3-left
+	counts[jumps-1] += 1
+	var bonus := course.jump_bonus*extra/course.max_extra
+	begin_flight(course.launch_speed()*sqrt(1.0+bonus))
+	mark("jump" if jumps==1 else "double")
 	return true
 
-# Evaluate each jump from its launch state, including the terminal-speed segment.
+func ballistic(v:float,t:float) -> float:
+	var terminal := course.launch_speed()*course.fall_ratio
+	var u := minf(t,(v+terminal)/course.gravity())
+	return v*u - .5*course.gravity()*u*u - terminal*(t-u)
+
 func height_after(seconds:float) -> float:
-	var v := course.launch_speed()
-	var t := minf(seconds,course.apex_seconds * (1.0 + course.fall_ratio))
-	return launch_y + v*t - 0.5*course.gravity()*t*t - v*course.fall_ratio*(seconds-t)
+	return launch_y+ballistic(initial_v,seconds)
+
+func can_launch() -> bool:
+	if angle<=0 or extra<course.takeoff_fraction*course.max_extra: return false
+	var v := vx*tan(angle)
+	var lip := track.parts[part]
+	if lip.change>=0 and x<lip.right-1e-8: return false
+	# Compare the unpowered tangent trajectory against the actual upcoming ground.
+	var n := ceili(course.flight_min*240)
+	for j in range(1,n+1):
+		var t := j*course.flight_min/n
+		var at := x+vx*t
+		var s := track.parts[track.index(at)]
+		if at<=s.right and y+ballistic(v,t)<=s.height(at)+1e-8:
+			return false
+	return true
+
+func ground(dt:float):
+	if not track:
+		now+=dt
+		x=speed*now
+		return
+	var s := track.parts[part]
+	angle = s.angle(x)
+	if angle<0:
+		extra = maxf(extra,minf(course.max_extra,1.0/cos(angle)-1.0))
+	vx = speed*(1.0+extra)*cos(angle)
+	if can_launch():
+		auto = true
+		auto_count+=1
+		begin_flight(vx*tan(angle))
+		mark("auto")
+		return
+	if x>=s.right-1e-8 and part+1<track.parts.size():
+		if s.gap>0 or s.rise<0:
+			coyote_end=now+course.coyote_seconds
+			begin_flight(0.0)
+			mark("fall")
+		elif s.rise>0:
+			fail="STEP_SIDE_HIT"
+		else:
+			part+=1
+		return
+	var decay := 0.0
+	if angle>=0:
+		decay=course.max_extra/course.decay_seconds*(1.0+rad_to_deg(angle)/course.slope_limit)
+	var mid := s.angle(x+vx*dt*.5)
+	var horizontal := speed*(1+maxf(0,extra-decay*dt*.5))*cos(mid)
+	var used := minf(dt,(s.right-x)/horizontal)
+	if wall_hit(used,horizontal,false): return
+	extra=maxf(0,extra-decay*used)
+	x=minf(s.right,x+horizontal*used)
+	now+=used
+	y=s.height(x)
+	angle=s.angle(x)
+	vx=speed*(1+extra)*cos(angle)
+	vy=vx*tan(angle)
+
+func altitude(t:float,dx:float,flying:bool) -> float:
+	return height_after(now+t-flight_start) if flying else track.parts[part].height(x+dx*t)
+
+func clearance_squared(edge:float,top:float,t:float,dx:float,flying:bool) -> float:
+	var h := altitude(t,dx,flying)
+	var dist := edge-x-dx*t
+	if dist<=1e-8 and h<top-1e-8: return -1.0
+	var r := course.capsule_size.x*.5
+	var v := maxf(0,h+course.foot_gap+r-top)
+	return dist*dist+v*v-r*r
+
+# Vertical faces use the rounded bottom of the capsule and the foot crossing.
+func wall_hit(dt:float,dx:float,flying:bool) -> bool:
+	if not track: return false
+	var s := track.parts[part]
+	if s.gap==0 and s.rise<=0: return false
+	var edge := s.right+s.gap
+	if edge-x>course.capsule_size.x*.5+dt*dx: return false
+	var hi := minf(dt,maxf(0,(edge-x)/dx))
+	var top := s.end+s.rise
+	if clearance_squared(edge,top,hi,dx,flying)>0:
+		# The rising capsule can brush a corner between two clear endpoints.
+		if not flying or vy<=0 or y+course.foot_gap>top: return false
+		var a := 0.0
+		var b := hi
+		for j in 24:
+			var u := lerpf(a,b,1.0/3)
+			var v := lerpf(a,b,2.0/3)
+			if clearance_squared(edge,top,u,dx,true)<clearance_squared(edge,top,v,dx,true): b=v
+			else: a=u
+		hi=(a+b)*.5
+		if clearance_squared(edge,top,hi,dx,true)>0: return false
+	var lo := 0.0
+	for i in 26:
+		var mid := (lo+hi)*.5
+		if clearance_squared(edge,top,mid,dx,flying)<=0: hi=mid
+		else: lo=mid
+	y=altitude(hi,dx,flying)
+	x+=dx*hi
+	now+=hi
+	fail="CLIFF_SIDE_HIT" if s.gap>0 else "STEP_SIDE_HIT"
+	return true
+
+func fly(dt:float):
+	var s := track.parts[part] if track else null
+	if s and x>=s.right+s.gap-1e-8 and part+1<track.parts.size():
+		part+=1
+		s=track.parts[part]
+		if absf(y-s.start)<1e-7 and vy<=vx*s.grade:
+			land(s)
+			return
+	var used := dt
+	if s:
+		var edge := s.right if x<s.right-1e-8 else s.right+s.gap
+		used=minf(used,(edge-x)/vx)
+	var h := height_after(now+used-flight_start)
+	var at := x+used*vx
+	var landing := not s or (at<=s.right+1e-8 and x<s.right-1e-8)
+	if landing and h<=(s.height(at) if s else 0.0)+1e-8:
+		var lo := 0.0
+		var hi := used
+		for i in 25:
+			var mid := (lo+hi)*.5
+			var floor_h := s.height(x+vx*mid) if s else 0.0
+			if height_after(now+mid-flight_start)>floor_h: lo=mid
+			else: hi=mid
+		if wall_hit(hi,vx,true): return
+		now+=hi
+		x+=vx*hi
+		land(s)
+		return
+	var bottom := camera.base-108*zoom_out-course.avatar_height
+	var falling := camera.locked>=0 and h<bottom
+	if falling:
+		var lo := 0.0
+		for i in 25:
+			var mid := (lo+used)*.5
+			if height_after(now+mid-flight_start)<bottom: used=mid
+			else: lo=mid
+	if wall_hit(used,vx,true): return
+	now=snappedf(now+used,1e-12)
+	x+=vx*used
+	y=height_after(now-flight_start)
+	vy=maxf(-course.launch_speed()*course.fall_ratio,initial_v-course.gravity()*(now-flight_start))
+	if not track:
+		x=speed*now
+	peak=maxf(peak,y-origin_y if track else y)
+	if falling: fail="CLIFF_FALL"
+
+func land(s:Track.Strip):
+	air=false
+	auto=false
+	jumps=0
+	coyote_end=-1
+	angle=s.angle(x) if s else 0.0
+	y=s.height(x) if s else 0.0
+	vy=0
+	vx=speed*(1+extra)*cos(angle)
+	landed_us=roundi(now*1e6)
+	trail.append(Vector2(x,y))
+	mark("land")
 
 func step():
-	if clock.paused or not clock.result.is_empty():
-		return
+	if clock.paused or not clock.result.is_empty(): return
 	var hz := Engine.physics_ticks_per_second
-	var dt := roundi((tick+1)*1e6/hz) - roundi(tick*1e6/hz)
-	tick += 1
-	var end_us := mini(clock.elapsed + dt,clock.target)
-	if end_us >= 0:
-		x = speed * end_us / 1e6
-		if jumps > 0:
-			var seconds := (end_us-launch_us)/1e6
-			y = height_after(seconds)
-			vy = maxf(-course.launch_speed()*course.fall_ratio,course.launch_speed()-course.gravity()*seconds)
-			peak = maxf(peak,y)
-			if y <= 0.0000001:
-				y = 0
-				vy = 0
-				jumps = 0
-				landed_us = end_us
-			trail.append(Vector2(x,y))
-	clock.advance(dt)
-	if landed_us >= 0 and clock.elapsed == landed_us:
-		mark("land")
+	var dt := roundi((tick+1)*1e6/hz)-roundi(tick*1e6/hz)
+	tick+=1
+	var stop := mini(clock.elapsed+dt,clock.target)/1e6
+	var iterations := 0
+	while now<stop-1e-11 and fail.is_empty():
+		var span := minf(stop-now,1.0/240)
+		if air: fly(span)
+		else: ground(span)
+		iterations+=1
+		if iterations>32:
+			push_error("Degenerate terrain at %.6f" % x)
+			clock.paused=true
+			return
+	if fail.is_empty() and stop>=0:
+		now=stop
+		if not track:
+			x=speed*now
+			if air:
+				var age := (roundi(now*1e6)-launch_us)/1e6
+				y=height_after(age)
+				vy=maxf(-course.launch_speed()*course.fall_ratio,initial_v-course.gravity()*age)
+	if air: trail.append(Vector2(x,y))
+	var hit := -1
+	if not fail.is_empty():
+		hit=maxi(clock.elapsed,floori(now*1e6+1e-6))
+		mark(fail)
+	clock.advance(dt,hit,fail)
+	if track and clock.elapsed>=0 and clock.result.is_empty():
+		camera.update(self,dt/1e6)
 	history.append(sample())
-	if history.size() > hz*5:
-		history.pop_front()
+	if history.size()>hz*5: history.pop_front()

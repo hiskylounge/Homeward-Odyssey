@@ -5,6 +5,17 @@ const COURSE = preload("res://data/run_01.tres")
 const TEAL := Color("65ffe3")
 const MILK := Color("fff9ec")
 const INK := Color("0c162d")
+const MapView = preload("res://modes/run/map.gd")
+var stage := 0
+var limit_index := 0
+var limits := [2.5,3.0,3.5]
+var names := ["01   평지","02   경사와 관성","03   단차와 절벽"]
+var descriptions := ["기본 점프와 이단 점프를 연습합니다.   /   60초","입력 없이 달리며 자동 도약을 확인하세요.   /   60초","단차와 절벽을 넘으세요. 긴 절벽은 이단 점프가 필요해요.   /   75초"]
+var map_open := false
+var map_section := -1
+var was_paused := false
+var live:Sim
+var cursor := 0
 var sim:Sim
 var runner := Runner.new()
 var sky := ShaderMaterial.new()
@@ -34,7 +45,9 @@ func start(high:bool):
 	fast = high
 	fx.clear()
 	seen_events = 0
-	sim = Sim.new(COURSE,fast)
+	map_open=false
+	var field := Sim.route("RUN_0%d" % (stage+1),fast) if stage else null
+	sim = Sim.new(COURSE,fast,field,limits[limit_index])
 	done_age = 0
 	selected = 0
 	message_left = 0
@@ -57,13 +70,14 @@ func refresh():
 	queue_redraw()
 
 func tick(delta:float):
+	if live: return
 	message_left -= delta
 	if not sim.clock.result.is_empty():
 		done_age += delta
 	if not sim.clock.paused and sim.clock.result.is_empty():
 		sim.step()
 		if not sim.clock.result.is_empty():
-			board.journal.record("%s  완료  /  일반 %d회  이단 %d회" % [sim.clock.stage_id,sim.counts[0],sim.counts[1]])
+			board.journal.record("%s  %s  /  일반 %d회  이단 %d회" % [sim.clock.stage_id,sim.fail if sim.fail else "완료",sim.counts[0],sim.counts[1]])
 			selected = 0
 	refresh()
 
@@ -72,6 +86,17 @@ func exit_lab():
 	board.go("run_setup",1)
 
 func command(cmd:String):
+	if live:
+		if cmd in ["pause","back"]: review()
+		elif cmd in ["left","right","up","down"]:
+			seek_frame(cursor+int({"left":-1,"right":1,"up":30,"down":-30}[cmd]))
+		return
+	if map_open:
+		if cmd in ["back","pause"]:
+			toggle_map()
+		elif cmd in ["left","right","ok"]:
+			map_section=wrapi(map_section+(-1 if cmd=="left" else 1),-1,MapView.sections(sim))
+		return
 	if sim.clock.paused or not sim.clock.result.is_empty():
 		if cmd in ["up","down"]:
 			selected = 1-selected
@@ -95,8 +120,69 @@ func command(cmd:String):
 		sim.mark("pause")
 	refresh()
 
+func toggle_map():
+	if not sim.track: return
+	map_open=not map_open
+	if map_open:
+		was_paused=sim.clock.paused
+		sim.clock.paused=true
+		map_section=-1
+	else:
+		sim.clock.paused=was_paused
+	refresh()
+
+# Browse recorded physics frames on a detached simulation.
+func review():
+	if live:
+		sim=live
+		live=null
+		refresh()
+	elif not map_open and not sim.history.is_empty():
+		live=sim
+		sim=Sim.new(COURSE,fast,live.track,live.camera.limit)
+		message_left=0
+		seek_frame(live.history.size()-1)
+
+func seek_frame(index:int):
+	cursor=clampi(index,0,live.history.size()-1)
+	var f := live.history[cursor]
+	for k in ["x","vx","vy","air","auto","extra","jumps","counts","peak","auto_count","coyote_end","landed_us","launch_y","launch_us","initial_v"]:
+		sim.set(k,f[k])
+	sim.y=f.height
+	sim.angle=deg_to_rad(f.angle)
+	sim.part=f.terrain-1
+	sim.camera.base=f.base
+	sim.camera.locked=f.lock
+	sim.zoom_out=f.zoom
+	sim.clock.elapsed=f.us
+	sim.now=f.us/1e6
+	sim.events.clear()
+	for e in live.events:
+		if e.us<=f.us: sim.events.append(e)
+	sim.trail.clear()
+	for i in range(cursor,-1,-1):
+		var pt := live.history[i]
+		if not pt.air: break
+		sim.trail.append(Vector2(pt.x,pt.height))
+	runner.pose(sim,inspect)
+	runner.show()
+	sky.set_shader_parameter("travel",sim.x)
+	queue_redraw()
+
 func shortcut(key:int):
+	if key==KEY_F6:
+		review()
+		return
+	if live: return
 	match key:
+		KEY_F8:
+			toggle_map()
+		KEY_F10:
+			if sim.track:
+				if not map_open: toggle_map()
+				var ok := await MapView.save(self,sim,map_section)
+				message="지도 PNG 저장 완료   ·   RUN" if ok else "지도 저장 실패"
+				message_left=2.5
 		KEY_F3:
 			inspect = not inspect
 			refresh()
@@ -111,7 +197,7 @@ func save_report():
 		var f := FileAccess.open(path+".json",FileAccess.WRITE)
 		if f:
 			f.store_string(JSON.stringify({"version":ProjectSettings.get_setting("application/config/version"),
-				"stage_id":sim.clock.stage_id,"speed":sim.speed,"target_us":sim.clock.target,
+				"view_limit":sim.camera.limit,"stage_id":sim.clock.stage_id,"speed":sim.speed,"target_us":sim.clock.target,
 				"hz":Engine.physics_ticks_per_second,"state":sim.sample(),"events":sim.events,
 				"last_5s":sim.history,"result":sim.clock.result}, "  "))
 			f.close()
@@ -138,7 +224,7 @@ func center(y:float,s:String,size:int,ink:=MILK):
 
 # Three repeating ridgelines, with coordinates independent of the simulation.
 func ridge(layer:int,base:float,depth:float,stride:float,rate:float,tint:Color):
-	var offset := sim.x*rate/sim.zoom_out
+	var offset := sim.x*rate/sim.course.base_view
 	var first := floori(offset/stride)
 	var p := Vector2.ZERO
 	for j in range(0,ceili(1920/stride)+2):
@@ -158,6 +244,9 @@ func terrain():
 	ridge(0,867,310,88,.115,Color("625682"))
 	ridge(1,926,232,76,.27,Color("393960"))
 	ridge(2,1005,177,52,.55,Color("232747"))
+	if sim.track:
+		surface()
+		return
 	draw_rect(Rect2(0,972,1920,108),Color("181a33"))
 	draw_rect(Rect2(0,972,1920,22/sim.zoom_out),Color("936774"))
 	draw_line(Vector2(0,974),Vector2(1920,974),Color("ffcb9e"),5)
@@ -177,6 +266,69 @@ func terrain():
 	draw_circle(Vector2.ZERO,43*clampf(1-sim.y/1000,.4,1)/sim.zoom_out,Color("080e2199"),true,-1,true)
 	draw_set_transform(Vector2.ZERO)
 
+func world(at:float,height:float) -> Vector2:
+	return Vector2(576+(at-sim.x)/sim.zoom_out,972-(height-sim.camera.base)/sim.zoom_out)
+
+func surface():
+	var low := sim.x-600*sim.zoom_out
+	var high := sim.x+1380*sim.zoom_out
+	for i in range(sim.track.index(low),sim.track.parts.size()):
+		var s := sim.track.parts[i]
+		if s.left>high: break
+		var l := low if i==0 else maxf(low,s.left)
+		var r := minf(high,s.right)
+		if l>=r: continue
+		var line := PackedVector2Array()
+		var n := maxi(1,ceili((r-l)/15)) if s.change!=0 else 1
+		for j in range(n+1):
+			var at := lerpf(l,r,float(j)/n)
+			line.append(world(at,s.height(at)))
+		var poly := line.duplicate()
+		var bottom := maxf(1150,maxf(line[0].y,line[-1].y)+120)
+		poly.append(Vector2(line[-1].x,bottom))
+		poly.append(Vector2(line[0].x,bottom))
+		draw_colored_polygon(poly,Color("171a32"))
+		var band := line.duplicate()
+		for j in range(n,-1,-1):
+			band.append(line[j]+Vector2.DOWN*(32/sim.zoom_out))
+		draw_colored_polygon(band,Color("815469"))
+		var step := 94.0
+		for j in range(ceili(l/step),floori(r/step)):
+			var a := world(j*step,s.height(j*step))
+			var b := world((j+1)*step,s.height((j+1)*step))
+			var base := a.lerp(b,.3+.16*sin(j*3.5))+Vector2(0,48+19*sin(j))
+			draw_colored_polygon(PackedVector2Array([a,b,base]),Color("563e57"))
+			draw_line(base+Vector2(12,24),base+Vector2(36,20),Color("39304c"),4)
+		draw_polyline(line,Color("ffd5a5"),5,true)
+		if s.gap>0 or s.rise!=0:
+			var lip := world(s.right,s.end)
+			var far := world(s.right+s.gap,s.end+s.rise)
+			var color := Color("ffab79")
+			draw_line(lip,Vector2(lip.x,1150) if s.gap else far,color,4)
+			draw_circle(lip,5,color)
+			if s.gap>0: draw_line(far,Vector2(far.x,1150),color,4)
+			if inspect:
+				var info := ("GAP %d" % s.gap) if s.gap else ("STEP %+.0f" % s.rise)
+				caption(lip.x-100,lip.y-38,info,21,color)
+		if inspect and s.left>=low:
+			var start := world(s.left,s.start)
+			draw_circle(start,4,TEAL)
+			caption(start.x+4,start.y+49,"T%02d" % (i+1),18,TEAL)
+	if sim.extra>0.0:
+		var power := sim.extra/sim.course.max_extra
+		for j in 3:
+			var a := runner.position+Vector2(-36,-42-19*j)/sim.zoom_out
+			draw_line(a,a+Vector2(-power*(84+j*17),0),Color(TEAL,.65*power),3,true)
+
+func icons_at(a:Vector2):
+	var left := sim.available()
+	for i in maxi(left,1):
+		var icon := a+Vector2(0 if left<2 else i*25-12,-151.2/sim.zoom_out-27)
+		var diamond := PackedVector2Array([icon+Vector2(0,-10),icon+Vector2(10,0),icon+Vector2(0,10),icon+Vector2(-10,0),icon+Vector2(0,-10)])
+		draw_polyline(diamond,INK,6,true)
+		if left>0: draw_colored_polygon(diamond,TEAL)
+		draw_polyline(diamond,MILK,2,true)
+
 func particles():
 	for e in fx:
 		var double_jump:bool = e.event=="double"
@@ -184,7 +336,7 @@ func particles():
 		var f:float = (sim.clock.elapsed-e.us)/1e6/life
 		if f>=1:
 			continue
-		var center_point := Vector2(576,972)+Vector2(e.x-sim.x,-e.height)/sim.zoom_out
+		var center_point := world(e.x,e.height)
 		var ink := Color(TEAL if double_jump else Color("ffd6b0"),1-f)
 		for i in 10:
 			var x := (i/4.5-1)*(55 if double_jump else 40)
@@ -192,65 +344,68 @@ func particles():
 			draw_circle(center_point+Vector2(x,y)*sqrt(f)/sim.zoom_out,4.5*(1-f),ink)
 
 func diagnostics():
-	var origin := Vector2(576,972)
+	var origin := world(sim.x,0)
 	if sim.trail.size()>1:
 		var pts := PackedVector2Array()
 		for point in sim.trail:
 			pts.append(origin+Vector2(point.x-sim.x,-point.y)/sim.zoom_out)
 		draw_polyline(pts,TEAL,3,true)
-	if sim.jumps:
+	if sim.air:
 		var prev := runner.position
 		for i in range(1,61):
 			var h := sim.height_after((sim.clock.elapsed-sim.launch_us)/1e6+i*.04)
-			var next := origin+Vector2(i*.04*sim.speed,-maxf(0,h))/sim.zoom_out
+			var at := sim.x+i*.04*sim.vx
+			var ground := 0.0
+			if sim.track:
+				var s := sim.track.parts[sim.track.index(at)]
+				ground=s.height(at) if at<=s.right else -INF
+			var next := world(at,maxf(ground,h))
 			draw_dashed_line(prev,next,Color("ffd58c"),3,9)
 			prev = next
-			if h<=0:
+			if h<=ground:
 				break
-	draw_rect(Rect2(42,42,474,267),Color("0b172cdd"))
+	draw_rect(Rect2(42,42,487,398),Color("0b172cdd"))
 	caption(65,86,sim.clock.stage_id+"    /    %.3f s" % (sim.clock.elapsed/1e6),25,TEAL)
-	caption(65,132,"거리  %.1f px    속도  %.0f" % [sim.x,sim.speed],25)
+	caption(65,132,"거리  %.1f px    속도  %.0f" % [sim.x,sim.vx],25)
 	caption(65,177,"높이  %.1f px    수직  %+.1f" % [sim.y,sim.vy],25)
 	caption(65,222,"점프  %d    이단  %d    최고  %.1f" % [sim.counts[0],sim.counts[1],sim.peak],25)
 	var last := "—" if sim.events.is_empty() else str(sim.events.back().event)
-	var names := {"jump":"점프","double":"이단 점프","land":"착지","spent":"횟수 소진","countdown_ignored":"시작 전 무시","pause":"정지","resume":"계속"}
-	caption(65,269,"최근 입력·상태   "+str(names.get(last,last)),24,TEAL)
+	var labels := {"auto":"자동 도약","fall":"자연 낙하","lock":"절벽 고정","unlock":"고정 해제","jump":"점프","double":"이단 점프","land":"착지","spent":"횟수 소진","countdown_ignored":"시작 전 무시","pause":"정지","resume":"계속"}
+	caption(65,269,"최근 입력·상태   "+str(labels.get(last,last)),24,TEAL)
+	caption(65,312,"관성 +%.1f%%    경사 %+.1f°" % [sim.extra*100,rad_to_deg(sim.angle)],24)
+	caption(65,356,"시야 %.2f ×   /   %s   T%02d" % [sim.zoom_out,"고정" if sim.camera.locked>=0 else "추적",sim.part+1],24)
+	caption(65,402,"자동 도약 %d회   ·   %s" % [sim.auto_count,"코요테" if sim.air and sim.available()==2 else ("공중" if sim.air else "지상")],24,TEAL)
 
 func panel(done:bool):
 	draw_rect(Rect2(0,0,1920,1080),Color("060d21ae"))
 	draw_rect(Rect2(510,211,900,658),Color("101c34f2"))
-	center(295,sim.clock.stage_id+"     /     TEST  01",28,TEAL)
-	center(409,"탐험 완료" if done else "일시정지",60)
-	center(488,"%.2f초     ·     %d%%     ·     %.0f px/s" % [maxf(0,sim.clock.elapsed/1e6),floori(sim.clock.progress()*100),sim.speed],32)
-	center(552,"점프 %d회     이단 %d회     최고 높이 %.1f px" % [sim.counts[0],sim.counts[1],sim.peak],29,TEAL)
+	center(295,sim.clock.stage_id+"     /     TEST  02",28,TEAL)
+	var reasons := {"STEP_SIDE_HIT":"단차 측면 충돌","CLIFF_SIDE_HIT":"절벽 측면 충돌","CLIFF_FALL":"낭떠러지 추락"}
+	center(409,reasons.get(sim.fail,"탐험 완료") if done else "일시정지",60)
+	center(488,"%.2f초     ·     %.2f%%     ·     %.0f px/s" % [maxf(0,sim.clock.elapsed/1e6),floori(sim.clock.progress()*10000)/100.0,sim.speed],32)
+	center(552,"점프 %d회     이단 %d회     최고 상승 %.1f px" % [sim.counts[0],sim.counts[1],sim.peak],29,TEAL)
 	for i in 2:
 		var t := ("새 테스트" if done else "계속하기") if i==0 else "RUN 설정으로"
 		draw_rect(Rect2(647,613+i*90,626,76),TEAL if selected==i else Color("253755"))
 		draw_string(board.font,Vector2(647,662+i*90),t,HORIZONTAL_ALIGNMENT_CENTER,626,30,INK if selected==i else MILK)
-	center(838,"↑ ↓   선택      Enter / A   확인      F5   기록 저장",22)
+	center(838,"↑ ↓   선택      Enter / A   확인      F5   기록 저장      F6   최근 5초",22)
 
 func _draw():
 	if sim==null:
 		return
 	terrain()
-	particles()
+	if not live: particles()
 	var t := sim.clock.elapsed/1e6
 	var a := runner.position
 	if t>=0:
 		draw_rect(Rect2(747,42,360,12),Color("819aba69"))
 		draw_rect(Rect2(747,42,360*sim.clock.progress(),12),TEAL)
 		caption(1124,59,"%d%%" % floori(sim.clock.progress()*100),28)
-		if icons and sim.jumps>0:
-			var icon := a+Vector2(0,-151.2/sim.zoom_out-27)
-			var diamond := PackedVector2Array([icon+Vector2(0,-10),icon+Vector2(10,0),icon+Vector2(0,10),icon+Vector2(-10,0),icon+Vector2(0,-10)])
-			draw_polyline(diamond,INK,6,true)
-			if sim.jumps==1:
-				draw_colored_polygon(diamond,TEAL)
-			draw_polyline(diamond,MILK,2,true)
+		if icons and sim.air: icons_at(a)
 		if t<.4:
 			center(450,"GO!",110,Color(TEAL,clampf((.4-t)/.15,0,1)))
 	else:
-		center(258,"%s     /     %d s" % [sim.clock.stage_id,COURSE.target_seconds],36,TEAL)
+		center(258,"%s     /     %d s" % [sim.clock.stage_id,sim.clock.target/1e6],36,TEAL)
 		var age := t-floorf(t)
 		center(456,str(ceili(-t)),160+roundi(32*maxf(0,1-age/.15)),Color(MILK,clampf((1-age)/.15,0,1)))
 		center(548,"Space / A   점프와 이단 점프     ·     Esc / +   일시정지",29)
@@ -261,5 +416,10 @@ func _draw():
 		caption(1750,62,"%d FPS" % Engine.get_frames_per_second(),24)
 	if sim.clock.paused or not sim.clock.result.is_empty():
 		panel(not sim.clock.result.is_empty())
+	if sim.track and t<0: center(657,"F8   지형 지도     ·     F10   지도 저장",24,TEAL)
+	if live:
+		draw_rect(Rect2(503,95,914,69),INK)
+		center(140,"기록  %.3f초     ← →  한 프레임     ↓ ↑  30프레임     F6  복귀" % t,25,TEAL)
+	if map_open: MapView.paint(self,sim,map_section,board.font)
 	if message_left>0:
 		center(140,message,25,TEAL)

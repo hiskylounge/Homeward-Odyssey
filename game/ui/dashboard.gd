@@ -10,15 +10,15 @@ const WHITE := Color("f2f8ff")
 const DARK := Color("071729")
 const MENU := {
 	"home":["개별 모드 테스트", "통합 플레이    ·    8단계 예정", "환경 설정", "개발 로그", "패드 진단", "종료"],
-	"modes":["공통 판정 테스트", "RUN    ·    01   이동과 점프", "FLAPPY    ·    3단계 예정", "SHOOTING    ·    4단계 예정", "뒤로"],
-	"run_setup":["속도 타입","테스트 시작","점프 아이콘","뒤로"],
+	"modes":["공통 판정 테스트", "RUN    ·    02   지형과 관성", "FLAPPY    ·    3단계 예정", "SHOOTING    ·    4단계 예정", "뒤로"],
+	"run_setup":["속도 타입","테스트 시작","스테이지","최대 시야","점프 아이콘","뒤로"],
 	"settings":["화면 모드","창 해상도","FPS 표시","뒤로"],
 	"setup":["스테이지", "테스트 시작", "뒤로"],
 	"pause":["계속하기","테스트 중단"],
 	"result":["테스트 목록으로"],
 	"log":["뒤로"]
 }
-const TITLES := {"run_setup":"RUN    /    01","home":"HOMEWARD","modes":"개별 모드 테스트","settings":"환경 설정","setup":"공통 판정 테스트","log":"개발 로그","pause":"일시정지","result":"테스트 결과"}
+const TITLES := {"run_setup":"RUN    /    지형 테스트","home":"HOMEWARD","modes":"개별 모드 테스트","settings":"환경 설정","setup":"공통 판정 테스트","log":"개발 로그","pause":"일시정지","result":"테스트 결과"}
 var run_lab := preload("res://modes/run/lab.gd").new()
 var probe := preload("res://debug/pad_probe.gd").new()
 var page := "home"
@@ -55,7 +55,13 @@ func _ready():
 	Input.joy_connection_changed.connect(_device)
 	add_child(run_lab)
 	run_lab.hide()
-	if "--run-normal" in OS.get_cmdline_user_args() or "--run-fast" in OS.get_cmdline_user_args():
+	if "--hills" in OS.get_cmdline_user_args() or "--hills-fast" in OS.get_cmdline_user_args():
+		run_lab.stage=1
+		run_lab.start("--hills-fast" in OS.get_cmdline_user_args())
+	elif "--terrain" in OS.get_cmdline_user_args():
+		run_lab.stage=1
+		go("run_setup",1)
+	elif "--run-normal" in OS.get_cmdline_user_args() or "--run-fast" in OS.get_cmdline_user_args():
 		run_lab.start("--run-fast" in OS.get_cmdline_user_args())
 	elif "--run" in OS.get_cmdline_user_args():
 		go("run_setup",1)
@@ -121,7 +127,7 @@ func _input(e:InputEvent):
 			if probe.receive(e,Controls.nintendo(e.device))>=0:
 				journal.record("패드 %d  %s" % [e.device,probe.last])
 		return
-	if page=="run" and e is InputEventKey and e.pressed and not e.echo and e.keycode in [KEY_F3,KEY_F5]:
+	if page=="run" and e is InputEventKey and e.pressed and not e.echo and e.keycode in [KEY_F3,KEY_F5,KEY_F6,KEY_F8,KEY_F10]:
 		run_lab.shortcut(e.keycode)
 		return
 	var playing := page=="play"
@@ -182,6 +188,10 @@ func handle(cmd:String):
 		if page=="run_setup" and index==0:
 			run_lab.fast = not run_lab.fast
 		elif page=="run_setup" and index==2:
+			run_lab.stage=wrapi(run_lab.stage+step,0,3)
+		elif page=="run_setup" and index==3:
+			run_lab.limit_index=wrapi(run_lab.limit_index+step,0,3)
+		elif page=="run_setup" and index==4:
 			run_lab.icons = not run_lab.icons
 		elif page=="setup" and index==0:
 			scenario=wrapi(scenario+step,0,CASES.size())
@@ -286,9 +296,9 @@ func draw_menu():
 		y=338
 	match page:
 		"run_setup":
-			label(114,349,"평지에서 점프와 이단 점프를 연습합니다.   /   %d초" % run_lab.COURSE.target_seconds,28,SOFT)
+			label(114,349,run_lab.descriptions[run_lab.stage],28,SOFT)
 			label(114,407,"Space / A   점프      F3   궤적 보기      F5   기록 저장",26,SOFT)
-			y=488
+			y=444
 		"setup":
 			label(114,345,"카운트다운 %d초   /   안전 구간 %d초   /   목표 %d초" % [RULES.countdown_seconds,RULES.safety_seconds,RULES.target_seconds],28,SOFT)
 			label(114,402,"직접 입력은 안전 구간 이후 Space / A로 실패를 시험합니다.",26,SOFT)
@@ -313,7 +323,9 @@ func draw_menu():
 			if i==0:
 				var data = run_lab.COURSE
 				value = ("고속    %.0f px/s" % (data.base_speed*data.fast_ratio)) if run_lab.fast else ("일반    %.0f px/s" % data.base_speed)
-			if i==2: value="ON" if run_lab.icons else "OFF"
+			if i==2: value=run_lab.names[run_lab.stage]
+			if i==3: value="%.1f ×" % run_lab.limits[run_lab.limit_index]
+			if i==4: value="ON" if run_lab.icons else "OFF"
 		if page=="setup" and i==0:
 			value=CASES[scenario]
 		if page=="settings":

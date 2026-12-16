@@ -11,6 +11,21 @@ extends Resource
 @export var capsule_size := Vector2(60,120)
 @export var foot_gap := 8.0
 
+@export_group("Momentum")
+@export var max_extra := 0.4
+@export var decay_seconds := 2.0
+@export var jump_bonus := 0.2
+@export var slope_adjust := 0.1
+@export var slope_limit := 30.0
+@export var coyote_seconds := 0.1
+@export var takeoff_fraction := 0.3
+@export var flight_min := 0.3
+@export_group("Camera")
+@export var view_limit := 2.5
+@export var ahead_seconds := 3.0
+@export var unlock_height := 15.12
+@export var avatar_height := 151.2
+
 func launch_speed() -> float:
 	return 2.0 * jump_height / apex_seconds
 

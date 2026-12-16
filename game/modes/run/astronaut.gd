@@ -14,11 +14,12 @@ var body_size := Vector2.ZERO
 var gap := 0.0
 
 func pose(sim, debug:bool):
-	position = Vector2(576,972-sim.y/sim.zoom_out)
+	position = Vector2(576,972-(sim.y-sim.camera.base)/sim.zoom_out)
 	scale = Vector2.ONE/sim.zoom_out
 	phase = sim.clock.elapsed/1e6 * (15.0 if sim.is_fast else 12.0)*TAU/8
 	active = sim.clock.elapsed >= 0
-	airborne = sim.jumps
+	airborne = (3 if sim.auto else maxi(1,sim.jumps)) if sim.air else 0
+	rotation = 0 if debug else (-.18 if sim.auto else (0.0 if sim.air else -clampf(sim.angle*.4,-PI/12,PI/12)))
 	vertical = sim.vy
 	crouch = clampf(1.0-(sim.clock.elapsed-sim.landed_us)/80000.0,0,1) if sim.landed_us >= 0 else 0.0
 	inspect = debug
@@ -73,7 +74,9 @@ func _draw():
 			bar(hip+Vector2(-14,0),hip+Vector2(13,0),5,INK)
 		var elbow := shoulder+Vector2(-7-19*s,16-5*absf(s))
 		var hand := elbow+Vector2(14-13*s,2+17*s)
-		if airborne==2:
+		if airborne==3:
+			hand=shoulder+Vector2(-39,15+side*6)
+		elif airborne==2:
 			hand.y -= 19
 		limb(shoulder,elbow,hand,CERAMIC if side==1 else SHADE,false)
 	var head := shoulder+Vector2(5,-31)

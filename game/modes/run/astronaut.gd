@@ -1,5 +1,20 @@
 extends Node2D
-# Temporary articulated art. Local origin is the foot anchor.
+# Original 2048px art. All offsets refer to the source canvas, before import scaling.
+const STRIDES := [
+	preload("res://assets/run/stride_2.png"),
+	preload("res://assets/run/stride_1.png"),
+	preload("res://assets/run/stride_4.png"),
+	preload("res://assets/run/stride_3.png")
+]
+const SOLES := [Vector2(976,1866),Vector2(990,1882),Vector2(1020,1864),Vector2(991,1884)]
+const TOPS := [192,190,204,190]
+var stride := -1
+var art_height := 0.0
+var incline := 0.0
+
+func _ready():
+	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+
 const INK := Color("112139")
 const CERAMIC := Color("f4f1dc")
 const MINT := Color("57ffe9")
@@ -16,10 +31,16 @@ var gap := 0.0
 func pose(sim, debug:bool):
 	position = Vector2(576,972-(sim.y-sim.camera.base)/sim.zoom_out)
 	scale = Vector2.ONE/sim.zoom_out
-	phase = sim.clock.elapsed/1e6 * (15.0 if sim.is_fast else 12.0)*TAU/8
+	var cadence:float = sim.course.fast_cycles_per_second if sim.is_fast else sim.course.normal_cycles_per_second
+	phase = sim.clock.elapsed/1e6 * cadence * TAU
 	active = sim.clock.elapsed >= 0
 	airborne = (3 if sim.auto else maxi(1,sim.jumps)) if sim.air else 0
-	rotation = 0 if debug else (-.18 if sim.auto else (0.0 if sim.air else -clampf(sim.angle*.4,-PI/12,PI/12)))
+	# Account for the clock rounding physics timestamps to integer microseconds.
+	var frame := floori((sim.clock.elapsed+0.5)*cadence*STRIDES.size()/1e6)
+	stride = frame%STRIDES.size() if active and not sim.air else -1
+	art_height=sim.course.avatar_height
+	incline=-clampf(sim.angle*.4,-PI/12,PI/12)
+	rotation = -.18 if sim.auto and not debug else 0.0
 	vertical = sim.vy
 	crouch = clampf(1.0-(sim.clock.elapsed-sim.landed_us)/80000.0,0,1) if sim.landed_us >= 0 else 0.0
 	inspect = debug
@@ -45,6 +66,22 @@ func limb(a:Vector2,b:Vector2,c:Vector2,ink:Color,leg:bool):
 		draw_circle(c,6,MINT if ink==CERAMIC else SHADE)
 
 func _draw():
+	if stride>=0:
+		var anchor:Vector2 = SOLES[stride]
+		var ratio := (art_height-crouch*9)/(anchor.y-float(TOPS[stride]))
+		var texture:Texture2D = STRIDES[stride]
+		# Draw only the central art region. Keep the collision overlay upright.
+		var region := Rect2(320,144,1408,1776)
+		var dest := Rect2((region.position-anchor)*ratio,region.size*ratio)
+		draw_set_transform(Vector2(-sin(incline)*art_height*.35,0),incline)
+		var uv := texture.get_size()/2048.0
+		draw_texture_rect_region(texture,dest,Rect2(region.position*uv,region.size*uv))
+		draw_set_transform(Vector2.ZERO)
+	else:
+		draw_placeholder()
+	if inspect: draw_capsule()
+
+func draw_placeholder():
 	var swing := sin(phase) if active else .18
 	var lift := cos(phase) if active else 0.0
 	if airborne:
@@ -88,13 +125,15 @@ func _draw():
 	bar(head+Vector2(5,-8),head+Vector2(16,-8),2.5,MINT)
 	draw_circle(head-19*right,8,INK)
 	draw_circle(head-19*right,5,MINT)
-	if inspect:
-		var r := body_size.x*.5
-		var a := Vector2(0,-gap-r)
-		var b := Vector2(0,-gap-body_size.y+r)
-		bar(a,b,r,Color("5cfff553"))
-		for side in [-1,1]:
-			draw_line(a+right*r*side,b+right*r*side,MINT,2)
-		draw_arc(a,r,0,PI,32,MINT,2,true)
-		draw_arc(b,r,PI,TAU,32,MINT,2,true)
-		draw_circle(Vector2.ZERO,5,Color.YELLOW)
+
+func draw_capsule():
+	var right := Vector2.RIGHT
+	var r := body_size.x*.5
+	var a := Vector2(0,-gap-r)
+	var b := Vector2(0,-gap-body_size.y+r)
+	bar(a,b,r,Color("5cfff553"))
+	for side in [-1,1]:
+		draw_line(a+right*r*side,b+right*r*side,MINT,2)
+	draw_arc(a,r,0,PI,32,MINT,2,true)
+	draw_arc(b,r,PI,TAU,32,MINT,2,true)
+	draw_circle(Vector2.ZERO,5,Color.YELLOW)

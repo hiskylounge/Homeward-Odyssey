@@ -26,6 +26,10 @@ extends Resource
 @export var unlock_height := 15.12
 @export var avatar_height := 151.2
 
+@export_group("Run animation")
+@export_range(0.5,4.0,0.025) var normal_cycles_per_second := 1.5
+@export_range(0.5,4.0,0.025) var fast_cycles_per_second := 1.875
+
 func launch_speed() -> float:
 	return 2.0 * jump_height / apex_seconds
 

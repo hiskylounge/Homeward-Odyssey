@@ -370,7 +370,7 @@ func diagnostics():
 	caption(65,177,"높이  %.1f px    수직  %+.1f" % [sim.y,sim.vy],25)
 	caption(65,222,"점프  %d    이단  %d    최고  %.1f" % [sim.counts[0],sim.counts[1],sim.peak],25)
 	var last := "—" if sim.events.is_empty() else str(sim.events.back().event)
-	var labels := {"auto":"자동 도약","fall":"자연 낙하","lock":"절벽 고정","unlock":"고정 해제","jump":"점프","double":"이단 점프","land":"착지","spent":"횟수 소진","countdown_ignored":"시작 전 무시","pause":"정지","resume":"계속"}
+	var labels := {"cliff_contact":"절벽 측면 접촉","cliff_clear":"절벽 이탈","auto":"자동 도약","fall":"자연 낙하","lock":"절벽 고정","unlock":"고정 해제","jump":"점프","double":"이단 점프","land":"착지","spent":"횟수 소진","countdown_ignored":"시작 전 무시","pause":"정지","resume":"계속"}
 	caption(65,269,"최근 입력·상태   "+str(labels.get(last,last)),24,TEAL)
 	caption(65,312,"관성 +%.1f%%    경사 %+.1f°" % [sim.extra*100,rad_to_deg(sim.angle)],24)
 	caption(65,356,"시야 %.2f ×   /   %s   T%02d" % [sim.zoom_out,"고정" if sim.camera.locked>=0 else "추적",sim.part+1],24)
@@ -380,7 +380,7 @@ func panel(done:bool):
 	draw_rect(Rect2(0,0,1920,1080),Color("060d21ae"))
 	draw_rect(Rect2(510,211,900,658),Color("101c34f2"))
 	center(295,sim.clock.stage_id+"     /     TEST  02",28,TEAL)
-	var reasons := {"STEP_SIDE_HIT":"단차 측면 충돌","CLIFF_SIDE_HIT":"절벽 측면 충돌","CLIFF_FALL":"낭떠러지 추락"}
+	var reasons := {"STEP_SIDE_HIT":"단차 측면 충돌","CLIFF_FALL":"낭떠러지 추락"}
 	center(409,reasons.get(sim.fail,"탐험 완료") if done else "일시정지",60)
 	center(488,"%.2f초     ·     %.2f%%     ·     %.0f px/s" % [maxf(0,sim.clock.elapsed/1e6),floori(sim.clock.progress()*10000)/100.0,sim.speed],32)
 	center(552,"점프 %d회     이단 %d회     최고 상승 %.1f px" % [sim.counts[0],sim.counts[1],sim.peak],29,TEAL)

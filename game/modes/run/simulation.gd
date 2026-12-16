@@ -34,6 +34,7 @@ var auto := false
 var coyote_end := -1.0
 var part := 0
 var now := 0.0
+var wall_speed := 0.0
 var fail := ""
 var auto_count := 0
 var flight_start := 0.0
@@ -90,7 +91,7 @@ func press() -> bool:
 	if clock.elapsed < 0 or left==0:
 		mark("countdown_ignored" if clock.elapsed < 0 else "spent")
 		return false
-	if left==2:
+	if left==2 and wall_speed==0:
 		var adjust := -course.slope_adjust*clampf(rad_to_deg(angle)/course.slope_limit,-1,1)
 		vx = speed*clampf(1.0+extra+adjust,.90,1.50)
 	jumps = 3-left
@@ -204,24 +205,44 @@ func wall_hit(dt:float,dx:float,flying:bool) -> bool:
 	y=altitude(hi,dx,flying)
 	x+=dx*hi
 	now+=hi
-	fail="CLIFF_SIDE_HIT" if s.gap>0 else "STEP_SIDE_HIT"
+	if s.gap<=0:
+		fail="STEP_SIDE_HIT"
+	else:
+		# Preserve the vertical trajectory and any unused jump. The wall
+		# constrains only horizontal travel until the feet clear its lip.
+		if not air: begin_flight(0)
+		wall_speed=dx
+		vx=0
+		x=minf(x,edge-course.capsule_size.x*.5)
+		if camera.locked<0:
+			camera.locked=part
+			camera.floor_y=minf(s.end,top)
+			mark("lock")
+		mark("cliff_contact")
 	return true
 
 func fly(dt:float):
 	var s := track.parts[part] if track else null
-	if s and x>=s.right+s.gap-1e-8 and part+1<track.parts.size():
+	if wall_speed>0:
+		if y>=s.end+s.rise and vy>0:
+			vx=wall_speed
+			wall_speed=0
+			mark("cliff_clear")
+		else:
+			vx=0
+	if s and vx>0 and x>=s.right+s.gap-1e-8 and part+1<track.parts.size():
 		part+=1
 		s=track.parts[part]
 		if absf(y-s.start)<1e-7 and vy<=vx*s.grade:
 			land(s)
 			return
 	var used := dt
-	if s:
+	if s and vx>0:
 		var edge := s.right if x<s.right-1e-8 else s.right+s.gap
 		used=minf(used,(edge-x)/vx)
 	var h := height_after(now+used-flight_start)
 	var at := x+used*vx
-	var landing := not s or (at<=s.right+1e-8 and x<s.right-1e-8)
+	var landing := not s or (vx>0 and at<=s.right+1e-8 and x<s.right-1e-8)
 	if landing and h<=(s.height(at) if s else 0.0)+1e-8:
 		var lo := 0.0
 		var hi := used
@@ -236,14 +257,14 @@ func fly(dt:float):
 		land(s)
 		return
 	var bottom := camera.base-108*zoom_out-course.avatar_height
-	var falling := camera.locked>=0 and h<bottom
+	var falling := (wall_speed>0 or camera.locked>=0) and h<bottom
 	if falling:
 		var lo := 0.0
 		for i in 25:
 			var mid := (lo+used)*.5
 			if height_after(now+mid-flight_start)<bottom: used=mid
 			else: lo=mid
-	if wall_hit(used,vx,true): return
+	if vx>0 and wall_hit(used,vx,true): return
 	now=snappedf(now+used,1e-12)
 	x+=vx*used
 	y=height_after(now-flight_start)

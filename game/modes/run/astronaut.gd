@@ -6,11 +6,8 @@ const STRIDES := [
 	preload("res://assets/run/stride_4.png"),
 	preload("res://assets/run/stride_3.png")
 ]
-const SOLES := [Vector2(976,1866),Vector2(990,1882),Vector2(1020,1864),Vector2(991,1884)]
-const TOPS := [192,190,204,190]
 var stride := -1
-var art_height := 0.0
-var incline := 0.0
+var gait := preload("res://modes/run/gait.gd").new()
 
 func _ready():
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -38,11 +35,10 @@ func pose(sim, debug:bool):
 	# Account for the clock rounding physics timestamps to integer microseconds.
 	var frame := floori((sim.clock.elapsed+0.5)*cadence*STRIDES.size()/1e6)
 	stride = frame%STRIDES.size() if active and not sim.air else -1
-	art_height=sim.course.avatar_height
-	incline=-clampf(sim.angle*.4,-PI/12,PI/12)
 	rotation = -.18 if sim.auto and not debug else 0.0
 	vertical = sim.vy
 	crouch = clampf(1.0-(sim.clock.elapsed-sim.landed_us)/80000.0,0,1) if sim.landed_us >= 0 else 0.0
+	if stride>=0: gait.solve(sim,phase,crouch,cadence)
 	inspect = debug
 	body_size = sim.course.capsule_size
 	gap = sim.course.foot_gap
@@ -67,16 +63,7 @@ func limb(a:Vector2,b:Vector2,c:Vector2,ink:Color,leg:bool):
 
 func _draw():
 	if stride>=0:
-		var anchor:Vector2 = SOLES[stride]
-		var ratio := (art_height-crouch*9)/(anchor.y-float(TOPS[stride]))
-		var texture:Texture2D = STRIDES[stride]
-		# Draw only the central art region. Keep the collision overlay upright.
-		var region := Rect2(320,144,1408,1776)
-		var dest := Rect2((region.position-anchor)*ratio,region.size*ratio)
-		draw_set_transform(Vector2(-sin(incline)*art_height*.35,0),incline)
-		var uv := texture.get_size()/2048.0
-		draw_texture_rect_region(texture,dest,Rect2(region.position*uv,region.size*uv))
-		draw_set_transform(Vector2.ZERO)
+		gait.draw(self)
 	else:
 		draw_placeholder()
 	if inspect: draw_capsule()

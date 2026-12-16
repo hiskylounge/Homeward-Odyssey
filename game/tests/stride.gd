@@ -33,11 +33,12 @@ func run():
 			for i in ticks: m.step()
 		lab.refresh()
 		var before=r.stride
+		var original_feet=r.gait.feet.duplicate()
 		lab.shortcut(KEY_F6)
 		for j in ticks: lab.command("left")
 		check(r.stride==0,"review")
 		lab.shortcut(KEY_F6)
-		check(r.stride==before,"restore")
+		check(r.stride==before and original_feet==r.gait.feet,"restore")
 		m.press()
 		lab.refresh()
 		check(r.stride==-1,"airborne")
@@ -53,5 +54,11 @@ func run():
 			await RenderingServer.frame_post_draw
 			root.get_texture().get_image().save_png("user://incline.png")
 			lab.inspect=false
+			for i in 800:
+				m.step()
+				if m.angle>.65 and not m.air: break
+			lab.refresh()
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_png("user://uphill.png")
 	print("STRIDE FAILED ",failures)
 	quit(1 if failures else 0)

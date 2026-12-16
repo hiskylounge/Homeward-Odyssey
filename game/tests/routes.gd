@@ -19,7 +19,16 @@ func edge_tests():
 			for i in hz*6:
 				m.step()
 				if m.fail: break
-			check(m.fail==("CLIFF_FALL" if gap>600 else "CLIFF_SIDE_HIT"),"gap failure")
+			check(m.fail=="CLIFF_FALL","gap failure")
+			check(972-(m.y+COURSE.avatar_height-m.camera.base)/m.zoom_out>=1080-1e-4,"fully offscreen")
+			if gap==180:
+				var hits=m.events.filter(func(e): return e.event=="cliff_contact")
+				check(hits.size()==1 and hits[0].us<m.clock.elapsed and m.x<780,"slide before loss")
+				var rescue=Sim.new(COURSE,false,field)
+				for i in roundi(hz*4.3): rescue.step()
+				check(rescue.wall_speed>0 and rescue.press(),"remaining jump after contact")
+				for i in hz*2: rescue.step()
+				check(rescue.x>780 and not rescue.air and rescue.fail=="","clear wall")
 			check(m.camera.locked==0,"lock")
 			var frozen=m.sample()
 			m.step()

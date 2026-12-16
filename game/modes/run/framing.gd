@@ -30,6 +30,7 @@ func update(m,dt:float):
 		anchor = minf(s.end,s.end+s.rise)
 	var low := anchor
 	var high := anchor
+	var near_low := anchor
 	var reach:float = maxf(m.speed,m.vx)*m.course.ahead_seconds
 	var far := 0.0
 	for i in range(k,track.parts.size()):
@@ -37,6 +38,9 @@ func update(m,dt:float):
 		if part.left > m.x+reach:
 			break
 		var last:float = minf(part.right,m.x+reach)
+		# Only steer vertically toward a descent close enough to matter.
+		var weight := 1.0-smoothstep(.45,1.2,(part.left-m.x)/m.speed)
+		near_low=minf(near_low,lerpf(anchor,minf(part.height(maxf(m.x,part.left)),part.height(last)),weight))
 		low = minf(low,minf(part.height(maxf(m.x,part.left)),part.height(last)))
 		high = maxf(high,maxf(part.height(maxf(m.x,part.left)),part.height(last)))
 		if part.gap>0 and part.right<m.x+reach:
@@ -50,14 +54,16 @@ func update(m,dt:float):
 	var w := 6.0/duration
 	zoom_velocity += (w*w*(zoom_target-m.zoom_out)-2*w*zoom_velocity)*dt
 	m.zoom_out = clampf(m.zoom_out+zoom_velocity*dt,m.course.base_view,limit)
-	var bottom:float = low+54*m.zoom_out
+	var bottom:float = near_low+54*m.zoom_out
 	var ceiling:float = top-864*m.zoom_out
 	aim = maxf(ceiling,minf(anchor,bottom))
-	if absf(anchor-base)<32*m.zoom_out and base>=ceiling and base<=bottom and absf(anchor-base)>1:
-		aim=base
-	duration = clampf(absf(aim-base)/1200,.15,.8)*(1.5 if is_equal_approx(aim,anchor) else 1.0)
-	w = 6.0/duration
-	base_velocity += (w*w*(aim-base)-2*w*base_velocity)*dt
-	base += base_velocity*dt
+	# A moving hill needs continuous tracking. A dead band repeatedly stalls
+	# then releases the camera. Integrate a critically damped spring exactly.
+	w = 16.0
+	var offset := base-aim
+	var decay := exp(-w*dt)
+	var impulse := (base_velocity+w*offset)*dt
+	base = aim+(offset+impulse)*decay
+	base_velocity = (base_velocity-w*impulse)*decay
 	if not inside:
 		base=maxf(base,m.y+m.course.avatar_height-864*m.zoom_out)

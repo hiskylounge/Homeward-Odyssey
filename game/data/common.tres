@@ -1,0 +1,7 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+[ext_resource type="Script" path="res://modes/common/rules.gd" id="1"]
+[resource]
+script = ExtResource("1")
+countdown_seconds = 3
+safety_seconds = 3
+target_seconds = 60

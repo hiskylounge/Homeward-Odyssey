@@ -1,0 +1,276 @@
+extends Node2D
+
+const Clock = preload("res://modes/common/action_clock.gd")
+const Controls = preload("res://core/controls.gd")
+const Settings = preload("res://core/settings.gd")
+const RULES = preload("res://data/common.tres")
+const ICE := Color("68f2df")
+const SOFT := Color("a7bfd7")
+const WHITE := Color("f2f8ff")
+const DARK := Color("071729")
+const MENU := {
+	"home":["개별 모드 테스트", "통합 플레이    ·    8단계 예정", "환경 설정", "개발 로그", "종료"],
+	"modes":["공통 판정 테스트", "RUN    ·    2단계 예정", "FLAPPY    ·    3단계 예정", "SHOOTING    ·    4단계 예정", "뒤로"],
+	"settings":["화면 모드","창 해상도","FPS 표시","뒤로"],
+	"setup":["스테이지", "테스트 시작", "뒤로"],
+	"pause":["계속하기","테스트 중단"],
+	"result":["테스트 목록으로"],
+	"log":["뒤로"]
+}
+const TITLES := {"home":"HOMEWARD","modes":"개별 모드 테스트","settings":"환경 설정","setup":"공통 판정 테스트","log":"개발 로그","pause":"일시정지","result":"테스트 결과"}
+var page := "home"
+var index := 0
+var scenario := 0
+const CASES := ["직접 입력", "목표 1 ms 전 피격", "목표와 동시 피격"]
+var settings := Settings.new()
+var journal := preload("res://debug/journal.gd").new()
+var clock: Clock
+var font := SystemFont.new()
+var heavy := SystemFont.new()
+var ticks := 0
+var stick := Vector2.ZERO
+var elapsed_ui := 0.0
+var hint := ""
+var hint_time := 0.0
+
+func _ready():
+	Engine.max_fps = 60
+	font.font_names = PackedStringArray(["Malgun Gothic","Arial"])
+	heavy.font_names = PackedStringArray(["Arial","Malgun Gothic"])
+	heavy.font_weight = 800
+	var bg := ColorRect.new()
+	bg.size = Vector2(1920,1080)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://ui/orbit.gdshader")
+	bg.material = mat
+	add_child(bg)
+	bg.show_behind_parent = true
+	settings.read_settings()
+	settings.apply(get_window(),false)
+	journal.record("시작  /  %s  /  패드 %d대" % [Engine.get_architecture_name(),Input.get_connected_joypads().size()])
+	Input.joy_connection_changed.connect(_device)
+
+func _device(id:int, connected:bool):
+	stick = Vector2.ZERO
+	journal.record("패드 %d  %s" % [id,Input.get_joy_name(id) if connected else "연결 종료"])
+
+func _process(delta):
+	elapsed_ui += delta
+	hint_time -= delta
+	queue_redraw()
+
+func _physics_process(_delta):
+	if page != "play":
+		return
+	# Distribute fractional microseconds without accumulating rounding error.
+	var rate := Engine.physics_ticks_per_second
+	var previous := roundi(ticks * 1000000.0 / rate)
+	ticks += 1
+	var contact := -1 if scenario == 0 else clock.target - (1000 if scenario == 1 else 0)
+	clock.advance(roundi(ticks * 1000000.0 / rate)-previous,contact,"예약 피격")
+
+func go(next:String, selected:=0):
+	page = next
+	index = selected
+	hint_time = 0.0
+	queue_redraw()
+
+func start():
+	clock = Clock.new("LAB_0%d" % (scenario+1),RULES)
+	clock.finished.connect(_finish)
+	ticks = 0
+	journal.record("%s  시작  /  %s" % [clock.stage_id,CASES[scenario]])
+	go("play")
+
+func _finish(result:Dictionary):
+	journal.record("%s  %s  %.3f s  %s" % [result.stage_id,"성공" if result.success else "실패",clock.elapsed / 1e6,clock.failure_reason])
+	go("result")
+
+func _input(e:InputEvent):
+	var cmd := Controls.command(e,page=="play")
+	if e is InputEventJoypadMotion:
+		if e.axis not in [JOY_AXIS_LEFT_X,JOY_AXIS_LEFT_Y]:
+			return
+		var axis:int = e.axis
+		if absf(e.axis_value)<0.33:
+			stick[axis]=0
+		if absf(e.axis_value)<0.65 or stick[axis]!=0:
+			return
+		stick[axis]=signf(e.axis_value)
+		cmd = ("left" if e.axis_value<0 else "right") if axis==0 else ("up" if e.axis_value<0 else "down")
+	elif e.is_pressed() and not e.is_echo():
+		for direction in ["up","down","left","right"]:
+			if e.is_action_pressed("ui_"+direction):
+				cmd = direction
+	if cmd!="":
+		handle(cmd)
+		get_viewport().set_input_as_handled()
+
+func handle(cmd:String):
+	if cmd=="screen":
+		settings.fullscreen = not settings.fullscreen
+		save_screen()
+		return
+	if page=="play":
+		if cmd=="pause":
+			clock.paused = true
+			journal.record("일시정지  %.3f s" % (clock.elapsed/1e6))
+			go("pause")
+		elif cmd=="action":
+			if clock.elapsed < clock.safety or scenario!=0:
+				notice("입력 확인  ·  모의 피격 비활성")
+			else:
+				clock.advance(0,clock.elapsed,"직접 입력")
+		return
+	if cmd in ["up","down"]:
+		index = wrapi(index+(1 if cmd=="down" else -1),0,MENU[page].size())
+		hint_time = 0
+	elif cmd=="back" or (cmd=="pause" and page=="pause"):
+		match page:
+			"pause": resume()
+			"home": index=4
+			"setup","result": go("modes")
+			"settings": go("home",2)
+			"log": go("home",3)
+			_: go("home")
+	elif cmd in ["left","right","ok"]:
+		var step := -1 if cmd=="left" else 1
+		if page=="setup" and index==0:
+			scenario=wrapi(scenario+step,0,CASES.size())
+		elif page=="settings" and index<3:
+			match index:
+				0: settings.fullscreen=not settings.fullscreen
+				1: settings.size_index=wrapi(settings.size_index+step,0,Settings.SIZES.size())
+				2: settings.show_fps=not settings.show_fps
+			save_screen()
+		elif cmd=="ok":
+			choose()
+
+func notice(message:String):
+	hint=message
+	hint_time=1.5
+
+func save_screen():
+	if settings.apply(get_window())!=OK:
+		notice("설정 저장 실패")
+	journal.record("화면 설정  %s  %s" % ["전체" if settings.fullscreen else "창",Settings.SIZES[settings.size_index]])
+
+func resume():
+	clock.paused=false
+	journal.record("계속하기")
+	go("play")
+
+func choose():
+	match page:
+		"home":
+			match index:
+				0: go("modes")
+				1: notice("통합 플레이는 8단계에서 연결합니다.")
+				2: go("settings")
+				3: go("log")
+				4: get_tree().quit()
+		"modes":
+			if index==0: go("setup",1)
+			elif index==4: go("home")
+			else: notice("아직 개발 전인 모드입니다.")
+		"setup":
+			if index==1: start()
+			else: go("modes")
+		"pause":
+			if index==0: resume()
+			else:
+				journal.record("테스트 중단")
+				go("modes")
+		"settings": go("home",2)
+		"log": go("home",3)
+		"result": go("modes")
+
+func label(x:float,y:float,s:String,size:=30,color:=WHITE,bold:=false):
+	draw_string(heavy if bold else font,Vector2(x,y),s,HORIZONTAL_ALIGNMENT_LEFT,-1,size,color)
+
+func box(x:float,y:float,w:float,h:float,c:Color):
+	draw_rect(Rect2(x,y,w,h),c)
+
+func ship(p:Vector2):
+	draw_set_transform(p,0,Vector2.ONE*1.4)
+	draw_colored_polygon(PackedVector2Array([Vector2(-48,-6),Vector2(-100-9*sin(elapsed_ui*14),0),Vector2(-48,6)]),ICE)
+	draw_colored_polygon(PackedVector2Array([Vector2(-54,-26),Vector2(65,2),Vector2(-46,21),Vector2(-33,0)]),WHITE)
+	draw_colored_polygon(PackedVector2Array([Vector2(-44,19),Vector2(64,2),Vector2(-12,1)]),Color("5f86ab"))
+	draw_colored_polygon(PackedVector2Array([Vector2(-16,-3),Vector2(22,-3),Vector2(-9,-11)]),DARK)
+	draw_set_transform(Vector2.ZERO)
+
+func _draw():
+	label(112,86,"H O    /    0 1     +     SYSTEM TEST",22,ICE,true)
+	if settings.show_fps:
+		label(1600,86,"%d FPS" % Engine.get_frames_per_second(),23,WHITE,true)
+	label(1750,86,"v0.1",23,SOFT)
+	box(112,122,1696,2,Color("a1cce134"))
+	if page=="play":
+		draw_play()
+	else:
+		ship(Vector2(1280,477+sin(elapsed_ui)*7))
+		draw_menu()
+	box(112,962,1696,2,Color("a1cce134"))
+	var help := "↑ ↓  이동       ← →  변경       Enter / A  선택       Esc / B  뒤로       F11  화면 모드"
+	if page=="play":
+		help="Space / A  모의 피격       Esc / +  일시정지       F11  화면 모드"
+	label(112,1021,help,25,SOFT)
+	if hint_time>0:
+		label(115,922,hint,26,ICE)
+
+func draw_menu():
+	var y := 440
+	if page=="home":
+		label(105,269,"HOMEWARD",101,WHITE,true)
+		label(106,368,"ODYSSEY",101,ICE,true)
+	else:
+		label(108,255,TITLES[page],60,WHITE,true)
+		y=338
+	match page:
+		"setup":
+			label(114,345,"카운트다운 %d초   /   안전 구간 %d초   /   목표 %d초" % [RULES.countdown_seconds,RULES.safety_seconds,RULES.target_seconds],28,SOFT)
+			label(114,402,"직접 입력은 안전 구간 이후 Space / A로 실패를 시험합니다.",26,SOFT)
+			label(114,452,"예약 피격은 목표 시점의 성공 우선 규칙을 자동 시험합니다.",26,SOFT)
+			y=530
+		"result","pause":
+			label(114,368,"%s     %.3f s     /     %.4f%%" % [clock.stage_id,maxf(0,clock.elapsed/1e6),clock.progress()*100],34,SOFT)
+			if page=="result":
+				label(114,462,"성공   ·   목표 시간 도달" if clock.result.success else "실패   ·   "+clock.failure_reason,38,ICE)
+			y=532
+		"log":
+			for i in journal.lines.size():
+				label(115,319+i*38,journal.lines[i],24,SOFT)
+			y=795
+		"settings":
+			label(115,735,"창 해상도는 창 모드에서 적용됩니다.",25,SOFT)
+	for i in MENU[page].size():
+		var selected:bool = i==index
+		var row:String = MENU[page][i]
+		var value := ""
+		if page=="setup" and i==0:
+			value=CASES[scenario]
+		if page=="settings":
+			match i:
+				0: value="전체 화면" if settings.fullscreen else "창 모드"
+				1: value="%d × %d" % [Settings.SIZES[settings.size_index].x,Settings.SIZES[settings.size_index].y]
+				2: value="ON" if settings.show_fps else "OFF"
+		var ink := DARK if selected else (SOFT if "예정" in row else WHITE)
+		box(112,y,794,74,ICE if selected else Color("132942cc"))
+		label(144,y+48,row,29,ink)
+		if value!="": label(500,y+48,value,28,ink)
+		if selected: label(850,y+48,"›",37,DARK,true)
+		y+=85
+
+func draw_play():
+	var t := clock.elapsed/1e6
+	var phase := "피격 대기" if scenario else "직접 입력 가능"
+	if clock.elapsed<0: phase="카운트다운"
+	elif clock.elapsed<clock.safety: phase="안전 구간"
+	label(112,237,clock.stage_id+"    /    "+CASES[scenario],30,ICE)
+	label(112,356,phase,56,WHITE,true)
+	label(112,485,"%.3f" % t+" s",82,WHITE,true)
+	label(112,566,"목표 %d초     ·     %.2f%%" % [RULES.target_seconds,clock.progress()*100],32,SOFT)
+	ship(Vector2(208+clock.progress()*1480,735+sin(elapsed_ui*2)*7))
+	box(112,819,1696,10,Color("365270"))
+	box(112,819,1696*clock.progress(),10,ICE)

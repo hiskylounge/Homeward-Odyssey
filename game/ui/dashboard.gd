@@ -10,14 +10,16 @@ const WHITE := Color("f2f8ff")
 const DARK := Color("071729")
 const MENU := {
 	"home":["개별 모드 테스트", "통합 플레이    ·    8단계 예정", "환경 설정", "개발 로그", "패드 진단", "종료"],
-	"modes":["공통 판정 테스트", "RUN    ·    2단계 예정", "FLAPPY    ·    3단계 예정", "SHOOTING    ·    4단계 예정", "뒤로"],
+	"modes":["공통 판정 테스트", "RUN    ·    01   이동과 점프", "FLAPPY    ·    3단계 예정", "SHOOTING    ·    4단계 예정", "뒤로"],
+	"run_setup":["속도 타입","테스트 시작","점프 아이콘","뒤로"],
 	"settings":["화면 모드","창 해상도","FPS 표시","뒤로"],
 	"setup":["스테이지", "테스트 시작", "뒤로"],
 	"pause":["계속하기","테스트 중단"],
 	"result":["테스트 목록으로"],
 	"log":["뒤로"]
 }
-const TITLES := {"home":"HOMEWARD","modes":"개별 모드 테스트","settings":"환경 설정","setup":"공통 판정 테스트","log":"개발 로그","pause":"일시정지","result":"테스트 결과"}
+const TITLES := {"run_setup":"RUN    /    01","home":"HOMEWARD","modes":"개별 모드 테스트","settings":"환경 설정","setup":"공통 판정 테스트","log":"개발 로그","pause":"일시정지","result":"테스트 결과"}
+var run_lab := preload("res://modes/run/lab.gd").new()
 var probe := preload("res://debug/pad_probe.gd").new()
 var page := "home"
 var index := 0
@@ -51,6 +53,12 @@ func _ready():
 	settings.apply(get_window(),false)
 	journal.record("시작  /  %s  /  패드 %d대" % [Engine.get_architecture_name(),Input.get_connected_joypads().size()])
 	Input.joy_connection_changed.connect(_device)
+	add_child(run_lab)
+	run_lab.hide()
+	if "--run-normal" in OS.get_cmdline_user_args() or "--run-fast" in OS.get_cmdline_user_args():
+		run_lab.start("--run-fast" in OS.get_cmdline_user_args())
+	elif "--run" in OS.get_cmdline_user_args():
+		go("run_setup",1)
 	if "--probe" in OS.get_cmdline_user_args():
 		open_probe()
 
@@ -66,6 +74,9 @@ func _process(delta):
 	queue_redraw()
 
 func _physics_process(_delta):
+	if page == "run":
+		run_lab.tick(_delta)
+		return
 	if page != "play":
 		return
 	# Distribute fractional microseconds without accumulating rounding error.
@@ -110,7 +121,13 @@ func _input(e:InputEvent):
 			if probe.receive(e,Controls.nintendo(e.device))>=0:
 				journal.record("패드 %d  %s" % [e.device,probe.last])
 		return
-	var cmd := Controls.command(e,page=="play")
+	if page=="run" and e is InputEventKey and e.pressed and not e.echo and e.keycode in [KEY_F3,KEY_F5]:
+		run_lab.shortcut(e.keycode)
+		return
+	var playing := page=="play"
+	if page=="run":
+		playing = not run_lab.sim.clock.paused and run_lab.sim.clock.result.is_empty()
+	var cmd := Controls.command(e,playing)
 	if e is InputEventJoypadMotion:
 		if e.axis not in [JOY_AXIS_LEFT_X,JOY_AXIS_LEFT_Y]:
 			return
@@ -134,6 +151,9 @@ func handle(cmd:String):
 		settings.fullscreen = not settings.fullscreen
 		save_screen()
 		return
+	if page=="run":
+		run_lab.command(cmd)
+		return
 	if page=="play":
 		if cmd=="pause":
 			clock.paused = true
@@ -152,13 +172,18 @@ func handle(cmd:String):
 		match page:
 			"pause": resume()
 			"home": index=5
+			"run_setup": go("modes",1)
 			"setup","result": go("modes")
 			"settings": go("home",2)
 			"log": go("home",3)
 			_: go("home")
 	elif cmd in ["left","right","ok"]:
 		var step := -1 if cmd=="left" else 1
-		if page=="setup" and index==0:
+		if page=="run_setup" and index==0:
+			run_lab.fast = not run_lab.fast
+		elif page=="run_setup" and index==2:
+			run_lab.icons = not run_lab.icons
+		elif page=="setup" and index==0:
 			scenario=wrapi(scenario+step,0,CASES.size())
 		elif page=="settings" and index<3:
 			match index:
@@ -195,8 +220,12 @@ func choose():
 				5: get_tree().quit()
 		"modes":
 			if index==0: go("setup",1)
+			elif index==1: go("run_setup",1)
 			elif index==4: go("home")
 			else: notice("아직 개발 전인 모드입니다.")
+		"run_setup":
+			if index==1: run_lab.start(run_lab.fast)
+			else: go("modes",1)
 		"setup":
 			if index==1: start()
 			else: go("modes")
@@ -224,10 +253,12 @@ func ship(p:Vector2):
 	draw_set_transform(Vector2.ZERO)
 
 func _draw():
-	label(112,86,"H O    /    0 1     +     SYSTEM TEST",22,ICE,true)
+	if page=="run":
+		return
+	label(112,86,"H O    /    0 2     +     RUN LAB",22,ICE,true)
 	if settings.show_fps:
 		label(1600,86,"%d FPS" % Engine.get_frames_per_second(),23,WHITE,true)
-	label(1750,86,"v0.1.1",23,SOFT)
+	label(1750,86,"v0.2.0",23,SOFT)
 	box(112,122,1696,2,Color("a1cce134"))
 	if page=="probe":
 		draw_probe()
@@ -254,6 +285,10 @@ func draw_menu():
 		label(108,255,TITLES[page],60,WHITE,true)
 		y=338
 	match page:
+		"run_setup":
+			label(114,349,"평지에서 점프와 이단 점프를 연습합니다.   /   %d초" % run_lab.COURSE.target_seconds,28,SOFT)
+			label(114,407,"Space / A   점프      F3   궤적 보기      F5   기록 저장",26,SOFT)
+			y=488
 		"setup":
 			label(114,345,"카운트다운 %d초   /   안전 구간 %d초   /   목표 %d초" % [RULES.countdown_seconds,RULES.safety_seconds,RULES.target_seconds],28,SOFT)
 			label(114,402,"직접 입력은 안전 구간 이후 Space / A로 실패를 시험합니다.",26,SOFT)
@@ -274,6 +309,11 @@ func draw_menu():
 		var selected:bool = i==index
 		var row:String = MENU[page][i]
 		var value := ""
+		if page=="run_setup":
+			if i==0:
+				var data = run_lab.COURSE
+				value = ("고속    %.0f px/s" % (data.base_speed*data.fast_ratio)) if run_lab.fast else ("일반    %.0f px/s" % data.base_speed)
+			if i==2: value="ON" if run_lab.icons else "OFF"
 		if page=="setup" and i==0:
 			value=CASES[scenario]
 		if page=="settings":

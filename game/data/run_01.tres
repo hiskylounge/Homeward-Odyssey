@@ -1,0 +1,16 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://modes/run/course.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+stage_id = "RUN_01"
+target_seconds = 60
+base_speed = 600.0
+fast_ratio = 1.6
+jump_height = 270.0
+apex_seconds = 0.6
+fall_ratio = 1.5
+fast_view = 1.4
+capsule_size = Vector2(60, 120)
+foot_gap = 8.0

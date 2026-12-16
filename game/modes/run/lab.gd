@@ -9,11 +9,13 @@ const MapView = preload("res://modes/run/map.gd")
 var stage := 0
 var limit_index := 0
 var limits := [2.5,3.0,3.5]
-var names := ["01   평지","02   경사와 관성","03   단차와 절벽"]
-var descriptions := ["기본 점프와 이단 점프를 연습합니다.   /   60초","입력 없이 달리며 자동 도약을 확인하세요.   /   60초","단차와 절벽을 넘으세요. 긴 절벽은 이단 점프가 필요해요.   /   75초"]
+var names := ["01   평지","02   경사와 관성","03   단차와 절벽","04   단독과 경사","05   군집과 선택"]
+var descriptions := ["기본 점프와 이단 점프를 연습합니다.   /   60초","입력 없이 달리며 자동 도약을 확인하세요.   /   60초","단차와 절벽을 넘으세요. 긴 절벽은 이단 점프가 필요해요.   /   75초","주황색 암석을 기본 점프로 넘으세요.   /   60초","중간 착지 또는 이단 점프로 암석 지대를 넘으세요.   /   70초"]
 var map_open := false
 var map_section := -1
 var was_paused := false
+var replay:Sim
+var inputs:Array=[]
 var live:Sim
 var cursor := 0
 var sim:Sim
@@ -70,6 +72,16 @@ func refresh():
 	queue_redraw()
 
 func tick(delta:float):
+	if replay:
+		if sim.tick<replay.tick and sim.clock.result.is_empty():
+			replay_step()
+			refresh()
+		if sim.tick>=replay.tick or sim.clock.result or sim.clock.paused:
+			var same:=sim.sample()==replay.sample() and sim.fail==replay.fail and sim.obstacles.contact==replay.obstacles.contact
+			restore_result()
+			message="재현 일치" if same else "재현 불일치"
+			message_left=3
+		return
 	if live: return
 	message_left -= delta
 	if not sim.clock.result.is_empty():
@@ -81,11 +93,40 @@ func tick(delta:float):
 			selected = 0
 	refresh()
 
+func replay_step():
+	while inputs and inputs[0]==sim.tick:
+		sim.press()
+		inputs.pop_front()
+	sim.step()
+
+func replay_result():
+	replay=sim
+	sim=Sim.new(COURSE,fast,replay.track,replay.camera.limit)
+	inputs.clear()
+	for e in replay.events:
+		if e.event in ["jump","double"]: inputs.append(e.tick)
+	while sim.tick<replay.tick-Engine.physics_ticks_per_second*5 and not sim.clock.result and not sim.clock.paused:
+		replay_step()
+	seen_events=0
+	fx.clear()
+	message_left=0
+	refresh()
+
+func restore_result():
+	sim=replay
+	replay=null
+	seen_events=sim.events.size()
+	fx.clear()
+	refresh()
+
 func exit_lab():
 	hide()
 	board.go("run_setup",1)
 
 func command(cmd:String):
+	if replay:
+		if cmd in ["pause","back"]: restore_result()
+		return
 	if live:
 		if cmd in ["pause","back"]: review()
 		elif cmd in ["left","right","up","down"]:
@@ -156,6 +197,7 @@ func seek_frame(index:int):
 	sim.zoom_out=f.zoom
 	sim.clock.elapsed=f.us
 	sim.now=f.us/1e6
+	if sim.obstacles: sim.obstacles.contact=live.obstacles.contact if cursor==live.history.size()-1 else {}
 	sim.events.clear()
 	for e in live.events:
 		if e.us<=f.us: sim.events.append(e)
@@ -170,10 +212,20 @@ func seek_frame(index:int):
 	queue_redraw()
 
 func shortcut(key:int):
+	if replay:
+		if key==KEY_F7: restore_result()
+		return
+	if key==KEY_F7 and not live and not map_open and sim.obstacles and sim.clock.result:
+		replay_result()
+		return
 	if key==KEY_F6:
 		review()
 		return
-	if live: return
+	if live:
+		if key==KEY_F3:
+			inspect=not inspect
+			seek_frame(cursor)
+		return
 	match key:
 		KEY_F8:
 			toggle_map()
@@ -182,6 +234,9 @@ func shortcut(key:int):
 				if not map_open: toggle_map()
 				var ok := await MapView.save(self,sim,map_section)
 				message="지도 PNG 저장 완료   ·   RUN" if ok else "지도 저장 실패"
+				if sim.obstacles:
+					var folder:=sim.obstacles.export_layout(sim,map_section)
+					message+=("   +   배치 JSON" if folder else "   /   JSON 실패")
 				message_left=2.5
 		KEY_F3:
 			inspect = not inspect
@@ -199,6 +254,7 @@ func save_report():
 			f.store_string(JSON.stringify({"version":ProjectSettings.get_setting("application/config/version"),
 				"view_limit":sim.camera.limit,"stage_id":sim.clock.stage_id,"speed":sim.speed,"target_us":sim.clock.target,
 				"hz":Engine.physics_ticks_per_second,"state":sim.sample(),"events":sim.events,
+				"layout":sim.track.layout if sim.obstacles else {},"types":sim.track.shapes if sim.obstacles else {},
 				"last_5s":sim.history,"result":sim.clock.result}, "  "))
 			f.close()
 		else:
@@ -246,6 +302,7 @@ func terrain():
 	ridge(2,1005,177,52,.55,Color("232747"))
 	if sim.track:
 		surface()
+		if sim.obstacles: sim.obstacles.paint(self,sim,inspect or live!=null)
 		return
 	draw_rect(Rect2(0,972,1920,108),Color("181a33"))
 	draw_rect(Rect2(0,972,1920,22/sim.zoom_out),Color("936774"))
@@ -370,7 +427,7 @@ func diagnostics():
 	caption(65,177,"높이  %.1f px    수직  %+.1f" % [sim.y,sim.vy],25)
 	caption(65,222,"점프  %d    이단  %d    최고  %.1f" % [sim.counts[0],sim.counts[1],sim.peak],25)
 	var last := "—" if sim.events.is_empty() else str(sim.events.back().event)
-	var labels := {"cliff_contact":"절벽 측면 접촉","cliff_clear":"절벽 이탈","auto":"자동 도약","fall":"자연 낙하","lock":"절벽 고정","unlock":"고정 해제","jump":"점프","double":"이단 점프","land":"착지","spent":"횟수 소진","countdown_ignored":"시작 전 무시","pause":"정지","resume":"계속"}
+	var labels := {"OBSTACLE":"장애물 충돌","cliff_contact":"절벽 측면 접촉","cliff_clear":"절벽 이탈","auto":"자동 도약","fall":"자연 낙하","lock":"절벽 고정","unlock":"고정 해제","jump":"점프","double":"이단 점프","land":"착지","spent":"횟수 소진","countdown_ignored":"시작 전 무시","pause":"정지","resume":"계속"}
 	caption(65,269,"최근 입력·상태   "+str(labels.get(last,last)),24,TEAL)
 	caption(65,312,"관성 +%.1f%%    경사 %+.1f°" % [sim.extra*100,rad_to_deg(sim.angle)],24)
 	caption(65,356,"시야 %.2f ×   /   %s   T%02d" % [sim.zoom_out,"고정" if sim.camera.locked>=0 else "추적",sim.part+1],24)
@@ -379,8 +436,11 @@ func diagnostics():
 func panel(done:bool):
 	draw_rect(Rect2(0,0,1920,1080),Color("060d21ae"))
 	draw_rect(Rect2(510,211,900,658),Color("101c34f2"))
-	center(295,sim.clock.stage_id+"     /     TEST  02",28,TEAL)
+	center(295,sim.clock.stage_id+"     /     TEST  03",28,TEAL)
 	var reasons := {"STEP_SIDE_HIT":"단차 측면 충돌","CLIFF_FALL":"낭떠러지 추락"}
+	if sim.fail=="OBSTACLE":
+		reasons.OBSTACLE="장애물 충돌   "+" · ".join(sim.obstacles.contact.ids)
+	if done and sim.obstacles: center(342,"F7   마지막 5초 입력 재현",22,TEAL)
 	center(409,reasons.get(sim.fail,"탐험 완료") if done else "일시정지",60)
 	center(488,"%.2f초     ·     %.2f%%     ·     %.0f px/s" % [maxf(0,sim.clock.elapsed/1e6),floori(sim.clock.progress()*10000)/100.0,sim.speed],32)
 	center(552,"점프 %d회     이단 %d회     최고 상승 %.1f px" % [sim.counts[0],sim.counts[1],sim.peak],29,TEAL)
@@ -412,11 +472,14 @@ func _draw():
 		center(601,"F3   궤적과 판정 표시     ·     F5   기록 저장",25)
 	if inspect:
 		diagnostics()
+	if sim.obstacles and not sim.obstacles.contact.is_empty() and live:
+		center(210,"충돌  "+" · ".join(sim.obstacles.contact.ids)+"     %.3f ms" % (sim.obstacles.contact.hit_us/1000),28,TEAL)
 	if board.settings.show_fps:
 		caption(1750,62,"%d FPS" % Engine.get_frames_per_second(),24)
 	if sim.clock.paused or not sim.clock.result.is_empty():
 		panel(not sim.clock.result.is_empty())
 	if sim.track and t<0: center(657,"F8   지형 지도     ·     F10   지도 저장",24,TEAL)
+	if replay: center(132,"입력 재현 중      F7 / Esc   복귀",25,TEAL)
 	if live:
 		draw_rect(Rect2(503,95,914,69),INK)
 		center(140,"기록  %.3f초     ← →  한 프레임     ↓ ↑  30프레임     F6  복귀" % t,25,TEAL)

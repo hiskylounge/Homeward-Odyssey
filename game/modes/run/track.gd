@@ -20,6 +20,8 @@ class Strip:
 		return atan(grade + change*(clampf(at,left,right)-left))
 
 var parts: Array[Strip] = []
+var layout:Dictionary={}
+var shapes:Dictionary={}
 var label := ""
 var seconds := 60
 var hazards: Array[int] = []
@@ -27,6 +29,7 @@ var length := 0.0
 
 func _init(data:Dictionary):
 	label = data.id
+	if data.has('items'): layout=data
 	seconds = int(data.seconds)
 	var level := 0.0
 	for row in data.strips:

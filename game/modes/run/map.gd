@@ -24,6 +24,9 @@ static func paint(c:Node2D,m,idx:int,face:Font):
 		if s.right<left or s.left>right: continue
 		top=maxf(top,maxf(s.start,s.end))
 		low=minf(low,minf(s.start,s.end))
+	if m.obstacles:
+		for o in m.obstacles.items:
+			if o.right>=left and o.left<=right: top=maxf(top,o.top)
 	var sy := 446.0/maxf(760,top-low)
 	var baseline := 505+(top+low)*.5*sy
 	c.draw_rect(Rect2(0,0,1920,1080),Color("0c162b"))
@@ -52,11 +55,27 @@ static func paint(c:Node2D,m,idx:int,face:Font):
 			c.draw_line(edge,Vector2(edge.x,775),ORANGE,2)
 			var info := "G%.0f" % s.gap if s.gap else "%+.0f" % s.rise
 			c.draw_string(face,edge-Vector2(20,20+maxf(0,s.rise)*sy),info,HORIZONTAL_ALIGNMENT_LEFT,-1,19,ORANGE)
+	if m.obstacles:
+		var last_group:=""
+		for o in m.obstacles.items:
+			if o.x<left or o.x>right: continue
+			var pts:=PackedVector2Array()
+			for p in o.points: pts.append(Vector2(105+(o.x-left+p.x)*sx,baseline-(o.y+p.y)*sy))
+			c.draw_colored_polygon(pts,ORANGE if not o.id in m.obstacles.contact.get("ids",[]) else Color("ff4160"))
+			var px:float=105+(o.x-left)*sx
+			var py:float=baseline-o.top*sy
+			if not whole:
+				c.draw_string(face,Vector2(px-16,py-10),o.id,HORIZONTAL_ALIGNMENT_LEFT,-1,16,LIGHT)
+				if last_group!=o.group:
+					c.draw_string(face,Vector2(px-24,py-41),o.group+"  "+o.type+"  "+str({"single":"단독","choice":"선택","pair":"개별","chain":"연속"}[o.kind]),HORIZONTAL_ALIGNMENT_LEFT,-1,18,ORANGE)
+			elif last_group!=o.group:
+				c.draw_string(face,Vector2(px-16,py-16),o.group,HORIZONTAL_ALIGNMENT_LEFT,-1,17,LIGHT)
+			last_group=o.group
 	if m.x>=left and m.x<=right:
 		var px:float = 105+(m.x-left)*sx
 		c.draw_line(Vector2(px,225),Vector2(px,775),LIGHT,2)
 		c.draw_circle(Vector2(px,baseline-m.y*sy),8,LIGHT)
-	c.draw_string(face,Vector2(105,895),"흰색  현재 위치      주황  높이 차 / G 절벽 폭 (px)      T 지형 번호      축별 축척 상이",HORIZONTAL_ALIGNMENT_LEFT,-1,25,LIGHT)
+	c.draw_string(face,Vector2(105,895),"흰색  현재 위치      주황  높이 차 / G 절벽 폭 (px)      T 지형 번호      축별 축척 상이" if not m.obstacles else "G  배치 그룹      O  장애물 번호      주황  암석      빨강  충돌      F10  지도와 배치 JSON 저장",HORIZONTAL_ALIGNMENT_LEFT,-1,25,LIGHT)
 	c.draw_string(face,Vector2(105,989),"← →   구간 이동       F10   PNG 저장       F8 / Esc   돌아가기",HORIZONTAL_ALIGNMENT_LEFT,-1,29,MINT)
 
 func _draw():

@@ -5,6 +5,8 @@ const Course = preload("res://modes/run/course.gd")
 const Track = preload("res://modes/run/track.gd")
 const Camera = preload("res://modes/run/framing.gd")
 const COMMON = preload("res://data/common.tres")
+const Obstacles=preload("res://modes/run/obstacles.gd")
+var obstacles:Obstacles
 var course: Course
 var clock: Clock
 var track: Track
@@ -41,12 +43,18 @@ var flight_start := 0.0
 var initial_v := 0.0
 
 static func route(id:String,fast:bool) -> Track:
+	var key:=id+("_FAST" if fast else "_NORMAL")
 	var data:Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/routes.json"))
-	return Track.new(data[id+("_FAST" if fast else "_NORMAL")])
+	if data.has(key): return Track.new(data[key])
+	var catalog:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://data/obstacles.json"))
+	var field:=Track.new(catalog.stages[key])
+	field.shapes=catalog.types
+	return field
 
 func _init(data:Course, fast:bool, field:Track=null, cap:=0.0):
 	course = data
 	track = field
+	if field and not field.layout.is_empty(): obstacles=Obstacles.new(field,data)
 	var rules := COMMON.duplicate()
 	rules.target_seconds = field.seconds if field else data.target_seconds
 	clock = Clock.new((field.label if field else data.stage_id) + ("_FAST" if fast else "_NORMAL"),rules)
@@ -66,6 +74,7 @@ func sample() -> Dictionary:
 func mark(kind:String):
 	var entry := sample()
 	entry.event = kind
+	if kind=="OBSTACLE": entry.contact=obstacles.contact
 	events.append(entry)
 
 func available() -> int:
@@ -178,30 +187,16 @@ func clearance_squared(edge:float,top:float,t:float,dx:float,flying:bool) -> flo
 
 # Vertical faces use the rounded bottom of the capsule and the foot crossing.
 func wall_hit(dt:float,dx:float,flying:bool) -> bool:
-	if not track: return false
-	var s := track.parts[part]
-	if s.gap==0 and s.rise<=0: return false
-	var edge := s.right+s.gap
-	if edge-x>course.capsule_size.x*.5+dt*dx: return false
-	var hi := minf(dt,maxf(0,(edge-x)/dx))
-	var top := s.end+s.rise
-	if clearance_squared(edge,top,hi,dx,flying)>0:
-		# The rising capsule can brush a corner between two clear endpoints.
-		if not flying or vy<=0 or y+course.foot_gap>top: return false
-		var a := 0.0
-		var b := hi
-		for j in 24:
-			var u := lerpf(a,b,1.0/3)
-			var v := lerpf(a,b,2.0/3)
-			if clearance_squared(edge,top,u,dx,true)<clearance_squared(edge,top,v,dx,true): b=v
-			else: a=u
-		hi=(a+b)*.5
-		if clearance_squared(edge,top,hi,dx,true)>0: return false
-	var lo := 0.0
-	for i in 26:
-		var mid := (lo+hi)*.5
-		if clearance_squared(edge,top,mid,dx,flying)<=0: hi=mid
-		else: lo=mid
+	var side:=wall_time(dt,dx,flying)
+	if obstacles and obstacles.sweep(self,minf(dt,side),dx,flying):
+		if is_finite(side) and absf(obstacles.contact.hit_us-obstacles.contact.start_us-side*1e6)<=1:
+			obstacles.contact["terrain"]="cliff_contact" if track.parts[part].gap>0 else "STEP_SIDE_HIT"
+		return true
+	if not is_finite(side): return false
+	var s:=track.parts[part]
+	var edge:=s.right+s.gap
+	var top:=s.end+s.rise
+	var hi:=side
 	y=altitude(hi,dx,flying)
 	x+=dx*hi
 	now+=hi
@@ -220,6 +215,33 @@ func wall_hit(dt:float,dx:float,flying:bool) -> bool:
 			mark("lock")
 		mark("cliff_contact")
 	return true
+
+func wall_time(dt:float,dx:float,flying:bool) -> float:
+	if not track: return INF
+	var s := track.parts[part]
+	if s.gap==0 and s.rise<=0: return INF
+	var edge := s.right+s.gap
+	if edge-x>course.capsule_size.x*.5+dt*dx: return INF
+	var hi := minf(dt,maxf(0,(edge-x)/dx))
+	var top := s.end+s.rise
+	if clearance_squared(edge,top,hi,dx,flying)>0:
+		# The rising capsule can brush a corner between two clear endpoints.
+		if not flying or vy<=0 or y+course.foot_gap>top: return INF
+		var a := 0.0
+		var b := hi
+		for j in 24:
+			var u := lerpf(a,b,1.0/3)
+			var v := lerpf(a,b,2.0/3)
+			if clearance_squared(edge,top,u,dx,true)<clearance_squared(edge,top,v,dx,true): b=v
+			else: a=u
+		hi=(a+b)*.5
+		if clearance_squared(edge,top,hi,dx,true)>0: return INF
+	var lo := 0.0
+	for i in 26:
+		var mid := (lo+hi)*.5
+		if clearance_squared(edge,top,mid,dx,flying)<=0: hi=mid
+		else: lo=mid
+	return hi
 
 func fly(dt:float):
 	var s := track.parts[part] if track else null
@@ -265,6 +287,7 @@ func fly(dt:float):
 			if height_after(now+mid-flight_start)<bottom: used=mid
 			else: lo=mid
 	if vx>0 and wall_hit(used,vx,true): return
+	if vx==0 and obstacles and obstacles.sweep(self,used,0,true): return
 	now=snappedf(now+used,1e-12)
 	x+=vx*used
 	y=height_after(now-flight_start)
@@ -315,7 +338,8 @@ func step():
 	var hit := -1
 	if not fail.is_empty():
 		hit=maxi(clock.elapsed,floori(now*1e6+1e-6))
-		mark(fail)
+		if hit>=clock.target: fail=""
+		if fail: mark(fail)
 	clock.advance(dt,hit,fail)
 	if track and clock.elapsed>=0 and clock.result.is_empty():
 		camera.update(self,dt/1e6)

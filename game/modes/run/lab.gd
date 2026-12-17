@@ -1,4 +1,5 @@
 extends Node2D
+const Weather=preload("res://modes/run/weather_settings.gd")
 const Sim = preload("res://modes/run/simulation.gd")
 const Runner = preload("res://modes/run/astronaut.gd")
 const COURSE = preload("res://data/run_01.tres")
@@ -47,7 +48,7 @@ func _ready():
 	add_child(background)
 	add_child(runner)
 
-func start(high:bool,seed_id:=0):
+func start(high:bool,seed_id:=0,weather:Dictionary={}):
 	saved={}
 	blurred=null
 	fast = high
@@ -55,6 +56,8 @@ func start(high:bool,seed_id:=0):
 	seen_events = 0
 	map_open=false
 	var field := Sim.route("RUN_0%d" % (stage+1),fast) if stage else null
+	if stage>=5:
+		Weather.apply(field,weather if weather else Weather.new(stage,fast).values)
 	sim = Sim.new(COURSE,fast,field,limits[limit_index],seed_id if seed_id!=0 else randi_range(1,2147483646))
 	sim.archive=Archive.new(sim)
 	done_age = 0
@@ -73,7 +76,7 @@ func refresh():
 			fx.append(e)
 	while not fx.is_empty() and sim.clock.elapsed-fx.front().us > 250000:
 		fx.pop_front()
-	sky.set_shader_parameter("travel",sim.x)
+	sky.set_shader_parameter("travel",sim.view_x())
 	runner.pose(sim,inspect)
 	runner.visible = not sim.clock.paused and (sim.clock.result.is_empty() or frozen())
 	queue_redraw()
@@ -89,7 +92,7 @@ func load_last():
 		message="이 스테이지의 저장된 기록이 없습니다"
 		message_left=2
 		return
-	start(fast,int(record.seed))
+	start(fast,int(record.seed),record.get("weather",{}))
 	saved=record
 	sim.camera.limit=saved.limit
 	inputs=saved.ticks.duplicate()
@@ -225,7 +228,7 @@ func review():
 func seek_frame(index:int):
 	cursor=clampi(index,0,live.history.size()-1)
 	var f := live.history[cursor]
-	for k in ["x","vx","vy","air","auto","extra","jumps","counts","peak","auto_count","coyote_end","landed_us","launch_y","launch_us","initial_v"]:
+	for k in ["x","pushed","step_speed","vx","vy","air","auto","extra","jumps","counts","peak","auto_count","coyote_end","landed_us","launch_y","launch_us","initial_v"]:
 		sim.set(k,f[k])
 	sim.y=f.height
 	sim.angle=deg_to_rad(f.angle)
@@ -250,7 +253,7 @@ func seek_frame(index:int):
 		sim.trail.append(Vector2(pt.x,pt.height))
 	runner.pose(sim,inspect)
 	runner.show()
-	sky.set_shader_parameter("travel",sim.x)
+	sky.set_shader_parameter("travel",sim.view_x())
 	queue_redraw()
 
 func shortcut(key:int):
@@ -308,7 +311,7 @@ func save_report():
 		if f:
 			f.store_string(JSON.stringify({"version":ProjectSettings.get_setting("application/config/version"),
 				"view_limit":sim.camera.limit,"stage_id":sim.clock.stage_id,"speed":sim.speed,"target_us":sim.clock.target,
-				"meteor_log":sim.skyfall.logbook if sim.skyfall else [],"seed":sim.skyfall.seed_value if sim.skyfall else 0,
+				"weather":Weather.snapshot(sim.track) if sim.skyfall else {}, "meteor_log":sim.skyfall.logbook if sim.skyfall else [],"seed":sim.skyfall.seed_value if sim.skyfall else 0,
 				"hz":Engine.physics_ticks_per_second,"state":sim.sample(),"events":sim.events,
 				"layout":sim.track.layout if sim.obstacles else {},"types":sim.track.shapes if sim.obstacles else {},
 				"last_5s":sim.history,"result":sim.clock.result}, "  "))
@@ -336,7 +339,7 @@ func center(y:float,s:String,size:int,ink:=MILK):
 
 # Three repeating ridgelines, with coordinates independent of the simulation.
 func ridge(layer:int,base:float,depth:float,stride:float,rate:float,tint:Color):
-	var offset := sim.x*rate/sim.course.base_view
+	var offset := sim.view_x()*rate/sim.course.base_view
 	var first := floori(offset/stride)
 	var p := Vector2.ZERO
 	for j in range(0,ceili(1920/stride)+2):
@@ -380,11 +383,11 @@ func terrain():
 	draw_set_transform(Vector2.ZERO)
 
 func world(at:float,height:float) -> Vector2:
-	return Vector2(576+(at-sim.x)/sim.zoom_out,972-(height-sim.camera.base)/sim.zoom_out)
+	return Vector2(576+(at-sim.view_x())/sim.zoom_out,972-(height-sim.camera.base)/sim.zoom_out)
 
 func surface():
-	var low := sim.x-600*sim.zoom_out
-	var high := sim.x+1380*sim.zoom_out
+	var low := sim.view_x()-600*sim.zoom_out
+	var high := sim.view_x()+1380*sim.zoom_out
 	for i in range(sim.track.index(low),sim.track.parts.size()):
 		var s := sim.track.parts[i]
 		if s.left>high: break
@@ -479,7 +482,7 @@ func diagnostics():
 				break
 	draw_rect(Rect2(42,42,487,398),Color("0b172cdd"))
 	caption(65,86,sim.clock.stage_id+"    /    %.3f s" % (sim.clock.elapsed/1e6),25,TEAL)
-	caption(65,132,"거리  %.1f px    속도  %.0f" % [sim.x,sim.vx],25)
+	caption(65,132,"거리  %.1f px    속도  %.0f    밀림  %.0f px" % [sim.x,sim.vx,sim.pushed],25)
 	caption(65,177,"높이  %.1f px    수직  %+.1f" % [sim.y,sim.vy],25)
 	caption(65,222,"점프  %d    이단  %d    최고  %.1f" % [sim.counts[0],sim.counts[1],sim.peak],25)
 	var last := "—" if sim.events.is_empty() else str(sim.events.back().event)
@@ -493,7 +496,7 @@ func panel(done:bool):
 	draw_rect(Rect2(0,0,1920,1080),Color("060d21ae"))
 	draw_rect(Rect2(510,211,900,658),Color("101c34f2"))
 	center(295,sim.clock.stage_id+"     /     TEST  04",28,TEAL)
-	var reasons := {"STEP_SIDE_HIT":"단차 측면 충돌","CLIFF_FALL":"낭떠러지 추락"}
+	var reasons := {"PUSH_OUT":"단차에 밀려 화면 이탈","CLIFF_FALL":"낭떠러지 추락"}
 	if sim.fail=="METEOR":
 		reasons.METEOR=SkyView.TYPES[sim.skyfall.victim.kind]+" 피격   "+sim.skyfall.victim.id
 	if sim.fail=="OBSTACLE":

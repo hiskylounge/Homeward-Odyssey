@@ -19,6 +19,15 @@ func rules():
 		check(is_equal_approx(field.layout.weather.period,5.5/1.5),"06 frequency")
 		for stage in ["RUN_07","RUN_08"]:
 			check(Sim.route(stage,fast).layout.weather.period==5.5,"other stages")
+	var tuned=Sim.new(COURSE,true,Sim.route("RUN_08",true),2.5,123)
+	check(tuned.track.layout.caps=={"normal":3.0,"path":2.0,"target":1.0},"08 caps")
+	tuned.skyfall.cfg.total=2
+	tuned.skyfall.reserve(tuned)
+	tuned.skyfall.reserve(tuned)
+	check(tuned.skyfall.pending.size()==2,"overall reservation limit")
+	tuned.skyfall.active.append(tuned.skyfall.pending.pop_front())
+	tuned.skyfall.reserve(tuned)
+	check(tuned.skyfall.pending.size()==1,"include live bodies")
 	for j in 359: m.step()
 	check(f.logbook.is_empty(),"safe zone")
 	m.step()

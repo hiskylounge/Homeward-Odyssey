@@ -45,6 +45,7 @@ func record(m) -> bool:
 		"seed":m.skyfall.seed_value if m.skyfall else 1,"hz":Engine.physics_ticks_per_second,"limit":m.camera.limit,
 		"ticks":ticks,"end_tick":m.tick,"us":m.clock.elapsed,"reason":m.fail,
 		"victim":m.skyfall.victim.get("id","") if m.skyfall else "","obstacles":m.obstacles.contact.get("ids",[]) if m.obstacles else []}
+	if m.skyfall: run.weather=preload("res://modes/run/weather_settings.gd").snapshot(m.track)
 	return save_file(key,data) and save_file(prefix+"_last.json",run)
 
 func last() -> Dictionary:
@@ -53,8 +54,7 @@ func last() -> Dictionary:
 	var run=JSON.parse_string(FileAccess.get_file_as_string(path))
 	if not run is Dictionary or run.get("stage")!=stage or run.get("hz")!=Engine.physics_ticks_per_second: return {}
 	var current=ProjectSettings.get_setting("application/config/version")
-	if run.get("version")!=current:
-		if current!="0.5.1" or run.get("version")!="0.5.0" or stage.begins_with("RUN_06_"): return {}
+	if run.get("version")!=current: return {}
 	return run
 
 func export_log(m) -> bool:
@@ -79,7 +79,7 @@ func overlay(c,m,left:float,right:float,sx:float,sy:float,baseline:float,face:Fo
 			c.draw_string(face,Vector2(x,310),str(int(data.bins[k]))+"회",HORIZONTAL_ALIGNMENT_CENTER,(r-l)*sx,21,Color.WHITE)
 		var reasons:=[]
 		for k in data.reasons:
-			reasons.append(str({"normal":"일반","path":"경로 방해","target":"타겟","OBSTACLE":"암석","STEP_SIDE_HIT":"단차","CLIFF_FALL":"추락"}.get(k,k))+" %d"%data.reasons[k])
+			reasons.append(str({"normal":"일반","path":"경로 방해","target":"타겟","OBSTACLE":"암석","PUSH_OUT":"밀림 이탈","STEP_SIDE_HIT":"단차(이전)","CLIFF_FALL":"추락"}.get(k,k))+" %d"%data.reasons[k])
 		c.draw_string(face,Vector2(105,263),"종료 %d회    성공 %d회    평균 %.1f초     "%[data.runs,data.success,data.total_seconds/maxf(1,data.runs)]+"   ".join(reasons),HORIZONTAL_ALIGNMENT_LEFT,-1,24,teal)
 	elif m.skyfall:
 		for e in m.skyfall.logbook:

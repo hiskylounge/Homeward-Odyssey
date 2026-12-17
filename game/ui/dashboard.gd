@@ -8,17 +8,19 @@ const ICE := Color("68f2df")
 const SOFT := Color("a7bfd7")
 const WHITE := Color("f2f8ff")
 const DARK := Color("071729")
+var weather
 const MENU := {
+	"weather":["등장 주기","일반형 동시 상한","경로 방해형 동시 상한","타겟형 동시 상한","전체 동시 상한","기본값 불러오기","저장하고 돌아가기"],
 	"home":["개별 모드 테스트", "통합 플레이    ·    8단계 예정", "환경 설정", "개발 로그", "패드 진단", "종료"],
 	"modes":["공통 판정 테스트", "RUN    ·    04   별똥별 검수", "FLAPPY    ·    3단계 예정", "SHOOTING    ·    4단계 예정", "뒤로"],
-	"run_setup":["속도 타입","테스트 시작","스테이지","최대 시야","점프 아이콘","뒤로"],
+	"run_setup":["속도 타입","테스트 시작","스테이지","최대 시야","점프 아이콘","별똥별 설정","뒤로"],
 	"settings":["화면 모드","창 해상도","FPS 표시","뒤로"],
 	"setup":["스테이지", "테스트 시작", "뒤로"],
 	"pause":["계속하기","테스트 중단"],
 	"result":["테스트 목록으로"],
 	"log":["뒤로"]
 }
-const TITLES := {"run_setup":"RUN    /    별똥별 테스트","home":"HOMEWARD","modes":"개별 모드 테스트","settings":"환경 설정","setup":"공통 판정 테스트","log":"개발 로그","pause":"일시정지","result":"테스트 결과"}
+const TITLES := {"weather":"RUN    /    별똥별 설정","run_setup":"RUN    /    별똥별 테스트","home":"HOMEWARD","modes":"개별 모드 테스트","settings":"환경 설정","setup":"공통 판정 테스트","log":"개발 로그","pause":"일시정지","result":"테스트 결과"}
 var run_lab := preload("res://modes/run/lab.gd").new()
 var probe := preload("res://debug/pad_probe.gd").new()
 var page := "home"
@@ -139,6 +141,9 @@ func _input(e:InputEvent):
 			if probe.receive(e,Controls.nintendo(e.device))>=0:
 				journal.record("패드 %d  %s" % [e.device,probe.last])
 		return
+	if page=="run_setup" and e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_F2:
+		open_weather()
+		return
 	if page=="run_setup" and e is InputEventKey and e.pressed and not e.echo and e.keycode in [KEY_F4,KEY_F9] and run_lab.stage>0:
 		run_lab.start(run_lab.fast)
 		run_lab.shortcut(e.keycode)
@@ -168,6 +173,13 @@ func _input(e:InputEvent):
 		handle(cmd)
 		get_viewport().set_input_as_handled()
 
+func open_weather():
+	if run_lab.stage<5:
+		notice("06~08 스테이지에서 설정할 수 있어요.")
+		return
+	weather=run_lab.Weather.new(run_lab.stage,run_lab.fast)
+	go("weather")
+
 func handle(cmd:String):
 	if cmd=="screen":
 		settings.fullscreen = not settings.fullscreen
@@ -194,6 +206,7 @@ func handle(cmd:String):
 		match page:
 			"pause": resume()
 			"home": index=5
+			"weather": go("run_setup",5)
 			"run_setup": go("modes",1)
 			"setup","result": go("modes")
 			"settings": go("home",2)
@@ -201,7 +214,15 @@ func handle(cmd:String):
 			_: go("home")
 	elif cmd in ["left","right","ok"]:
 		var step := -1 if cmd=="left" else 1
-		if page=="run_setup" and index==0:
+		if page=="weather":
+			if index<5: weather.change(index,step)
+			elif cmd=="ok" and index==5: weather.values=weather.defaults.duplicate()
+			elif cmd=="ok":
+				if weather.save():
+					go("run_setup",1)
+					notice("별똥별 설정을 저장했어요.")
+				else: notice("설정 저장 실패")
+		elif page=="run_setup" and index==0:
 			run_lab.fast = not run_lab.fast
 		elif page=="run_setup" and index==2:
 			run_lab.stage=wrapi(run_lab.stage+step,0,run_lab.names.size())
@@ -251,6 +272,7 @@ func choose():
 			else: notice("아직 개발 전인 모드입니다.")
 		"run_setup":
 			if index==1: run_lab.start(run_lab.fast)
+			elif index==5: open_weather()
 			else: go("modes",1)
 		"setup":
 			if index==1: start()
@@ -313,8 +335,12 @@ func draw_menu():
 	match page:
 		"run_setup":
 			label(114,349,run_lab.descriptions[run_lab.stage],28,SOFT)
-			label(114,407,"Space / A   점프      F3   궤적      F4   지난 기록      F9   실패 분포" if run_lab.stage>0 else "Space / A   점프      F3   궤적 보기      F5   기록 저장",26,SOFT)
-			y=444
+			label(114,407,"F2   별똥별 설정     F3   궤적     F4   지난 기록     F9   실패 분포" if run_lab.stage>0 else "Space / A   점프      F3   궤적 보기      F5   기록 저장",26,SOFT)
+			y=424
+		"weather":
+			label(114,344,weather.id+"     /     ← → 조절     ·     Esc 취소",28,ICE)
+			label(114,393,"유형별 0은 끄기  ·  전체 자동은 유형별 상한의 합  ·  회피 검사 적용",23,SOFT)
+			y=424
 		"setup":
 			label(114,345,"카운트다운 %d초   /   안전 구간 %d초   /   목표 %d초" % [RULES.countdown_seconds,RULES.safety_seconds,RULES.target_seconds],28,SOFT)
 			label(114,402,"직접 입력은 안전 구간 이후 Space / A로 실패를 시험합니다.",26,SOFT)
@@ -342,6 +368,10 @@ func draw_menu():
 			if i==2: value=run_lab.names[run_lab.stage]
 			if i==3: value="%.1f ×" % run_lab.limits[run_lab.limit_index]
 			if i==4: value="ON" if run_lab.icons else "OFF"
+		if page=="weather" and i<5:
+			var n=weather.values[weather.KEYS[i]]
+			value="%.2f 초" % n if i==0 else ("자동" if i==4 and n==0 else "%d 개"%n)
+		if page=="run_setup" and i==5: value="F2   ·   06 ~ 08"
 		if page=="setup" and i==0:
 			value=CASES[scenario]
 		if page=="settings":
@@ -350,11 +380,12 @@ func draw_menu():
 				1: value="%d × %d" % [Settings.SIZES[settings.size_index].x,Settings.SIZES[settings.size_index].y]
 				2: value="ON" if settings.show_fps else "OFF"
 		var ink := DARK if selected else (SOFT if "예정" in row else WHITE)
-		box(112,y,794,74,ICE if selected else Color("132942cc"))
+		var compact:=page in ["weather","run_setup"]
+		box(112,y,794,64 if compact else 74,ICE if selected else Color("132942cc"))
 		label(144,y+48,row,29,ink)
 		if value!="": label(500,y+48,value,28,ink)
 		if selected: label(850,y+48,"›",37,DARK,true)
-		y+=82
+		y+=71 if compact else 82
 
 func draw_play():
 	var t := clock.elapsed/1e6

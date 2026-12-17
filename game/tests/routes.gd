@@ -41,8 +41,20 @@ func edge_tests():
 				for i in hz/4: m.step()
 				check(m.camera.locked==-1,"unlock")
 		var side=Sim.new(COURSE,false,Sim.route("RUN_03",false))
-		for i in hz*10: side.step()
-		check(side.fail=="STEP_SIDE_HIT","step side")
+		for i in hz*60:
+			side.step()
+			if side.pushed>50: break
+		check(side.pushed>50 and not side.fail and side.available()==2,"step blocks")
+		var held=side.x
+		for i in hz*3: side.step()
+		check(side.fail=="PUSH_OUT" and side.x==held and side.pushed>576,"left edge")
+		var rescue_step=Sim.new(COURSE,false,Sim.route("RUN_03",false))
+		for i in hz*60:
+			rescue_step.step()
+			if rescue_step.pushed>50: break
+		check(rescue_step.press(),"jump from step")
+		for i in hz: rescue_step.step()
+		check(rescue_step.x>held and rescue_step.pushed>50 and not rescue_step.fail,"step recovery")
 	Engine.physics_ticks_per_second=60
 
 func _initialize():

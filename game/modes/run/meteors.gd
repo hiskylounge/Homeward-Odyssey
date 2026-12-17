@@ -22,13 +22,23 @@ func _init(settings:Dictionary,seed_id:int):
 
 func reserve(m):
 	var ranks:Array=cfg.priority
-	for kind in ranks:
+	var remaining:=int(cfg.get("total",0))
+	var order:=ranks.duplicate()
+	# When the overall cap binds, rotate who gets first choice each cycle.
+	# Equal due times still follow the configured collision priority.
+	if remaining>0:
+		for i in int(round(next_cycle/cfg.period))%order.size():
+			order.push_back(order.pop_front())
+	if remaining>0: remaining-=active.size()+pending.size()
+	else: remaining=2147483647
+	for kind in order:
 		var slots:=int(m.track.layout.caps[kind])
 		for a in active:
 			if a.kind==kind: slots-=1
 		for a in pending:
 			if a.kind==kind: slots-=1
-		for i in slots:
+		for i in mini(slots,remaining):
+			remaining-=1
 			serial+=1
 			var due:int=m.tick+rng.randi_range(0,maxi(0,roundi(cfg.period*Engine.physics_ticks_per_second)-1))
 			var row:={"id":"B%03d"%serial,"kind":kind,"due":due,"rank":ranks.find(kind)}
@@ -50,7 +60,7 @@ func advance(m):
 	for i in range(active.size()-1,-1,-1):
 		var b:Dictionary=active[i]
 		var age:float=m.now-b.at
-		var x:float=(b.x+b.vx*age-m.x)/m.zoom_out+576
+		var x:float=(b.x+b.vx*age-m.view_x())/m.zoom_out+576
 		var y:float=972-(b.y+b.vy*age-m.camera.base)/m.zoom_out
 		var r:float=b.r/m.zoom_out
 		var hit:bool=m.now>=b.stop and b.surface!=""
@@ -101,7 +111,7 @@ func candidate(m,slot:Dictionary) -> Dictionary:
 	var speed:float=cfg.speed[kind]
 	# First visible point. At any earlier time the body lies outside the viewport.
 	var top:float=m.camera.base+972*m.zoom_out+r-1
-	var right:float=m.x+1344*m.zoom_out+r-1
+	var right:float=m.view_x()+1344*m.zoom_out+r-1
 	var x:=right
 	var y:=top
 	var angle_range:Array=cfg.path_angle if kind=="path" else cfg.angle
@@ -175,8 +185,12 @@ func next_feature(m) -> float:
 	return next
 
 func reject(m,b:Dictionary) -> String:
-	if b.y<m.camera.base-108*m.zoom_out or b.x<m.x-576*m.zoom_out: return "offscreen"
+	if b.y<m.camera.base-108*m.zoom_out or b.x<m.view_x()-576*m.zoom_out: return "offscreen"
 	if b.aim>0 and b.stop<b.aim: return "blocked"
+	var guarded:bool=m.is_fast and m.track.label in ["RUN_07","RUN_08"]
+	if guarded and b.kind=="target":
+		var until:float=(next_feature(m)-m.x)/m.speed-(b.aim-m.now)
+		if until>=0 and until<cfg.fast_target_buffer: return "landing_space"
 	for old in active:
 		var dx:float=old.x+old.vx*(m.now-old.at)-b.x
 		var dy:float=old.y+old.vy*(m.now-old.at)-b.y
@@ -199,7 +213,7 @@ func reject(m,b:Dictionary) -> String:
 	var wait:float=cfg.reaction if m.available()>0 else INF
 	while root.now-m.now+1e-7<wait:
 		root.predict(stride)
-		if root.fail: return "reaction"
+		if root.fail or (guarded and (root.step_speed>0 or root.wall_speed>0)): return "reaction"
 		if root.clock.result:
 			proof=[]
 			return ""
@@ -223,13 +237,52 @@ func reject(m,b:Dictionary) -> String:
 					path.append(q.tick-m.tick)
 					if chosen: fired=true
 			q.predict(stride)
-			if q.fail: break
+			if q.fail or (guarded and (q.step_speed>0 or q.wall_speed>0)): break
 			if q.x>feature+120: feature=next_feature(q)
 			if not q.skyfall.active and not q.air and feature-q.x>q.speed*1.8:
+				if guarded and not timing_room(root,m.tick,path,limit,stride):
+					if b.kind=="path": break
+					return "timing"
 				proof=path
 				return ""
 		if q.fail and path.is_empty() and q.now-m.now<=wait: break
-		if q.clock.result.get("success",false):
+		if q.clock.result.get("success",false) and (not guarded or timing_room(root,m.tick,path,limit,stride)):
 			proof=path
 			return ""
 	return "no_escape"
+
+
+# Keep follow-up inputs fixed. Sample a timing window for the first jump.
+func timing_room(root,start:int,path:Array,limit:float,stride:int) -> bool:
+	if not path: return true
+	var at:int=start+path[0]
+	var seconds:float=cfg.fast_window
+	for body in root.skyfall.active:
+		if body.kind!="normal": seconds=cfg.fast_aimed_window
+	var width:=roundi(seconds*Engine.physics_ticks_per_second)
+	var middle:=roundi(width*.5/stride)*stride
+	var previous:=-1
+	for shift:int in [middle,width,0]:
+		var first:=maxi(root.tick,at-shift)
+		if first==previous: continue
+		previous=first
+		if test_window(root,start,path,limit,stride,at,first,width): return true
+		if at==root.tick: break
+	return false
+
+func test_window(root,start:int,path:Array,limit:float,stride:int,at:int,first:int,width:int) -> bool:
+	for offset:int in [0,width,roundi(width*.5/stride)*stride]:
+		if first+offset==at: continue
+		var q=root.fork_motion()
+		q.skyfall.active=root.skyfall.active.duplicate()
+		var index:=0
+		while q.now<limit and not q.clock.result:
+			if index<path.size():
+				var due:int=first+offset if index==0 else start+path[index]
+				if q.tick>=due:
+					if q.tick!=due or not q.press(): return false
+					index+=1
+			q.predict(stride)
+			if q.fail or q.step_speed>0 or q.wall_speed>0: return false
+			if index==path.size() and not q.air and not q.skyfall.active: break
+	return true

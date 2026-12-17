@@ -72,4 +72,4 @@ static func freeze(c,m,age:float):
 	var color:Color=c.TEAL if ok else Color("ff664a")
 	c.draw_rect(Rect2(0,0,1920,1080),Color(color,.18*exp(-age*9)))
 	c.draw_arc(p,38+age*85,0,TAU,60,Color(color,.92),5,true)
-	c.center(290,("탐험 완료" if ok else {"METEOR":"별똥별 피격","OBSTACLE":"장애물 충돌","STEP_SIDE_HIT":"단차 충돌","CLIFF_FALL":"추락"}.get(m.fail,m.fail)),45,Color.WHITE)
+	c.center(290,("탐험 완료" if ok else {"METEOR":"별똥별 피격","OBSTACLE":"장애물 충돌","PUSH_OUT":"단차에 밀려 화면 이탈","CLIFF_FALL":"추락"}.get(m.fail,m.fail)),45,Color.WHITE)

@@ -1,6 +1,9 @@
 {
   "rules": {
     "period": 5.5,
+    "fast_target_buffer": 1.5,
+    "fast_window": 0.5,
+    "fast_aimed_window": 0.3,
     "attempts": 3,
     "priority": [
       "target",
@@ -154,8 +157,8 @@
       "id": "RUN_08",
       "seconds": 75,
       "caps": {
-        "normal": 1,
-        "path": 1,
+        "normal": 3,
+        "path": 2,
         "target": 1
       },
       "strips": [
@@ -200,8 +203,8 @@
       "id": "RUN_08",
       "seconds": 75,
       "caps": {
-        "normal": 1,
-        "path": 1,
+        "normal": 3,
+        "path": 2,
         "target": 1
       },
       "strips": [

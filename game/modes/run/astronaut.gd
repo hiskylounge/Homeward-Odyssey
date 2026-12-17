@@ -26,7 +26,7 @@ var body_size := Vector2.ZERO
 var gap := 0.0
 
 func pose(sim, debug:bool):
-	position = Vector2(576,972-(sim.y-sim.camera.base)/sim.zoom_out)
+	position = Vector2(576-sim.pushed,972-(sim.y-sim.camera.base)/sim.zoom_out)
 	scale = Vector2.ONE/sim.zoom_out
 	var cadence:float = sim.course.fast_cycles_per_second if sim.is_fast else sim.course.normal_cycles_per_second
 	phase = sim.clock.elapsed/1e6 * cadence * TAU

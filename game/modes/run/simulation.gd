@@ -40,6 +40,40 @@ var auto := false
 var coyote_end := -1.0
 var part := 0
 var now := 0.0
+# Screen-space loss persists across zoom changes and subsequent steps.
+var pushed := 0.0
+var step_speed := 0.0
+
+func view_x() -> float:
+	return x+pushed*zoom_out
+
+func block_step(dx:float):
+	step_speed=dx
+	vx=0
+	if not air: vy=0
+	mark("step_block")
+
+func move_interval(span:float):
+	if step_speed<=0:
+		if air: fly(span)
+		else: ground(span)
+		return
+	var s:=track.parts[part]
+	if air and y>=s.end+s.rise and vy>0:
+		vx=step_speed
+		step_speed=0
+		mark("step_clear")
+		return
+	var before:=now
+	var edge:=576.0+course.avatar_height*.45/zoom_out
+	var remaining:=maxf(0,(edge-pushed)*zoom_out/step_speed)
+	var dt:=minf(span,remaining)
+	if air: fly(dt)
+	elif not wall_hit(dt,0,false): now+=dt
+	pushed+=(now-before)*step_speed/zoom_out
+	vx=0
+	if not fail and pushed>=edge-1e-8: fail="PUSH_OUT"
+
 var wall_speed := 0.0
 var fail := ""
 var auto_count := 0
@@ -86,7 +120,7 @@ func fork_motion():
 	q.obstacles.items=obstacles.items
 	q.obstacles.first=obstacles.first
 	q.clock.elapsed=clock.elapsed
-	for k in ["x","y","vx","vy","angle","extra","air","auto","coyote_end","part","now","tick","jumps","flight_start","launch_y","launch_us","initial_v","origin_y","wall_speed","zoom_out","landed_us"]:
+	for k in ["x","y","vx","vy","angle","extra","air","auto","coyote_end","part","now","tick","jumps","flight_start","launch_y","launch_us","initial_v","origin_y","wall_speed","step_speed","pushed","zoom_out","landed_us"]:
 		q.set(k,get(k))
 	for k in ["base","locked","floor_y","aim","zoom_target","base_velocity","zoom_velocity"]:
 		q.camera.set(k,camera.get(k))
@@ -94,7 +128,7 @@ func fork_motion():
 
 func sample() -> Dictionary:
 	return {"tick":tick,"us":clock.elapsed if clock.elapsed<0 else roundi(now*1e6),
-		"x":x,"height":y,"vx":vx,"vy":vy,"jumps":jumps,"air":air,"auto":auto,"extra":extra,
+		"x":x,"pushed":pushed,"step_speed":step_speed,"height":y,"vx":vx,"vy":vy,"jumps":jumps,"air":air,"auto":auto,"extra":extra,
 		"angle":rad_to_deg(angle),"terrain":part+1,"base":camera.base,"zoom":zoom_out,
 		"counts":counts.duplicate(),"auto_count":auto_count,"peak":peak,"landed_us":landed_us,
 		"launch_y":launch_y,"launch_us":launch_us,"initial_v":initial_v,"lock":camera.locked,"coyote_end":coyote_end}
@@ -130,7 +164,7 @@ func press() -> bool:
 	if clock.elapsed < 0 or left==0:
 		mark("countdown_ignored" if clock.elapsed < 0 else "spent")
 		return false
-	if left==2 and wall_speed==0:
+	if left==2 and wall_speed==0 and step_speed==0:
 		var adjust := -course.slope_adjust*clampf(rad_to_deg(angle)/course.slope_limit,-1,1)
 		vx = speed*clampf(1.0+extra+adjust,.90,1.50)
 	jumps = 3-left
@@ -185,7 +219,7 @@ func ground(dt:float):
 			begin_flight(0.0)
 			mark("fall")
 		elif s.rise>0:
-			fail="STEP_SIDE_HIT"
+			block_step(vx)
 		else:
 			part+=1
 		return
@@ -220,10 +254,11 @@ func wall_hit(dt:float,dx:float,flying:bool) -> bool:
 	var side:=wall_time(dt,dx,flying) if dx>0 else INF
 	var meteor:=skyfall.strike(self,minf(dt,side),dx,flying) if skyfall and skyfall.active else INF
 	if obstacles and obstacles.sweep(self,minf(meteor,minf(dt,side)),dx,flying):
+		if forecast: return true
 		if is_finite(meteor) and absf(obstacles.contact.hit_us-obstacles.contact.start_us-meteor*1e6)<=1:
 			obstacles.contact["meteor"]=skyfall.victim.id
 		if is_finite(side) and absf(obstacles.contact.hit_us-obstacles.contact.start_us-side*1e6)<=1:
-			obstacles.contact["terrain"]="cliff_contact" if track.parts[part].gap>0 else "STEP_SIDE_HIT"
+			obstacles.contact["terrain"]="cliff_contact" if track.parts[part].gap>0 else "step_block"
 		return true
 	if is_finite(meteor):
 		y=altitude(meteor,dx,flying)
@@ -240,7 +275,7 @@ func wall_hit(dt:float,dx:float,flying:bool) -> bool:
 	x+=dx*hi
 	now+=hi
 	if s.gap<=0:
-		fail="STEP_SIDE_HIT"
+		block_step(dx)
 	else:
 		# Preserve the vertical trajectory and any unused jump. The wall
 		# constrains only horizontal travel until the feet clear its lip.
@@ -303,7 +338,7 @@ func fly(dt:float):
 		used=minf(used,(edge-x)/vx)
 	var h := height_after(now+used-flight_start)
 	var at := x+used*vx
-	var landing := not s or (vx>0 and at<=s.right+1e-8 and x<s.right-1e-8)
+	var landing := not s or step_speed>0 or (vx>0 and at<=s.right+1e-8 and x<s.right-1e-8)
 	if landing and h<=(s.height(at) if s else 0.0)+1e-8:
 		var lo := 0.0
 		var hi := used
@@ -357,9 +392,9 @@ func predict(ticks:=1):
 		if now>=stop-1e-11 or fail: break
 		var s:=track.parts[part]
 		var span:=stop-now
-		if s.change!=0 or s.right-x<vx*span: span=minf(span,1.0/120)
-		if air: fly(span)
-		else: ground(span)
+		if step_speed>0: span=minf(span,1.0/240)
+		elif s.change!=0 or s.right-x<vx*span: span=minf(span,1.0/120)
+		move_interval(span)
 	if fail or now<stop-1e-10:
 		if not fail: fail="PREDICTION"
 		return
@@ -379,8 +414,7 @@ func step():
 	var iterations := 0
 	while now<stop-1e-11 and fail.is_empty():
 		var span := minf(stop-now,1.0/240)
-		if air: fly(span)
-		else: ground(span)
+		move_interval(span)
 		iterations+=1
 		if iterations>32:
 			push_error("Degenerate terrain at %.6f" % x)

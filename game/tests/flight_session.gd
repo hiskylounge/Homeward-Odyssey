@@ -32,7 +32,7 @@ func run():
 	lab=load("res://modes/flappy/flight.tscn").instantiate()
 	root.add_child(lab)
 	lab.set_physics_process(false)
-	key(KEY_UP)
+	for i in 5: key(KEY_UP)
 	await capture("menu")
 	key(KEY_F2)
 	key(KEY_D)

@@ -12,12 +12,22 @@ var closest_x=0.0
 var closest_id=""
 var masks={}
 var total=0.0
+var forks=[]
+var overlaps={}
+var density=[]
+var bands=[]
+var occupancy=[]
+var groups=[]
+var gaps=[]
 
 func _init(stage,fast,vx,r):
 	radius=r
 	total=stage.duration*vx
 	if not stage.has("kind"): return
 	masks=JSON.parse_string(FileAccess.get_file_as_string(MASK_FILE))
+	if stage.kind=="free":
+		build_free(stage["fast" if fast else "normal"],vx,stage.safety)
+		return
 	var previous=0.0
 	for spec in stage["fast" if fast else "normal"]:
 		var id=lanes.size()+1
@@ -138,3 +148,85 @@ func sweep(start:Vector2,finish:Vector2):
 			hit={"u":best,"point":touch,"ids":[part.id],"kind":"gate" if part.art=="gate" else "meteor"}
 		elif absf(local_best-best)<=0.00001: hit.ids.append(part.id)
 	return hit
+
+
+func build_free(data,vx,safe):
+	forks=data.forks
+	for i in data.rocks.size():
+		var spec=data.rocks[i]
+		var art="M0"+str(int(spec[3]))
+		var src=masks[art].rect
+		var h=spec[2]
+		var w=h*src[2]/src[3]
+		var box=Rect2(spec[0]-w/2,spec[1]-h/2,w,h)
+		var poly=PackedVector2Array()
+		for p in masks[art].points:
+			poly.append(box.position+Vector2(p[0],p[1])*h/src[3])
+		var id="M%03d"%(i+1)
+		if box.position.x<safe*vx+radius.x: issues.append(id+" 안전 구간")
+		if h<108 or h>432: issues.append(id+" 크기")
+		add(id,art,0,box,poly)
+	pieces.sort_custom(func(a,b):return a.box.position.x<b.box.position.x)
+	for i in ceili(total/1920.0):
+		var x=i*1920.0
+		lanes.append({"id":i+1,"left":x,"right":minf(x+1920,total),"x":minf(x+960,(total+x)/2)})
+		density.append(0)
+		occupancy.append(0.0)
+		groups.append([0,0,0])
+	for part in pieces:
+		var index=floori(part.box.get_center().x/1920)
+		if index<density.size():
+			density[index]+=1
+			groups[index][0 if part.box.size.y<216 else (1 if part.box.size.y<324 else 2)]+=1
+
+# Map-only diagnostics. Clip a vertical scan against the actual rock outlines
+# and combine overlapping intervals before classifying the remaining gaps.
+func analyze(vx,fast):
+	if density.is_empty() or not gaps.is_empty(): return
+	for i in pieces.size():
+		var a=pieces[i]
+		for j in range(i+1,pieces.size()):
+			var b=pieces[j]
+			if b.box.position.x>a.box.end.x: break
+			if a.box.intersects(b.box) and not Geometry2D.intersect_polygons(a.poly,b.poly).is_empty():
+				overlaps[a.id]=true
+				overlaps[b.id]=true
+	var run=[]
+	run.resize(41)
+	run.fill(0)
+	var threshold=vx*(6 if fast else 8)
+	for x in range(0,ceili(total),24):
+		var occupied=[]
+		for part in pieces:
+			if part.box.position.x>x: break
+			if part.box.end.x<x: continue
+			var ys=[]
+			var poly=part.poly
+			for j in poly.size():
+				var a=poly[j-1]
+				var b=poly[j]
+				if (a.x<=x)==(b.x<=x): continue
+				ys.append(clampf(lerpf(a.y,b.y,(x-a.x)/(b.x-a.x)),0,1080))
+			ys.sort()
+			for k in range(1,ys.size(),2): occupied.append(Vector2(ys[k-1],ys[k]))
+		occupied.sort()
+		occupied.append(Vector2(1080,1080))
+		var edge=0.0
+		var slots=[]
+		for interval in occupied:
+			if interval.x>edge: slots.append(Vector2(edge,interval.x))
+			edge=maxf(edge,interval.y)
+		gaps.append(slots)
+		var filled=1080.0
+		for slot in slots: filled-=slot.y-slot.x
+		var segment=floori(x/1920.0)
+		occupancy[segment]+=filled/1080.0*minf(24,total-x)/(lanes[segment].right-lanes[segment].left)
+		for k in run.size():
+			var free=false
+			var low=21.6*k
+			for slot in slots:
+				if slot.x<=low and slot.y>=low+216:
+					free=true
+					break
+			run[k]=run[k]+24 if free else 0
+			if run[k]>threshold and run[k]<=threshold+24: bands.append(Vector2(x,low+108))

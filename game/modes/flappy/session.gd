@@ -11,6 +11,8 @@ const Planner=preload("res://modes/flight/planner.gd")
 var live_stage={}
 var playback_data={}
 var demo={}
+var routes=[]
+var chosen=0
 var fraction=0.0
 var loop_from=-1
 var loop_to=-1
@@ -44,7 +46,7 @@ func _ready():
 	Engine.max_fps = 60
 	settings.read_settings()
 	settings.apply(get_window(),false)
-	stage = read_json("res://data/flappy02.json")
+	stage = read_json("res://data/flappy06.json")
 	tuning = Defaults.duplicate(true)
 	tuning.restore(read_json(CONFIG))
 	stats = read_json(STATS)
@@ -52,7 +54,7 @@ func _ready():
 	setup_art()
 	var args = OS.get_cmdline_user_args()
 	fast = "--fast" in args
-	for i in range(1,6):
+	for i in range(1,9):
 		if "--stage%d"%i in args: stage=read_json("res://data/flappy0%d.json"%i)
 	reset()
 	if not get_tree().has_meta("flight_boot"):
@@ -65,7 +67,7 @@ func _ready():
 		tuning.restore()
 		start()
 		auto = true
-		presses=Planner.plan(stage,tuning.values,fast,1)
+		presses=Planner.plan(stage,tuning.values,fast,0 if "--upper" in args else (2 if "--alternate" in args else 1))
 
 func reset():
 	m = Motion.new(stage,tuning.values,fast)
@@ -299,6 +301,15 @@ func _input(e):
 		if mode!="map": open_map()
 		if mode=="map": snapshot(true)
 	elif mode=="map":
+		if key==KEY_G: show_gaps=not show_gaps
+		if key==KEY_TAB and playback_data.has("branch") and routes.size()>1:
+			chosen=(chosen+1)%routes.size()
+			demo=routes[chosen]
+			playback("지도",-1,demo)
+			map_note=demo.note
+			map_presses=presses
+			m.field.analyze(m.vx,fast)
+			return
 		if key in [KEY_UP,KEY_DOWN,KEY_Z]: zoom=not zoom
 		if direction: section=clampi(section+direction,0,maxi(0,m.field.lanes.size()-1)); zoom=true
 		if back: menu()
@@ -337,7 +348,7 @@ func _input(e):
 		if key==KEY_V:
 			validate_route()
 		elif key in [KEY_UP,KEY_DOWN]:
-			var n=1+posmod(int(stage.id.right(2))-1+(1 if key==KEY_DOWN else -1),5)
+			var n=1+posmod(int(stage.id.right(2))-1+(1 if key==KEY_DOWN else -1),8)
 			stage=read_json("res://data/flappy0%d.json"%n)
 			demo={}
 			reset()
@@ -356,6 +367,7 @@ func open_map():
 	elif not demo.is_empty(): playback("지도",-1,demo)
 	elif not last.is_empty() and last.stage.id==stage.id and last.fast==fast: playback("지도",-1,last)
 	else: playback("지도",-1,{"stage":stage,"config":tuning.values.duplicate(),"inputs":[],"elapsed":0,"fast":fast})
+	m.field.analyze(m.vx,fast)
 	map_presses=presses
 	map_note=playback_data.get("note","직접 비행" if playback_data.elapsed>0 else "배치 미리보기")
 	if m.outcome!="" and m.outcome!="success" and not m.field.lanes.is_empty():
@@ -367,15 +379,19 @@ func open_map():
 func validate_route():
 	mode="search"
 	demo={}
+	routes=[]
+	chosen=0
+	var free=stage.get("kind")=="free"
+	search_total=3 if free else 7
 	var success=0
 	var best=-1.0
 	var seen=[]
-	for variant in 7:
+	for variant in search_total:
 		search_index=variant+1
 		await get_tree().process_frame
 		if mode!="search": return
 		var path=Planner.plan(stage,tuning.values,fast,variant)
-		if path in seen: continue
+		if path.is_empty() or path in seen: continue
 		seen.append(path)
 		var test=Planner.replay(stage,tuning.values,fast,path)
 		if not test.field.issues.is_empty():
@@ -384,12 +400,20 @@ func validate_route():
 			return
 		if test.outcome=="success":
 			success+=1
+			if free:
+				routes.append({"stage":stage,"config":tuning.values.duplicate(),"inputs":path,"elapsed":test.t,"fast":fast,"branch":variant,"gap":test.min_gap})
 			if test.min_gap>best:
 				best=test.min_gap
 				demo={"stage":stage,"config":tuning.values.duplicate(),"inputs":path,"elapsed":test.t,"fast":fast}
 	mode="menu"
 	if success==0:
 		notify("경로 미발견   ·   추가 검증 필요")
+		return
+	if free:
+		for route in routes:
+			route.note="검증 %d / 3    ·    %s    ·    최소 여유 약 %.1f px    ·    Tab 경로 전환"%[success,["상단 우회","하단 우회","교차 우회"][route.branch],route.gap]
+		demo=routes[0]
+		open_map()
 		return
 	demo.note="자동 검증   %d / %d 완주    ·    최소 여유 ≥ %.1f px"%[success,seen.size(),best]
 	if success==1 or best<15: demo.note+="   주의"

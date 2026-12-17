@@ -36,6 +36,8 @@ var section=0
 var map_presses=[]
 var map_note=""
 var search_index=0
+var search_total=7
+var show_gaps=false
 var play_rate=2
 var rates=[0.25,0.5,1.0,2.0]
 
@@ -107,6 +109,7 @@ func _draw():
 	for i in stars.size():
 		var s=stars[i]
 		var far=i<100
+		if stage.get("kind")=="free" and i%2: continue
 		var p=Vector2(fposmod(s.x-shift*(0.05 if far else 0.2),1920),s.y)
 		var a=0.31+0.11*sin(m.t*1.7+i) if far else 0.35+0.25*s.z
 		draw_circle(p,(1+s.z)*(0.5 if far else 1.0),Color(0.87,0.96,1,a),true,-1,true)
@@ -152,19 +155,21 @@ func diagnostics():
 func front():
 	if mode=="menu":
 		label("HOMEWARD   /   ODYSSEY",136,116,26,MINT,0,true)
-		label("FLIGHT LAB     •     0.7.0",1784,116,24,SOFT,1,true)
+		label("FLIGHT LAB     •     0.8.0",1784,116,24,SOFT,1,true)
 		label("↑  "+title()+"    ↓",140,318,37,MINT)
 		label("FLAPPY",126,464,152,WHITE,0,true)
 		label("화면 경계와 장애물을 피해 %d초간 비행하세요."%stage.duration,142,540,32)
 		label("SPACE  상승      ↑ ↓  스테이지      ← →  속도",142,596,29,SOFT)
 		label("V   자동 경로 검증      F8   항로 지도",142,887,26,MINT)
+		if stage.get("kind")=="free":
+			label("자유 회피    ·    운석 %d개    ·    분기 %d곳"%[m.field.pieces.size(),m.field.forks.size()],1340,799,26,SOFT,0.5)
 		panel(142,684,314,86,INK,MINT)
 		label("‹       "+speed_name()+"       ›",299,741,35,MINT,0.5)
 		label("%d px/s     ·     %.1f초 / 화면"%[m.vx,1920/m.vx],491,739,27,SOFT)
 		label("ENTER    비행 시작",1340,908,33,MINT,0.5,true)
 		label("←  →   속도 선택       F2   설정       F3   검수 %d/3       F4   재현       F6   프레임       F7   마지막 5초       F8   지도       F9   통계       ESC   메인"%debug_mode,960,1010,24,SOFT,0.5)
 	elif mode=="search":
-		label("항로 검증 중     %d / 7"%search_index,960,525,56,MINT,0.5)
+		label("항로 검증 중     %d / %d"%[search_index,search_total],960,525,56,MINT,0.5)
 		label("ESC   취소",960,620,28,SOFT,0.5)
 	elif mode=="settings": draw_settings()
 	elif mode=="stats": draw_stats()
@@ -277,6 +282,7 @@ func draw_field(shift):
 		draw_set_transform(Vector2.ZERO)
 
 func draw_map():
+	var free=stage.get("kind")=="free"
 	var lanes=m.field.lanes
 	var span=m.field.total
 	var origin=0.0
@@ -285,13 +291,17 @@ func draw_map():
 		var lane=lanes[section]
 		span=2880.0
 		origin=clampf(lane.x-span/2,0,m.field.total-span)
-		subtitle="통로 %02d / %02d     폭 ≥ %d px     길이 %d px     앞 여백 %d px     중심 Y %d"%[lane.id,lanes.size(),lane.gap,lane.right-lane.left,lane.space,lane.mid]
+		if free:
+			var sizes=m.field.groups[section]
+			subtitle="구역 %02d / %02d    소 %d   중 %d   대 %d    점유율 %.1f%%    ·    %s"%[section+1,lanes.size(),sizes[0],sizes[1],sizes[2],100*m.field.occupancy[section],map_note.get_slice("·",1)]
+		else: subtitle="통로 %02d / %02d     폭 ≥ %d px     길이 %d px     앞 여백 %d px     중심 Y %d"%[lane.id,lanes.size(),lane.gap,lane.right-lane.left,lane.space,lane.mid]
 	label(title()+"     "+speed_name(),120,106,48)
 	label(subtitle,120,175,27,MINT)
 	label("F10   PNG 저장",1800,101,26,SOFT,1)
 	panel(120,224,1680,612)
 	var ratio=Vector2(1680/span,612.0/1080)
 	var base=Vector2(120-origin*ratio.x,224)
+	if free: draw_analysis(base,ratio,origin,span)
 	for part in m.field.pieces:
 		if part.box.end.x<origin or part.box.position.x>origin+span: continue
 		var points=PackedVector2Array()
@@ -299,10 +309,21 @@ func draw_map():
 		for poly in clipped:
 			points.clear()
 			for p in poly: points.append(base+p*ratio)
-			if points.size()>2: overlay.draw_colored_polygon(points,Color("467394") if part.art=="gate" else Color("756881"))
+			if points.size()>2:
+				var color=Color("467394") if part.art=="gate" else Color("756881")
+				if free and m.field.overlaps.has(part.id): color=Color("9368bd")
+				overlay.draw_colored_polygon(points,color)
+		if zoom and free:
+			var p=part.box.get_center()*ratio+base
+			if p.x>=155 and p.x<=1765:
+				label(part.id,p.x,clampf(p.y,251,826),18,WHITE,0.5,true)
 	for lane in lanes:
 		var x=base.x+lane.x*ratio.x
 		if x<120 or x>1800: continue
+		if free:
+			var amount=m.field.density[lane.id-1]
+			label(str(amount),x,216,21,Color.ORANGE if amount>=7 else SOFT,0.5)
+			continue
 		label(str(lane.id),x,214,16,SOFT,0.5)
 		if zoom:
 			var center=224+lane.mid*ratio.y
@@ -328,5 +349,28 @@ func draw_map():
 	elif m.field.closest_id!="":
 		var x=base.x+m.field.closest_x*ratio.x
 		if x>=120 and x<=1800: overlay.draw_dashed_line(Vector2(x,224),Vector2(x,836),Color.ORANGE,2,6)
-	label("노란 점  상승 입력     주황선  장애물 최소 여유     붉은 점  충돌 위치",960,950,24,SOFT,0.5)
-	label("↑ ↓  확대 / 전체       ← →  통로 선택       ENTER  재생       R  구간 반복       ESC  목록",960,1014,26,MINT,0.5)
+	if free:
+		var legend="구역별 운석 수    /    보라  중첩    /    하늘선  분기    /    G  틈과 반복 고도 검사"
+		if show_gaps: legend="초록  25% 이상     하늘  20~25%     노랑  5~20%     빨강  5% 이하     주황 점  반복 고도 후보"
+		label(legend,960,950,24,SOFT,0.5)
+	else: label("노란 점  상승 입력     주황선  장애물 최소 여유     붉은 점  충돌 위치",960,950,24,SOFT,0.5)
+	label("↑ ↓  확대 / 전체       ← →  구간 선택       ENTER  재생       R  구간 반복       ESC  목록",960,1014,26,MINT,0.5)
+
+
+func draw_analysis(base,ratio,origin,span):
+	var field=m.field
+	if show_gaps:
+		for i in range(ceili(origin/24),mini(field.gaps.size(),ceili((origin+span)/24))):
+			for slot in field.gaps[i]:
+				var h=slot.y-slot.x
+				var color=MINT if h>=270 else (Color.SKY_BLUE if h>=216 else (Color.GOLD if h>54 else RED))
+				color.a=0.09 if h>=270 else 0.35
+				var pos=base+Vector2(i*24,slot.x)*ratio
+				overlay.draw_rect(Rect2(pos,Vector2(minf(1800-pos.x,24*ratio.x+0.2),h*ratio.y)),color)
+		for point in field.bands:
+			if point.x>=origin and point.x<=origin+span:
+				overlay.draw_circle(base+point*ratio,4,Color.ORANGE)
+	for f in field.forks:
+		if f[0]<origin or f[0]>origin+span: continue
+		var x=base.x+f[0]*ratio.x
+		overlay.draw_dashed_line(Vector2(x,224),Vector2(x,836),Color("62bce0aa"),2,9)

@@ -15,6 +15,8 @@ static func course(lanes,x):
 
 static func plan(stage,settings,fast,variant=0):
 	var model=Motion.new(stage,settings,fast)
+	if stage.get("kind")=="free":
+		return preload("res://modes/flight/free_search.gd").plan(model,variant)
 	var tick=0
 	var inputs=[]
 	var limit=int(stage.duration*60)

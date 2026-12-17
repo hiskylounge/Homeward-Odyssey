@@ -1,5 +1,8 @@
 extends Node2D
 
+const ROCK=preload("res://assets/flight/C01.png")
+const SAND=preload("res://assets/flight/C02.png")
+const ICE=preload("res://assets/flight/C03.png")
 const BG=preload("res://assets/flight/BG01.png")
 const SHIP=preload("res://assets/flight/SHIP.png")
 const JET=preload("res://assets/flight/FLAME.png")
@@ -110,6 +113,7 @@ func _draw():
 		var s=stars[i]
 		var far=i<100
 		if stage.get("kind")=="free" and i%2: continue
+		if m.field.canyon and i%3: continue
 		var p=Vector2(fposmod(s.x-shift*(0.05 if far else 0.2),1920),s.y)
 		var a=0.31+0.11*sin(m.t*1.7+i) if far else 0.35+0.25*s.z
 		draw_circle(p,(1+s.z)*(0.5 if far else 1.0),Color(0.87,0.96,1,a),true,-1,true)
@@ -122,7 +126,7 @@ func _draw():
 		ship(pos,2.95*97.2/m.size.y,0)
 	elif mode not in ["settings","stats","map","search"]:
 		draw_field(shift)
-		for side in [0,1]:
+		for side in ([] if m.field.canyon else [0,1]):
 			var intensity=m.warning((m.y if side==0 else 1080-m.y)-m.radius.y)
 			if intensity<=0: continue
 			var y=1080*side
@@ -132,7 +136,7 @@ func _draw():
 			draw_polygon([Vector2(0,y),Vector2(1920,y),Vector2(1920,y+d),Vector2(0,y+d)],[col,col,clear,clear])
 		ship(Vector2(m.x,m.y),1,m.flame())
 		if debug_mode>=2 or mode=="frame": diagnostics()
-		if m.outcome in ["top","bottom","meteor","gate"]:
+		if m.outcome in ["top","bottom","meteor","gate","floor","ceiling"]:
 			draw_circle(m.contact,9,RED)
 			draw_arc(m.contact,15+240*minf(age,0.5),0,TAU,80,Color(1,0.14,0.2,1-minf(age*2,1)),6,true)
 			if age<0.15: draw_rect(SCREEN,Color(1,0,0,0.18))
@@ -144,7 +148,7 @@ func diagnostics():
 	var ellipse=PackedVector2Array()
 	for i in 97: ellipse.append(pos+Vector2.from_angle(TAU*i/96)*m.radius)
 	draw_polyline(ellipse,Color.GREEN,2,true)
-	for y in [m.radius.y+m.warning_distance,1080-m.radius.y-m.warning_distance]:
+	for y in ([] if m.field.canyon else [m.radius.y+m.warning_distance,1080-m.radius.y-m.warning_distance]):
 		draw_dashed_line(Vector2(0,y),Vector2(1920,y),Color.GOLD,2,13)
 	if debug_mode==3 or mode=="frame":
 		for i in range(1,121):
@@ -155,12 +159,13 @@ func diagnostics():
 func front():
 	if mode=="menu":
 		label("HOMEWARD   /   ODYSSEY",136,116,26,MINT,0,true)
-		label("FLIGHT LAB     •     0.8.0",1784,116,24,SOFT,1,true)
+		label("FLIGHT LAB     •     0.9.0",1784,116,24,SOFT,1,true)
 		label("↑  "+title()+"    ↓",140,318,37,MINT)
 		label("FLAPPY",126,464,152,WHITE,0,true)
-		label("화면 경계와 장애물을 피해 %d초간 비행하세요."%stage.duration,142,540,32)
+		label(("암벽에 닿지 않고 %d초간 비행하세요." if m.field.canyon else "화면 경계와 장애물을 피해 %d초간 비행하세요.")%stage.duration,142,540,32)
 		label("SPACE  상승      ↑ ↓  스테이지      ← →  속도",142,596,29,SOFT)
 		label("V   자동 경로 검증      F8   항로 지도",142,887,26,MINT)
+		if m.field.canyon: label("회색 천장     /     모래색 바닥",1340,799,26,SOFT,0.5)
 		if stage.get("kind")=="free":
 			label("자유 회피    ·    운석 %d개    ·    분기 %d곳"%[m.field.pieces.size(),m.field.forks.size()],1340,799,26,SOFT,0.5)
 		panel(142,684,314,86,INK,MINT)
@@ -201,7 +206,7 @@ func front():
 			var win=m.outcome=="success"
 			panel(474,258,972,564)
 			label(title()+"      •      "+speed_name()+"    "+review,960,340,25,SOFT,0.5)
-			label("비행 성공" if win else ({"gate":"게이트","meteor":"운석","top":"상단 경계","bottom":"하단 경계"}.get(m.outcome,"")+" 충돌  "+" + ".join(m.hit_ids)),960,448,49,MINT if win else RED,0.5)
+			label("비행 성공" if win else ({"ceiling":"천장","floor":"바닥","gate":"게이트","meteor":"운석","top":"상단 경계","bottom":"하단 경계"}.get(m.outcome,"")+" 충돌  "+" + ".join(m.hit_ids)),960,448,49,MINT if win else RED,0.5)
 			label("%.2f%%     /     %.3f s"%[100.0 if win else mini(9999,int(pct*10000))/100.0,m.t],960,546,47,WHITE,0.5,true)
 			label("이동 거리   %.1f px"%(m.vx*m.t) if win else "화면 접촉점   (%d, %d)      수직 속도   %+.1f px/s"%[m.contact.x,m.contact.y,m.vy],960,618,28,SOFT,0.5)
 			label("ENTER  다시 비행      ESC  목록      F7  마지막 5초",960,744,29,MINT,0.5)
@@ -233,7 +238,9 @@ func draw_stats():
 		label( "6개 구간별 실패     "+str(r.failures),400,540,30,RED)
 		label("총 입력 %d회       초당 %.2f회"%[r.inputs,r.inputs/maxf(0.001,r.seconds)],400,629,30)
 		label("상단 / 중앙 / 하단 체류  (초)      %.1f     %.1f     %.1f"%[r.bins[0]/60.0,r.bins[1]/60.0,r.bins[2]/60.0],400,710,30)
-		label("운석 %d회    게이트 %d회     최다 충돌   %s"%[r.get("meteor",0),r.get("gate",0),most_hits(r.get("hits",{}))],400,780,25,SOFT)
+		if r.get("floor",0)+r.get("ceiling",0)>0:
+			label("천장 %d회    바닥 %d회     최다 충돌   %s"%[r.ceiling,r.floor,most_hits(r.hits)],400,780,25,SOFT)
+		else: label("운석 %d회    게이트 %d회     최다 충돌   %s"%[r.get("meteor",0),r.get("gate",0),most_hits(r.get("hits",{}))],400,780,25,SOFT)
 	label("←  →   속도·설정별 기록       ESC   돌아가기",400,858,27,MINT)
 
 
@@ -248,6 +255,9 @@ func most_hits(hits):
 
 func draw_field(shift):
 	var delta=Vector2(m.x-shift,0)
+	if m.field.canyon:
+		draw_canyon(delta)
+		return
 	for part in m.field.pieces:
 		var box:Rect2=part.box
 		box.position+=delta
@@ -291,7 +301,9 @@ func draw_map():
 		var lane=lanes[section]
 		span=2880.0
 		origin=clampf(lane.x-span/2,0,m.field.total-span)
-		if free:
+		if m.field.canyon:
+			subtitle="구역 %02d / %02d     최소 폭 %.0f px     최대 경사 %.1f°     최대 단차 %.0f px"%[lane.id,lanes.size(),lane.gap,lane.slope,lane.step]
+		elif free:
 			var sizes=m.field.groups[section]
 			subtitle="구역 %02d / %02d    소 %d   중 %d   대 %d    점유율 %.1f%%    ·    %s"%[section+1,lanes.size(),sizes[0],sizes[1],sizes[2],100*m.field.occupancy[section],map_note.get_slice("·",1)]
 		else: subtitle="통로 %02d / %02d     폭 ≥ %d px     길이 %d px     앞 여백 %d px     중심 Y %d"%[lane.id,lanes.size(),lane.gap,lane.right-lane.left,lane.space,lane.mid]
@@ -304,6 +316,9 @@ func draw_map():
 	if free: draw_analysis(base,ratio,origin,span)
 	for part in m.field.pieces:
 		if part.box.end.x<origin or part.box.position.x>origin+span: continue
+		if m.field.canyon:
+			map_wall(part,base,ratio)
+			continue
 		var points=PackedVector2Array()
 		var clipped=Geometry2D.intersect_polygons(part.poly,PackedVector2Array([Vector2(origin,0),Vector2(origin+span,0),Vector2(origin+span,1080),Vector2(origin,1080)]))
 		for poly in clipped:
@@ -325,14 +340,14 @@ func draw_map():
 			label(str(amount),x,216,21,Color.ORANGE if amount>=7 else SOFT,0.5)
 			continue
 		label(str(lane.id),x,214,16,SOFT,0.5)
-		if zoom:
+		if zoom and not m.field.canyon:
 			var center=224+lane.mid*ratio.y
 			overlay.draw_dashed_line(Vector2(x,center-lane.gap*ratio.y/2),Vector2(x,center+lane.gap*ratio.y/2),Color.GOLD,2,8)
 	for i in 7:
 		var x=120+280*i
 		overlay.draw_line(Vector2(x,224),Vector2(x,836),Color("88bed52a"),2)
 		label("%.1f s"%((origin+span*i/6)/m.vx),x,885,22,SOFT,0.5)
-	for y in [m.radius.y,1080-m.radius.y]:
+	for y in ([] if m.field.canyon else [m.radius.y,1080-m.radius.y]):
 		overlay.draw_line(Vector2(120,224+y*ratio.y),Vector2(1800,224+y*ratio.y),RED,2)
 	var path=PackedVector2Array()
 	for i in range(maxi(0,ceili(origin*60/m.vx)),mini(trace.size()+1,1+floori((origin+span)*60/m.vx))):
@@ -353,6 +368,7 @@ func draw_map():
 		var legend="구역별 운석 수    /    보라  중첩    /    하늘선  분기    /    G  틈과 반복 고도 검사"
 		if show_gaps: legend="초록  25% 이상     하늘  20~25%     노랑  5~20%     빨강  5% 이하     주황 점  반복 고도 후보"
 		label(legend,960,950,24,SOFT,0.5)
+	elif m.field.canyon: label("회색  천장    모래색  바닥    노란 점  상승 입력    주황선  최소 여유    붉은 점  접촉",960,950,24,SOFT,0.5)
 	else: label("노란 점  상승 입력     주황선  장애물 최소 여유     붉은 점  충돌 위치",960,950,24,SOFT,0.5)
 	label("↑ ↓  확대 / 전체       ← →  구간 선택       ENTER  재생       R  구간 반복       ESC  목록",960,1014,26,MINT,0.5)
 
@@ -374,3 +390,56 @@ func draw_analysis(base,ratio,origin,span):
 		if f[0]<origin or f[0]>origin+span: continue
 		var x=base.x+f[0]*ratio.x
 		overlay.draw_dashed_line(Vector2(x,224),Vector2(x,836),Color("62bce0aa"),2,9)
+
+
+func map_wall(part,base,ratio):
+	var a=base+part.poly[0]*ratio
+	var b=base+part.poly[1]*ratio
+	var color=Color("ffcc86") if part.side else Color("d5dae8")
+	if b.x>a.x:
+		if a.x<120: a=a.lerp(b,(120-a.x)/(b.x-a.x))
+		if b.x>1800: b=a.lerp(b,(1800-a.x)/(b.x-a.x))
+		if b.x-a.x<0.001: return
+		var wall=836 if part.side else 224
+		overlay.draw_colored_polygon([a,b,Vector2(b.x,wall),Vector2(a.x,wall)],Color("6c4d44") if part.side else Color("49516a"))
+	overlay.draw_line(a,b,color,2,true)
+
+func draw_canyon(delta):
+	var visible_parts=[]
+	for part in m.field.pieces:
+		if part.box.end.x+delta.x<0: continue
+		if part.box.position.x+delta.x>1920: break
+		visible_parts.append(part)
+		if part.box.size.x==0: continue
+		var uv=PackedVector2Array()
+		var shape=PackedVector2Array()
+		for vertex in part.poly:
+			shape.append(vertex+delta)
+			uv.append(vertex/600.0)
+		draw_polygon(shape,[Color.WHITE,Color.WHITE,Color("7c758b"),Color("7c758b")],uv,ROCK)
+		var a=shape[0]
+		var b=shape[1]
+		var depth=Vector2(0,104 if part.side else -104)
+		var v=0.001 if part.side else 0.999
+		var u0=part.poly[0].x/832.0
+		var u1=part.poly[1].x/832.0
+		var strip=SAND if part.side else ICE
+		for j in 2:
+			var start=0.0 if j==0 else 0.4
+			var end=0.4 if j==0 else 1.0
+			var v0=lerpf(v,1-v,start)
+			var v1=lerpf(v,1-v,end)
+			var fade=Color(1,1,1,0) if j else Color.WHITE
+			draw_polygon([a+depth*start,b+depth*start,b+depth*end,a+depth*end],
+				[Color.WHITE,Color.WHITE,fade,fade],
+				[Vector2(u0,v0),Vector2(u1,v0),Vector2(u1,v1),Vector2(u0,v1)],strip)
+	for part in visible_parts:
+		var a=part.poly[0]+delta
+		var b=part.poly[1]+delta
+		var color=Color("ffda98") if part.side else Color("eeeaf5")
+		var step=part.box.size.x==0
+		draw_line(a,b,color,4 if step else 1.5,true)
+		if debug_mode>=2 or mode=="frame":
+			draw_line(a,b,Color.ORANGE,3,true)
+			if step or int(part.id.substr(1))%4==0:
+				draw_string(heavy,a+Vector2(2,30 if part.side else -10),part.id,HORIZONTAL_ALIGNMENT_LEFT,-1,19,WHITE)

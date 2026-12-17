@@ -3,6 +3,7 @@ extends RefCounted
 # Coordinates start at the initial ship centre, in world pixels.
 const MASK_FILE="res://data/flight_masks.json"
 var pieces=[]
+var canyon=false
 var lanes=[]
 var issues=[]
 var radius:Vector2
@@ -24,6 +25,10 @@ func _init(stage,fast,vx,r):
 	radius=r
 	total=stage.duration*vx
 	if not stage.has("kind"): return
+	if stage.kind=="canyon":
+		canyon=true
+		preload("res://modes/flight/canyon.gd").build(self,stage["fast" if fast else "normal"],vx,stage.safety)
+		return
 	masks=JSON.parse_string(FileAccess.get_file_as_string(MASK_FILE))
 	if stage.kind=="free":
 		build_free(stage["fast" if fast else "normal"],vx,stage.safety)
@@ -145,7 +150,7 @@ func sweep(start:Vector2,finish:Vector2):
 		if local_best>1: continue
 		if local_best<best-0.00001:
 			best=local_best
-			hit={"u":best,"point":touch,"ids":[part.id],"kind":"gate" if part.art=="gate" else "meteor"}
+			hit={"u":best,"point":touch,"ids":[part.id],"kind":part.art if canyon else ("gate" if part.art=="gate" else "meteor")}
 		elif absf(local_best-best)<=0.00001: hit.ids.append(part.id)
 	return hit
 

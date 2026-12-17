@@ -46,7 +46,7 @@ func _ready():
 	Engine.max_fps = 60
 	settings.read_settings()
 	settings.apply(get_window(),false)
-	stage = read_json("res://data/flappy06.json")
+	stage = read_json("res://data/flappy09.json")
 	tuning = Defaults.duplicate(true)
 	tuning.restore(read_json(CONFIG))
 	stats = read_json(STATS)
@@ -54,8 +54,8 @@ func _ready():
 	setup_art()
 	var args = OS.get_cmdline_user_args()
 	fast = "--fast" in args
-	for i in range(1,9):
-		if "--stage%d"%i in args: stage=read_json("res://data/flappy0%d.json"%i)
+	for i in range(1,13):
+		if "--stage%d"%i in args: stage=read_json("res://data/flappy%02d.json"%i)
 	reset()
 	if not get_tree().has_meta("flight_boot"):
 		get_tree().set_meta("flight_boot",true)
@@ -71,6 +71,7 @@ func _ready():
 
 func reset():
 	m = Motion.new(stage,tuning.values,fast)
+	texture_repeat=CanvasItem.TEXTURE_REPEAT_ENABLED if m.field.canyon else CanvasItem.TEXTURE_REPEAT_DISABLED
 	tick = -int(stage.countdown*60)
 	count = int(stage.countdown)
 	cursor = 0
@@ -117,7 +118,7 @@ func finish():
 		return
 	last = record()
 	var key = stage.id+" · "+speed_name()+" · "+str(JSON.stringify(tuning.values).md5_text()).left(6)
-	var row = stats.get(key,{"config":tuning.values.duplicate(),"runs":0,"success":0,"top":0,"bottom":0,"gate":0,"meteor":0,"hits":{},"seconds":0.0,"progress":0.0,"inputs":0,"bins":[0,0,0],"failures":[0,0,0,0,0,0]})
+	var row = stats.get(key,{"config":tuning.values.duplicate(),"runs":0,"success":0,"top":0,"bottom":0,"gate":0,"meteor":0,"ceiling":0,"floor":0,"hits":{},"seconds":0.0,"progress":0.0,"inputs":0,"bins":[0,0,0],"failures":[0,0,0,0,0,0]})
 	for id in m.hit_ids: row.hits[id]=row.hits.get(id,0)+1
 	row.runs+=1
 	row[m.outcome]+=1
@@ -348,8 +349,8 @@ func _input(e):
 		if key==KEY_V:
 			validate_route()
 		elif key in [KEY_UP,KEY_DOWN]:
-			var n=1+posmod(int(stage.id.right(2))-1+(1 if key==KEY_DOWN else -1),8)
-			stage=read_json("res://data/flappy0%d.json"%n)
+			var n=1+posmod(int(stage.id.right(2))-1+(1 if key==KEY_DOWN else -1),12)
+			stage=read_json("res://data/flappy%02d.json"%n)
 			demo={}
 			reset()
 		elif direction:
@@ -382,7 +383,7 @@ func validate_route():
 	routes=[]
 	chosen=0
 	var free=stage.get("kind")=="free"
-	search_total=3 if free else 7
+	search_total=3 if free or m.field.canyon else 7
 	var success=0
 	var best=-1.0
 	var seen=[]

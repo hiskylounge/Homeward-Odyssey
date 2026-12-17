@@ -15,7 +15,7 @@ static func course(lanes,x):
 
 static func plan(stage,settings,fast,variant=0):
 	var model=Motion.new(stage,settings,fast)
-	if stage.get("kind")=="free":
+	if stage.get("kind") in ["free","canyon"]:
 		return preload("res://modes/flight/free_search.gd").plan(model,variant)
 	var tick=0
 	var inputs=[]

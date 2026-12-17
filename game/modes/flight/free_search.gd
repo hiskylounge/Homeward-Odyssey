@@ -28,9 +28,14 @@ static func plan(m,variant):
 		for j in range(first,field.pieces.size()):
 			var box=field.pieces[j].box
 			if box.position.x>end+half.x: break
-			if box.end.x>=x-half.x: blocks.append(Vector2(box.position.y-half.y-9,box.end.y+half.y+9))
+			if box.end.x<x-half.x: continue
+			if field.canyon:
+				if field.pieces[j].side: high=minf(high,box.position.y-half.y-12)
+				else: low=maxf(low,box.end.y+half.y+12)
+			else: blocks.append(Vector2(box.position.y-half.y-9,box.end.y+half.y+9))
 		while fork<field.forks.size() and x>field.forks[fork][0]+0.45*m.vx: fork+=1
 		var aim=540.0
+		if field.canyon: aim=(low+high)/2+[0,-35,35,-18,18,-55,55][variant%7]
 		if fork<field.forks.size():
 			var f=field.forks[fork]
 			var top=branch==0 or (branch==2 and fork%2==0)

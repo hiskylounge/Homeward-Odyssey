@@ -13,12 +13,19 @@ func check(ok:bool,label:String):
 func rules():
 	var m=Sim.new(COURSE,false,Sim.route("RUN_06",false),2.5,111)
 	var f=m.skyfall
+	for fast in [false,true]:
+		var field=Sim.route("RUN_06",fast)
+		check(field.layout.caps=={"normal":4.0,"path":0.0,"target":2.0},"06 caps")
+		check(is_equal_approx(field.layout.weather.period,5.5/1.5),"06 frequency")
+		for stage in ["RUN_07","RUN_08"]:
+			check(Sim.route(stage,fast).layout.weather.period==5.5,"other stages")
 	for j in 359: m.step()
 	check(f.logbook.is_empty(),"safe zone")
 	m.step()
-	check(f.pending.size()+f.active.size()==3,"first cycle")
+	check(f.pending.size()+f.active.size()==6,"first cycle")
 	f.reserve(m)
-	check(f.pending.size()+f.active.size()==3,"no double reserve")
+	check(f.pending.size()+f.active.size()==6,"no double reserve")
+	check(is_equal_approx(f.next_cycle,3+5.5/1.5*2),"reservation spacing")
 	var slot={"kind":"target","id":"test"}
 	m.camera.locked=0
 	f.attempt(m,slot)

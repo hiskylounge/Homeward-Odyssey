@@ -56,6 +56,7 @@ static func route(id:String,fast:bool) -> Track:
 		var weather:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://data/meteors.json"))
 		stages=weather.stages
 		stages[key].weather=weather.rules
+		stages[key].weather.period/=float(stages[key].get("frequency_multiplier",1.0))
 	var field:=Track.new(stages[key])
 	field.shapes=catalog.types
 	return field

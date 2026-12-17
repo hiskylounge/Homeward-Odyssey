@@ -4,10 +4,12 @@ var data:={}
 var mode:=false
 var stage:String
 var key:String
+var prefix:String
 
 func _init(m):
 	stage=m.clock.stage_id
-	key=DIR+stage+"_stats.json"
+	prefix=DIR+stage+("_dense" if stage.begins_with("RUN_06_") else "")
+	key=prefix+"_stats.json"
 	if FileAccess.file_exists(key):
 		var old=JSON.parse_string(FileAccess.get_file_as_string(key))
 		if old is Dictionary: data=old
@@ -43,18 +45,21 @@ func record(m) -> bool:
 		"seed":m.skyfall.seed_value if m.skyfall else 1,"hz":Engine.physics_ticks_per_second,"limit":m.camera.limit,
 		"ticks":ticks,"end_tick":m.tick,"us":m.clock.elapsed,"reason":m.fail,
 		"victim":m.skyfall.victim.get("id","") if m.skyfall else "","obstacles":m.obstacles.contact.get("ids",[]) if m.obstacles else []}
-	return save_file(key,data) and save_file(DIR+stage+"_last.json",run)
+	return save_file(key,data) and save_file(prefix+"_last.json",run)
 
 func last() -> Dictionary:
-	var path:=DIR+stage+"_last.json"
+	var path:=prefix+"_last.json"
 	if not FileAccess.file_exists(path): return {}
 	var run=JSON.parse_string(FileAccess.get_file_as_string(path))
-	if not run is Dictionary or run.get("stage")!=stage or run.get("version")!=ProjectSettings.get_setting("application/config/version") or run.get("hz")!=Engine.physics_ticks_per_second: return {}
+	if not run is Dictionary or run.get("stage")!=stage or run.get("hz")!=Engine.physics_ticks_per_second: return {}
+	var current=ProjectSettings.get_setting("application/config/version")
+	if run.get("version")!=current:
+		if current!="0.5.1" or run.get("version")!="0.5.0" or stage.begins_with("RUN_06_"): return {}
 	return run
 
 func export_log(m) -> bool:
 	if not m.skyfall: return save_file(key,data)
-	return save_file(DIR+stage+"_sky_"+str(m.skyfall.seed_value)+".json",{"stage":stage,
+	return save_file(prefix+"_sky_"+str(m.skyfall.seed_value)+".json",{"stage":stage,
 		"seed":m.skyfall.seed_value,"caps":m.track.layout.caps,"rules":m.skyfall.cfg,
 		"events":m.skyfall.logbook,"max_check_us":m.skyfall.peak_us,"stats":data})
 

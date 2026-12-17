@@ -34,11 +34,12 @@
   "stages": {
     "RUN_06_NORMAL": {
       "id": "RUN_06",
+      "frequency_multiplier": 1.5,
       "seconds": 60,
       "caps": {
-        "normal": 2,
+        "normal": 4,
         "path": 0,
-        "target": 1
+        "target": 2
       },
       "strips": [
         [60000,0,0]
@@ -48,11 +49,12 @@
     },
     "RUN_06_FAST": {
       "id": "RUN_06",
+      "frequency_multiplier": 1.5,
       "seconds": 60,
       "caps": {
-        "normal": 2,
+        "normal": 4,
         "path": 0,
-        "target": 1
+        "target": 2
       },
       "strips": [
         [96000,0,0]

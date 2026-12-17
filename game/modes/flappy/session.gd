@@ -3,9 +3,9 @@ extends "res://modes/flappy/display.gd"
 const Controls = preload("res://core/controls.gd")
 const Motion = preload("res://modes/flight/motion.gd")
 const Defaults = preload("res://data/flight.tres")
-const CONFIG = "user://flight.json"
-const LAST = "user://flight_last.json"
-const STATS = "user://flight_stats.json"
+var CONFIG = "user://flight.json"
+var LAST = "user://flight_last.json"
+var STATS = "user://flight_stats.json"
 var settings = preload("res://core/settings.gd").new()
 const Planner=preload("res://modes/flight/planner.gd")
 var live_stage={}
@@ -46,16 +46,22 @@ func _ready():
 	Engine.max_fps = 60
 	settings.read_settings()
 	settings.apply(get_window(),false)
-	stage = read_json("res://data/flappy09.json")
+	var args = OS.get_cmdline_user_args()
+	if "--flight-test" in args or "--flappy" in args: shooting=false
+	if shooting:
+		CONFIG="user://shooting.json"
+		LAST="user://shooting_last.json"
+		STATS="user://shooting_stats.json"
+	stage = read_json(stage_path(1 if shooting else 9))
 	tuning = Defaults.duplicate(true)
-	tuning.restore(read_json(CONFIG))
+	if shooting: tuning.enable_shooting()
+	tuning.restore(load_settings())
 	stats = read_json(STATS)
 	last = read_json(LAST)
 	setup_art()
-	var args = OS.get_cmdline_user_args()
 	fast = "--fast" in args
-	for i in range(1,13):
-		if "--stage%d"%i in args: stage=read_json("res://data/flappy%02d.json"%i)
+	for i in range(1,4 if shooting else 13):
+		if "--stage%d"%i in args: stage=read_json(stage_path(i))
 	reset()
 	if not get_tree().has_meta("flight_boot"):
 		get_tree().set_meta("flight_boot",true)
@@ -63,14 +69,26 @@ func _ready():
 			if arg in ["--run","--run-normal","--run-fast","--probe","--meteors","--rain","--rain-fast","--obstacles","--rocks","--rocks-fast","--hills","--hills-fast","--terrain","--home"]:
 				get_tree().change_scene_to_file.call_deferred("res://main.tscn")
 				return
-	if "--flight-test" in args:
+	if "--flight-test" in args or "--shoot-test" in args:
 		tuning.restore()
 		start()
 		auto = true
+		if shooting:
+			m.combat.enabled="--dodge" not in args
+			presses=Planner.plan(stage,tuning.values,fast,int(m.combat.enabled))
+			return
 		presses=Planner.plan(stage,tuning.values,fast,0 if "--upper" in args else (2 if "--alternate" in args else 1))
+
+func stage_path(n):
+	return ("res://data/shooting%02d.json" if shooting else "res://data/flappy%02d.json")%n
+
+func load_settings():
+	if shooting and not FileAccess.file_exists(CONFIG): return read_json("user://flight.json")
+	return read_json(CONFIG)
 
 func reset():
 	m = Motion.new(stage,tuning.values,fast)
+	if shooting and replay: m.combat.enabled=playback_data.get("attack",true)
 	texture_repeat=CanvasItem.TEXTURE_REPEAT_ENABLED if m.field.canyon else CanvasItem.TEXTURE_REPEAT_DISABLED
 	tick = -int(stage.countdown*60)
 	count = int(stage.countdown)
@@ -105,15 +123,20 @@ func start():
 	toast=""
 
 func record()->Dictionary:
-	return {"stage":stage,"fast":fast,"config":tuning.values.duplicate(),"inputs":presses.duplicate(),
+	var data={"stage":stage,"fast":fast,"config":tuning.values.duplicate(),"inputs":presses.duplicate(),
 	"elapsed":m.t,"progress":m.t/m.target,"outcome":m.outcome,"position":[m.x+m.vx*m.t,m.y],
 	"contact":[m.contact.x,m.contact.y],"velocity":m.vy,"bins":bins.duplicate(),"min_gap":m.min_gap,"hits":m.hit_ids,"closest_x":m.field.closest_x}
+	if shooting:
+		data.attack=m.combat.enabled
+		data.events=m.combat.events.duplicate(true)
+		data.destroyed=m.combat.destroyed.duplicate()
+	return data
 
 func finish():
 	mode="freeze"
 	if replay: return
 	if auto:
-		print("FLIGHT TEST ",m.outcome," ",m.t," ",m.vx)
+		print("SHOOT TEST " if shooting else "FLIGHT TEST ",m.outcome," ",m.t," ",m.vx," destroyed=",m.combat.destroyed.size() if shooting else 0)
 		get_tree().quit(0 if m.outcome=="success" else 1)
 		return
 	last = record()
@@ -121,7 +144,10 @@ func finish():
 	var row = stats.get(key,{"config":tuning.values.duplicate(),"runs":0,"success":0,"top":0,"bottom":0,"gate":0,"meteor":0,"ceiling":0,"floor":0,"hits":{},"seconds":0.0,"progress":0.0,"inputs":0,"bins":[0,0,0],"failures":[0,0,0,0,0,0]})
 	for id in m.hit_ids: row.hits[id]=row.hits.get(id,0)+1
 	row.runs+=1
-	row[m.outcome]+=1
+	row[m.outcome]=row.get(m.outcome,0)+1
+	if shooting:
+		row.destroyed=row.get("destroyed",0)+m.combat.destroyed.size()
+		row.shots=row.get("shots",0)+m.combat.fired
 	row.seconds+=m.t
 	row.progress+=m.t/m.target
 	row.inputs+=presses.size()
@@ -251,6 +277,11 @@ func _input(e):
 	if replay and key in [KEY_COMMA,KEY_PERIOD]:
 		play_rate=clampi(play_rate+(1 if key==KEY_PERIOD else -1),0,3)
 		return
+	if shooting and replay and key in [KEY_F6,KEY_F7]:
+		loop_from=-1
+		loop_to=-1
+		playback("프레임" if key==KEY_F6 else "5초 재생")
+		return
 	if mode=="play":
 		if cmd=="pause":
 			mode="pause"
@@ -265,11 +296,11 @@ func _input(e):
 		elif back: menu()
 		return
 	if mode=="settings":
-		var fields=tuning.FIELDS
+		var fields=tuning.fields
 		selection=posmod(selection+int(key==KEY_DOWN)-int(key==KEY_UP),fields.size())
 		if direction: tuning.adjust(selection,direction)
 		if key==KEY_D: tuning.restore()
-		if key==KEY_L: tuning.restore(read_json(CONFIG))
+		if key==KEY_L: tuning.restore(load_settings())
 		if ok:
 			if save_json(CONFIG,tuning.values):
 				demo={}
@@ -349,8 +380,8 @@ func _input(e):
 		if key==KEY_V:
 			validate_route()
 		elif key in [KEY_UP,KEY_DOWN]:
-			var n=1+posmod(int(stage.id.right(2))-1+(1 if key==KEY_DOWN else -1),12)
-			stage=read_json("res://data/flappy%02d.json"%n)
+			var n=1+posmod(int(stage.id.right(2))-1+(1 if key==KEY_DOWN else -1),3 if shooting else 12)
+			stage=read_json(stage_path(n))
 			demo={}
 			reset()
 		elif direction:
@@ -383,7 +414,7 @@ func validate_route():
 	routes=[]
 	chosen=0
 	var free=stage.get("kind")=="free"
-	search_total=3 if free or m.field.canyon else 7
+	search_total=2 if shooting else (3 if free or m.field.canyon else 7)
 	var success=0
 	var best=-1.0
 	var seen=[]
@@ -392,16 +423,18 @@ func validate_route():
 		await get_tree().process_frame
 		if mode!="search": return
 		var path=Planner.plan(stage,tuning.values,fast,variant)
-		if path.is_empty() or path in seen: continue
+		if path.is_empty() or (not shooting and path in seen): continue
 		seen.append(path)
-		var test=Planner.replay(stage,tuning.values,fast,path)
+		var test=Planner.replay(stage,tuning.values,fast,path,not shooting or variant!=0)
 		if not test.field.issues.is_empty():
 			mode="menu"
 			notify("배치 확인 필요   "+str(test.field.issues[0]))
 			return
 		if test.outcome=="success":
 			success+=1
-			if free:
+			if shooting:
+				routes.append({"stage":stage,"config":tuning.values.duplicate(),"inputs":path,"elapsed":test.t,"fast":fast,"branch":variant,"attack":variant==1,"kills":test.combat.destroyed.size()})
+			elif free:
 				routes.append({"stage":stage,"config":tuning.values.duplicate(),"inputs":path,"elapsed":test.t,"fast":fast,"branch":variant,"gap":test.min_gap})
 			if test.min_gap>best:
 				best=test.min_gap
@@ -409,6 +442,14 @@ func validate_route():
 	mode="menu"
 	if success==0:
 		notify("경로 미발견   ·   추가 검증 필요")
+		return
+	if shooting:
+		for route in routes:
+			var description="사격 · %d개 파괴"%route.kills if route.attack else "회피 전용 · 공격 비활성"
+			route.note="검증 %d / 2    ·    %s    ·    "%[success,description]+("Tab 경로 전환" if success==2 else "다른 경로 미발견")
+		demo=routes.back()
+		chosen=routes.size()-1
+		open_map()
 		return
 	if free:
 		for route in routes:

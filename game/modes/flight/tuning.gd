@@ -14,6 +14,14 @@ const FIELDS = {
  "warning":["경고 거리  (% H)",20.0,1,1,50],
  "opacity":["경고 강도  (%)",35.0,5,0,100]
 }
+var fields = FIELDS.duplicate()
+func enable_shooting():
+	fields.merge({
+		"shot_height":["미사일 높이  (% H)",0.9,0.05,0.3,3.0],
+		"shot_ratio":["미사일 길이  (높이 배수)",4.0,0.25,1.0,8.0],
+		"shot_speed":["미사일 속도  (W/초)",1.0,0.05,0.3,3.0]
+	})
+
 @export var values: Dictionary = {}
 
 func _init():
@@ -22,11 +30,11 @@ func _init():
 func restore(source := {}):
 	# Keep the previous descent profile, including for recordings made before v0.9.1.
 	values["fall_rise"] = source.get("fall_rise",source.get("rise",15.0))
-	for key in FIELDS:
-		var f = FIELDS[key]
+	for key in fields:
+		var f = fields[key]
 		values[key] = clampf(float(source.get(key,f[1])), f[3], f[4])
 
 func adjust(index:int, direction:int):
-	var k = FIELDS.keys()[index]
-	var f = FIELDS[k]
+	var k = fields.keys()[index]
+	var f = fields[k]
 	values[k] = snappedf(clampf(values[k]+direction*f[2], f[3], f[4]),0.01)

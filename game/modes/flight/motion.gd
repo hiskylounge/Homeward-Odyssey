@@ -26,6 +26,7 @@ var origin_y:float
 var last_press := -100.0
 var boost_until := -100.0
 var field
+var combat
 var hit_ids=[]
 var min_gap := INF
 
@@ -47,6 +48,9 @@ func _init(stage:Dictionary,c:Dictionary,fast:bool):
 	down = fall_impulse/apex*c.gravity
 	limit = fall_impulse*c.terminal
 	field = preload("res://modes/flight/field.gd").new(stage,fast,vx,radius)
+	if stage.get("kind")=="shooting":
+		combat = preload("res://modes/shooting/combat.gd").new(c,vx,x)
+		field.destroyed = combat.destroyed
 	min_gap = minf(y,1080-y)-radius.y
 
 func warning(d:float)->float:
@@ -55,6 +59,7 @@ func warning(d:float)->float:
 func press():
 	if outcome != "": return
 	launch = Vector2(x+size.x/2,y)
+	if combat: combat.fire(t,launch,field)
 	boost_until = t+0.1 if vy < -EPS else t
 	origin_y = y
 	last_press = t
@@ -82,10 +87,14 @@ func sample(at:float)->PackedFloat64Array:
 func advance(dt:float):
 	if outcome != "": return
 	var end := minf(target,t+dt)
+	# Vector2 world positions are float32. Allow one rounding unit when a
+	# projectile splits a sweep at the same instant as a ship contact.
+	var contact_eps := maxf(EPS,end*1.2e-7) if combat else EPS
 	while t < end-EPS:
 		var stop := minf(end,t+STEP)
 		var peak := last_press+apex
 		if t+EPS < peak: stop = minf(stop,peak)
+		if combat: stop = minf(stop,combat.next_at)
 		var p := sample(stop)
 		var collision={}
 		var when=INF
@@ -104,6 +113,10 @@ func advance(dt:float):
 				if sy <= radius.y or sy >= 1080-radius.y: hi = mid
 				else: lo = mid
 			if hi < target-EPS and hi <= when+EPS:
+				if combat and absf(hi-combat.next_at)<=EPS:
+					combat.resolve(hi,field)
+					if not collision.is_empty():
+						collision.ids=collision.ids.filter(func(id):return not field.destroyed.has(id))
 				t = hi
 				y = radius.y if top else 1080-radius.y
 				vy = sample(hi)[1]
@@ -113,7 +126,12 @@ func advance(dt:float):
 				if absf(hi-when)<=EPS: hit_ids.append_array(collision.ids)
 				min_gap = 0
 				return
-		if when<target-EPS:
+		if combat and combat.next_at <= stop+EPS and combat.next_at <= when+contact_eps and stop < target-EPS:
+			combat.resolve(stop,field)
+			if not collision.is_empty():
+				collision=field.sweep(Vector2(t*vx,y),Vector2(stop*vx,p[0]))
+				when=INF if collision.is_empty() else t+(stop-t)*collision.u
+		if when<target-contact_eps:
 			t=when
 			var actual=sample(t)
 			y=actual[0]

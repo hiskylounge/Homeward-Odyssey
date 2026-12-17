@@ -4,6 +4,7 @@ extends RefCounted
 const MASK_FILE="res://data/flight_masks.json"
 var pieces=[]
 var canyon=false
+var destroyed={}
 var lanes=[]
 var issues=[]
 var radius:Vector2
@@ -30,7 +31,7 @@ func _init(stage,fast,vx,r):
 		preload("res://modes/flight/canyon.gd").build(self,stage["fast" if fast else "normal"],vx,stage.safety)
 		return
 	masks=JSON.parse_string(FileAccess.get_file_as_string(MASK_FILE))
-	if stage.kind=="free":
+	if stage.kind in ["free","shooting"]:
 		build_free(stage["fast" if fast else "normal"],vx,stage.safety)
 		return
 	var previous=0.0
@@ -121,6 +122,7 @@ func sweep(start:Vector2,finish:Vector2):
 	var d=(finish-start)/radius
 	for index in range(first,pieces.size()):
 		var part=pieces[index]
+		if destroyed.has(part.id): continue
 		var box:Rect2=part.box
 		if box.position.x>finish.x+radius.x+slack: break
 		var nearest=finish.clamp(box.position,box.end)
@@ -150,7 +152,7 @@ func sweep(start:Vector2,finish:Vector2):
 		if local_best>1: continue
 		if local_best<best-0.00001:
 			best=local_best
-			hit={"u":best,"point":touch,"ids":[part.id],"kind":part.art if canyon else ("gate" if part.art=="gate" else "meteor")}
+			hit={"u":best,"point":touch,"ids":[part.id],"kind":part.art if canyon else ("gate" if part.art=="gate" else ("crack" if part.get("red",false) else "meteor"))}
 		elif absf(local_best-best)<=0.00001: hit.ids.append(part.id)
 	return hit
 
@@ -167,10 +169,13 @@ func build_free(data,vx,safe):
 		var poly=PackedVector2Array()
 		for p in masks[art].points:
 			poly.append(box.position+Vector2(p[0],p[1])*h/src[3])
-		var id="M%03d"%(i+1)
+		var id=spec[4] if spec.size()>4 else "M%03d"%(i+1)
 		if box.position.x<safe*vx+radius.x: issues.append(id+" 안전 구간")
 		if h<108 or h>432: issues.append(id+" 크기")
 		add(id,art,0,box,poly)
+		if spec.size()>4:
+			pieces.back().red=id.begins_with("R")
+			if pieces.back().red and h>162: issues.append(id+" 균열 크기")
 	pieces.sort_custom(func(a,b):return a.box.position.x<b.box.position.x)
 	for i in ceili(total/1920.0):
 		var x=i*1920.0

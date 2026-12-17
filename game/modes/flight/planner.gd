@@ -15,6 +15,9 @@ static func course(lanes,x):
 
 static func plan(stage,settings,fast,variant=0):
 	var model=Motion.new(stage,settings,fast)
+	if stage.get("kind")=="shooting":
+		if variant==0: return preload("res://modes/flight/free_search.gd").plan(model,0)
+		return firing_route(model,stage["fast" if fast else "normal"].aim)
 	if stage.get("kind") in ["free","canyon"]:
 		return preload("res://modes/flight/free_search.gd").plan(model,variant)
 	var tick=0
@@ -47,8 +50,9 @@ static func plan(stage,settings,fast,variant=0):
 		model.vy=p[1]
 	return inputs
 
-static func replay(stage,settings,fast,inputs):
+static func replay(stage,settings,fast,inputs,attack=true):
 	var model=Motion.new(stage,settings,fast)
+	if model.combat: model.combat.enabled=attack
 	var cursor=0
 	for tick in int(stage.duration*60):
 		if cursor<inputs.size() and tick==inputs[cursor]:
@@ -57,3 +61,24 @@ static func replay(stage,settings,fast,inputs):
 		model.advance(1.0/60)
 		if model.outcome!="": break
 	return model
+
+# Try to reach the next firing altitude on the descending part of the arc.
+static func firing_route(model,aim):
+	var inputs=[]
+	var frame=0
+	var y=model.initial_y
+	while frame<model.target*60:
+		inputs.append(frame)
+		model.y=y
+		model.t=frame/60.0
+		model.combat.enabled=false
+		model.press()
+		var goal=aim[inputs.size()%aim.size()]
+		var next=ceili(model.apex*60)
+		while next<360 and model.sample((frame+next)/60.0)[0]<goal: next+=1
+		var a=model.sample((frame+next-1)/60.0)[0]
+		var b=model.sample((frame+next)/60.0)[0]
+		if absf(a-goal)<absf(b-goal): next-=1; y=a
+		else: y=b
+		frame+=maxi(1,next)
+	return inputs

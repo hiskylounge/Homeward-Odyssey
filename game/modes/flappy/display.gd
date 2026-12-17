@@ -1,5 +1,7 @@
 extends Node2D
 
+@export var shooting=false
+const Visuals=preload("res://modes/shooting/visuals.gd")
 const ROCK=preload("res://assets/flight/C01.png")
 const SAND=preload("res://assets/flight/C02.png")
 const ICE=preload("res://assets/flight/C03.png")
@@ -123,9 +125,18 @@ func _draw():
 			draw_arc(pos,r,0,TAU,160,Color("83efee33"),2,true)
 		draw_arc(pos,321,-1.45,-0.3,80,MINT,4,true)
 		draw_circle(pos+Vector2(321,0).rotated(-0.3),7,MINT)
-		ship(pos,2.95*97.2/m.size.y,0)
+		if shooting:
+			ship(pos-Vector2(94,0),2.1*97.2/m.size.y,0)
+			Visuals.missile(self,pos+Vector2(158,0),16,64)
+			var target=m.field.pieces[0]
+			var rect=m.field.masks[target.art].rect
+			var sz=target.box.size*1.25
+			Visuals.rock(self,ART[target.art],Rect2(pos+Vector2(372,0)-sz/2,sz),region(ART[target.art],Vector2(2048,2048),Rect2(rect[0],rect[1],rect[2],rect[3])),target)
+		else: ship(pos,2.95*97.2/m.size.y,0)
 	elif mode not in ["settings","stats","map","search"]:
+		if shooting: Visuals.sparks(self,m)
 		draw_field(shift)
+		if shooting: Visuals.fire_layer(self,m)
 		for side in ([] if m.field.canyon else [0,1]):
 			var intensity=m.warning((m.y if side==0 else 1080-m.y)-m.radius.y)
 			if intensity<=0: continue
@@ -136,7 +147,7 @@ func _draw():
 			draw_polygon([Vector2(0,y),Vector2(1920,y),Vector2(1920,y+d),Vector2(0,y+d)],[col,col,clear,clear])
 		ship(Vector2(m.x,m.y),1,m.flame())
 		if debug_mode>=2 or mode=="frame": diagnostics()
-		if m.outcome in ["top","bottom","meteor","gate","floor","ceiling"]:
+		if m.outcome in ["top","bottom","crack","meteor","gate","floor","ceiling"]:
 			draw_circle(m.contact,9,RED)
 			draw_arc(m.contact,15+240*minf(age,0.5),0,TAU,80,Color(1,0.14,0.2,1-minf(age*2,1)),6,true)
 			if age<0.15: draw_rect(SCREEN,Color(1,0,0,0.18))
@@ -159,11 +170,17 @@ func diagnostics():
 func front():
 	if mode=="menu":
 		label("HOMEWARD   /   ODYSSEY",136,116,26,MINT,0,true)
-		label("FLIGHT LAB     •     0.9.1",1784,116,24,SOFT,1,true)
+		label("FLIGHT LAB     •     0.10.0",1784,116,24,SOFT,1,true)
 		label("↑  "+title()+"    ↓",140,318,37,MINT)
-		label("FLAPPY",126,464,152,WHITE,0,true)
-		label(("암벽에 닿지 않고 %d초간 비행하세요." if m.field.canyon else "화면 경계와 장애물을 피해 %d초간 비행하세요.")%stage.duration,142,540,32)
-		label("SPACE  상승      ↑ ↓  스테이지      ← →  속도",142,596,29,SOFT)
+		if shooting:
+			label("SHOOTING",126,464,132,WHITE,0,true)
+			label("균열 암석을 깨거나 피하며 %d초간 비행하세요."%stage.duration,142,540,32)
+			label("SPACE  상승 + 발사      ↑ ↓  스테이지      ← →  속도",142,596,29,SOFT)
+			label("청회색 운석   회피     /     붉은 균열   1발로 파괴",1340,799,26,SOFT,0.5)
+		else:
+			label("FLAPPY",126,464,152,WHITE,0,true)
+			label(("암벽에 닿지 않고 %d초간 비행하세요." if m.field.canyon else "화면 경계와 장애물을 피해 %d초간 비행하세요.")%stage.duration,142,540,32)
+			label("SPACE  상승      ↑ ↓  스테이지      ← →  속도",142,596,29,SOFT)
 		label("V   자동 경로 검증      F8   항로 지도",142,887,26,MINT)
 		if m.field.canyon: label("회색 천장     /     모래색 바닥",1340,799,26,SOFT,0.5)
 		if stage.get("kind")=="free":
@@ -187,7 +204,7 @@ func front():
 		label("%d%%"%(100 if m.outcome=="success" else mini(99,int(pct*100))),1229,79,32,WHITE,1,true)
 		if count>0:
 			label(str(count),960,574,146,MINT,0.5,true)
-			label("카운트다운이 끝나면 새로 눌러 상승하세요",960,687,30,WHITE,0.5)
+			label("카운트다운 후 SPACE를 새로 누르면 상승과 동시에 발사합니다" if shooting else "카운트다운이 끝나면 새로 눌러 상승하세요",960,687,30,WHITE,0.5)
 		if debug_mode or mode=="frame":
 			panel(40,124,456,212)
 			label("%s    %.3f s    /    %.0f px"%[speed_name(),m.t,m.vx*m.t],65,166,25,MINT)
@@ -197,6 +214,8 @@ func front():
 		if review!="":
 			panel(485,956,950,78,Color("071325df"),Color("334e69"))
 			label(review+"    "+str(rates[play_rate])+"×"+"   , / .   속도     "+("←  →  이동     ESC  닫기" if mode=="frame" else "ESC  일시정지"),960,1010,26,MINT,0.5)
+		if shooting and (debug_mode or mode=="frame"):
+			label("발사 %d    파괴 %d"%[m.combat.fired,m.combat.destroyed.size()] if m.combat.enabled else "회피 검증 · 공격 꺼짐",65,379,24,MINT)
 		if dim>0: overlay.draw_rect(SCREEN,Color(0,0,0,dim*0.6))
 		if mode=="pause":
 			panel(522,395,876,290)
@@ -206,9 +225,10 @@ func front():
 			var win=m.outcome=="success"
 			panel(474,258,972,564)
 			label(title()+"      •      "+speed_name()+"    "+review,960,340,25,SOFT,0.5)
-			label("비행 성공" if win else ({"ceiling":"천장","floor":"바닥","gate":"게이트","meteor":"운석","top":"상단 경계","bottom":"하단 경계"}.get(m.outcome,"")+" 충돌  "+" + ".join(m.hit_ids)),960,448,49,MINT if win else RED,0.5)
+			label("비행 성공" if win else ({"crack":"균열 암석","ceiling":"천장","floor":"바닥","gate":"게이트","meteor":"운석","top":"상단 경계","bottom":"하단 경계"}.get(m.outcome,"")+" 충돌  "+" + ".join(m.hit_ids)),960,448,49,MINT if win else RED,0.5)
 			label("%.2f%%     /     %.3f s"%[100.0 if win else mini(9999,int(pct*10000))/100.0,m.t],960,546,47,WHITE,0.5,true)
 			label("이동 거리   %.1f px"%(m.vx*m.t) if win else "화면 접촉점   (%d, %d)      수직 속도   %+.1f px/s"%[m.contact.x,m.contact.y,m.vy],960,618,28,SOFT,0.5)
+			if shooting: label("발사 %d발     균열 암석 %d개 파괴"%[m.combat.fired,m.combat.destroyed.size()] if m.combat.enabled else "회피 검증 · 공격 꺼짐",960,678,26,MINT,0.5)
 			label("ENTER  다시 비행      ESC  목록      F7  마지막 5초",960,744,29,MINT,0.5)
 	if Time.get_ticks_msec()<until: label(toast,960,940,28,MINT,0.5)
 
@@ -216,11 +236,11 @@ func draw_settings():
 	panel(400,55,1120,966)
 	label("비행 설정",484,150,49,WHITE,0,true)
 	label("←  →  조정      ↑  ↓  항목 선택",1436,141,26,SOFT,1)
-	for i in tuning.FIELDS.size():
-		var k=tuning.FIELDS.keys()[i]
-		var y=240+i*58
-		if selection==i: panel(462,y-40,996,55,Color("133347"),MINT,10)
-		label(tuning.FIELDS[k][0],490,y,28)
+	for i in tuning.fields.size():
+		var k=tuning.fields.keys()[i]
+		var y=213+i*(51 if shooting else 58)
+		if selection==i: panel(462,y-37,996,48,Color("133347"),MINT,10)
+		label(tuning.fields[k][0],490,y,28)
 		label("%.2f"%tuning.values[k],1420,y,28,MINT,1,true)
 	label("D  기본값      L  불러오기      ENTER  저장 및 적용      ESC  취소",960,954,27,MINT,0.5)
 
@@ -238,7 +258,8 @@ func draw_stats():
 		label( "6개 구간별 실패     "+str(r.failures),400,540,30,RED)
 		label("총 입력 %d회       초당 %.2f회"%[r.inputs,r.inputs/maxf(0.001,r.seconds)],400,629,30)
 		label("상단 / 중앙 / 하단 체류  (초)      %.1f     %.1f     %.1f"%[r.bins[0]/60.0,r.bins[1]/60.0,r.bins[2]/60.0],400,710,30)
-		if r.get("floor",0)+r.get("ceiling",0)>0:
+		if shooting: label("발사 %d발    파괴 %d개    운석 충돌 %d회    균열 암석 충돌 %d회"%[r.shots,r.destroyed,r.meteor,r.get("crack",0)],400,780,25,SOFT)
+		elif r.get("floor",0)+r.get("ceiling",0)>0:
 			label("천장 %d회    바닥 %d회     최다 충돌   %s"%[r.ceiling,r.floor,most_hits(r.hits)],400,780,25,SOFT)
 		else: label("운석 %d회    게이트 %d회     최다 충돌   %s"%[r.get("meteor",0),r.get("gate",0),most_hits(r.get("hits",{}))],400,780,25,SOFT)
 	label("←  →   속도·설정별 기록       ESC   돌아가기",400,858,27,MINT)
@@ -259,6 +280,7 @@ func draw_field(shift):
 		draw_canyon(delta)
 		return
 	for part in m.field.pieces:
+		if m.field.destroyed.has(part.id): continue
 		var box:Rect2=part.box
 		box.position+=delta
 		if box.end.x<0: continue
@@ -280,10 +302,13 @@ func draw_field(shift):
 		else:
 			var tex=ART[part.art]
 			var a=m.field.masks[part.art].rect
-			draw_texture_rect_region(tex,box,region(tex,Vector2(2048,2048),Rect2(a[0],a[1],a[2],a[3])))
+			var source=region(tex,Vector2(2048,2048),Rect2(a[0],a[1],a[2],a[3]))
+			if shooting: Visuals.rock(self,tex,box,source,part)
+			else: draw_texture_rect_region(tex,box,source)
 	if debug_mode>=2 or mode=="frame":
 		draw_set_transform(delta)
 		for part in m.field.pieces:
+			if m.field.destroyed.has(part.id): continue
 			if part.box.end.x+delta.x<0 or part.box.position.x+delta.x>1920: continue
 			var path:PackedVector2Array=part.poly.duplicate()
 			path.append(path[0])
@@ -292,7 +317,7 @@ func draw_field(shift):
 		draw_set_transform(Vector2.ZERO)
 
 func draw_map():
-	var free=stage.get("kind")=="free"
+	var free=shooting or stage.get("kind")=="free"
 	var lanes=m.field.lanes
 	var span=m.field.total
 	var origin=0.0
@@ -327,6 +352,7 @@ func draw_map():
 			if points.size()>2:
 				var color=Color("467394") if part.art=="gate" else Color("756881")
 				if free and m.field.overlaps.has(part.id): color=Color("9368bd")
+				if shooting: color=(Color("78454a") if m.field.destroyed.has(part.id) else RED) if part.red else Color("638fbd")
 				overlay.draw_colored_polygon(points,color)
 		if zoom and free:
 			var p=part.box.get_center()*ratio+base
@@ -366,6 +392,7 @@ func draw_map():
 		if x>=120 and x<=1800: overlay.draw_dashed_line(Vector2(x,224),Vector2(x,836),Color.ORANGE,2,6)
 	if free:
 		var legend="구역별 운석 수    /    보라  중첩    /    하늘선  분기    /    G  틈과 반복 고도 검사"
+		if shooting: legend="청회색  운석   /   붉은색  균열 암석   /   암적색  파괴됨   /   노란 점  입력   /   G  틈 검사"
 		if show_gaps: legend="초록  25% 이상     하늘  20~25%     노랑  5~20%     빨강  5% 이하     주황 점  반복 고도 후보"
 		label(legend,960,950,24,SOFT,0.5)
 	elif m.field.canyon: label("회색  천장    모래색  바닥    노란 점  상승 입력    주황선  최소 여유    붉은 점  접촉",960,950,24,SOFT,0.5)

@@ -1,0 +1,5 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://modes/flappy/session.gd" id="1"]
+[node name="Shooting" type="Node2D"]
+script = ExtResource("1")
+shooting = true

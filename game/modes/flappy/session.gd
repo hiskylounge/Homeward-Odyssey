@@ -7,6 +7,13 @@ const CONFIG = "user://flight.json"
 const LAST = "user://flight_last.json"
 const STATS = "user://flight_stats.json"
 var settings = preload("res://core/settings.gd").new()
+const Planner=preload("res://modes/flight/planner.gd")
+var live_stage={}
+var playback_data={}
+var demo={}
+var fraction=0.0
+var loop_from=-1
+var loop_to=-1
 var tick := 0
 var presses := []
 var last := {}
@@ -37,7 +44,7 @@ func _ready():
 	Engine.max_fps = 60
 	settings.read_settings()
 	settings.apply(get_window(),false)
-	stage = read_json("res://data/flappy01.json")
+	stage = read_json("res://data/flappy02.json")
 	tuning = Defaults.duplicate(true)
 	tuning.restore(read_json(CONFIG))
 	stats = read_json(STATS)
@@ -45,6 +52,8 @@ func _ready():
 	setup_art()
 	var args = OS.get_cmdline_user_args()
 	fast = "--fast" in args
+	for i in range(1,6):
+		if "--stage%d"%i in args: stage=read_json("res://data/flappy0%d.json"%i)
 	reset()
 	if not get_tree().has_meta("flight_boot"):
 		get_tree().set_meta("flight_boot",true)
@@ -56,6 +65,7 @@ func _ready():
 		tuning.restore()
 		start()
 		auto = true
+		presses=Planner.plan(stage,tuning.values,fast,1)
 
 func reset():
 	m = Motion.new(stage,tuning.values,fast)
@@ -74,6 +84,11 @@ func menu():
 	if replay:
 		tuning.restore(live_config)
 		fast = live_speed
+		stage = live_stage
+	loop_from=-1
+	loop_to=-1
+	play_rate=2
+	fraction=0
 	replay = false
 	review = ""
 	mode="menu"
@@ -83,12 +98,13 @@ func start():
 	menu()
 	mode="play"
 	presses=[]
+	demo={}
 	toast=""
 
 func record()->Dictionary:
 	return {"stage":stage,"fast":fast,"config":tuning.values.duplicate(),"inputs":presses.duplicate(),
 	"elapsed":m.t,"progress":m.t/m.target,"outcome":m.outcome,"position":[m.x+m.vx*m.t,m.y],
-	"contact":[m.contact.x,m.contact.y],"velocity":m.vy,"bins":bins.duplicate(),"min_gap":m.min_gap}
+	"contact":[m.contact.x,m.contact.y],"velocity":m.vy,"bins":bins.duplicate(),"min_gap":m.min_gap,"hits":m.hit_ids,"closest_x":m.field.closest_x}
 
 func finish():
 	mode="freeze"
@@ -98,8 +114,9 @@ func finish():
 		get_tree().quit(0 if m.outcome=="success" else 1)
 		return
 	last = record()
-	var key = speed_name()+" · "+str(JSON.stringify(tuning.values).md5_text()).left(6)
-	var row = stats.get(key,{"config":tuning.values.duplicate(),"runs":0,"success":0,"top":0,"bottom":0,"seconds":0.0,"progress":0.0,"inputs":0,"bins":[0,0,0],"failures":[0,0,0,0,0,0]})
+	var key = stage.id+" · "+speed_name()+" · "+str(JSON.stringify(tuning.values).md5_text()).left(6)
+	var row = stats.get(key,{"config":tuning.values.duplicate(),"runs":0,"success":0,"top":0,"bottom":0,"gate":0,"meteor":0,"hits":{},"seconds":0.0,"progress":0.0,"inputs":0,"bins":[0,0,0],"failures":[0,0,0,0,0,0]})
+	for id in m.hit_ids: row.hits[id]=row.hits.get(id,0)+1
 	row.runs+=1
 	row[m.outcome]+=1
 	row.seconds+=m.t
@@ -112,12 +129,11 @@ func finish():
 
 func step():
 	if tick>=0:
-		if replay:
+		if replay or auto:
 			while cursor<presses.size() and int(presses[cursor])==tick:
 				m.press()
 				cursor+=1
 		else:
-			if auto and tick%61==0: pending=1
 			for i in pending:
 				presses.append(tick)
 				m.press()
@@ -129,22 +145,26 @@ func step():
 	count=maxi(0,ceili(-tick/60.0))
 	if m.outcome!="": finish()
 
-func playback(kind:String,frame:=-1):
-	if last.is_empty():
+func playback(kind:String,frame:=-1,source:Dictionary={}):
+	if not source.is_empty(): playback_data=source
+	elif not replay: playback_data=last
+	if playback_data.is_empty():
 		notify("완료된 비행 기록이 없어")
 		return
 	if not replay:
+		live_stage=stage
 		live_config=tuning.values.duplicate()
 		live_speed=fast
 	replay=true
-	fast=last.fast
-	tuning.restore(last.config)
-	presses=last.inputs
+	stage=playback_data.stage
+	fast=playback_data.fast
+	tuning.restore(playback_data.config)
+	presses=playback_data.inputs
 	reset()
 	mode="play"
 	review=kind
 	tick=0
-	var end_tick=ceili(last.elapsed*60.0-0.000001)
+	var end_tick=ceili(playback_data.elapsed*60.0-0.000001)
 	var seek=0
 	if kind=="5초 재생": seek=maxi(0,end_tick-300)
 	if kind=="프레임" or kind=="지도":
@@ -154,7 +174,15 @@ func playback(kind:String,frame:=-1):
 		mode="map" if kind=="지도" else "frame"
 
 func _physics_process(dt):
-	if mode=="play": step()
+	if mode=="play":
+		fraction+=rates[play_rate] if replay else 1.0
+		while fraction>=1 and mode=="play":
+			fraction-=1
+			step()
+			if replay and loop_from>=0 and tick>=loop_to:
+				playback("프레임",loop_from)
+				mode="play"
+				review="구간 반복"
 	elif mode=="freeze":
 		frozen+=dt
 		age=frozen
@@ -170,7 +198,7 @@ func notify(msg:String):
 	until=Time.get_ticks_msec()+2600
 
 func snapshot(map_only:bool):
-	var name="user://FLAPPY01_"+Time.get_datetime_string_from_system().replace(":","-")+"_"+str(Time.get_ticks_msec())
+	var name="user://"+stage.id+("_section%02d_"%(section+1) if map_only and zoom else "_")+Time.get_datetime_string_from_system().replace(":","-")+"_"+str(Time.get_ticks_msec())
 	if not map_only:
 		var data=record() if mode in ["play","pause","result","freeze","frame","map"] else last
 		if data.is_empty(): data={"stage":stage,"config":tuning.values,"fast":fast}
@@ -210,10 +238,16 @@ func _input(e):
 	if key==KEY_F5:
 		snapshot(false)
 		return
+	if mode=="search":
+		if key==KEY_ESCAPE: menu()
+		return
 	if mode=="freeze": return
 	var back=cmd=="back" or key==KEY_ESCAPE
 	var ok=cmd=="ok" or key==KEY_SPACE
 	var direction=int(key==KEY_RIGHT)-int(key==KEY_LEFT)
+	if replay and key in [KEY_COMMA,KEY_PERIOD]:
+		play_rate=clampi(play_rate+(1 if key==KEY_PERIOD else -1),0,3)
+		return
 	if mode=="play":
 		if cmd=="pause":
 			mode="pause"
@@ -221,6 +255,9 @@ func _input(e):
 		elif cmd=="action" and tick>=0 and not replay: pending+=1
 		return
 	if mode=="pause":
+		if replay and direction:
+			playback("프레임",tick+direction)
+			return
 		if ok or cmd=="pause": mode="play"
 		elif back: menu()
 		return
@@ -231,7 +268,9 @@ func _input(e):
 		if key==KEY_D: tuning.restore()
 		if key==KEY_L: tuning.restore(read_json(CONFIG))
 		if ok:
-			if save_json(CONFIG,tuning.values): menu()
+			if save_json(CONFIG,tuning.values):
+				demo={}
+				menu()
 			else: notify("설정 저장 실패")
 		elif back or key==KEY_F2:
 			tuning.restore(saved)
@@ -245,28 +284,113 @@ func _input(e):
 		menu()
 		saved=tuning.values.duplicate()
 		mode="settings"
-	elif key==KEY_F4: playback("재현")
+	elif key==KEY_F4:
+		menu()
+		playback("재현",-1,last)
 	elif key==KEY_F6: playback("프레임")
 	elif key==KEY_F7: playback("5초 재생")
-	elif key==KEY_F8: playback("지도")
+	elif key==KEY_F8: open_map()
 	elif key==KEY_F9:
 		menu()
 		rows=stats
 		stat_page=maxi(0,stats.size()-1)
 		mode="stats"
 	elif key==KEY_F10:
-		playback("지도")
+		if mode!="map": open_map()
 		if mode=="map": snapshot(true)
-	elif mode in ["map","frame"]:
+	elif mode=="map":
+		if key in [KEY_UP,KEY_DOWN,KEY_Z]: zoom=not zoom
+		if direction: section=clampi(section+direction,0,maxi(0,m.field.lanes.size()-1)); zoom=true
+		if back: menu()
+		elif ok or key==KEY_R:
+			if playback_data.elapsed<=0:
+				notify("목록에서 V를 눌러 자동 경로를 먼저 검증하세요")
+				return
+			var start_tick=0
+			var end_tick=ceili(playback_data.elapsed*60-0.000001)
+			if zoom and not m.field.lanes.is_empty():
+				var lane=m.field.lanes[section]
+				start_tick=maxi(0,int((lane.left/m.vx-1)*60))
+				end_tick=mini(end_tick,int((lane.right/m.vx+1)*60))
+			if start_tick>=end_tick:
+				notify("기록이 해당 구간에 도달하지 않았습니다")
+				return
+			loop_from=start_tick if key==KEY_R else -1
+			loop_to=end_tick
+			playback("프레임",start_tick)
+			review="구간 반복" if loop_from>=0 else "재현"
+			mode="play"
+	elif mode=="frame":
 		if direction: playback("프레임",tick+direction)
 		elif back: menu()
 		elif ok and m.outcome=="": mode="play"; review="재현"
 	elif mode=="result":
 		if back: menu()
-		elif ok: start()
+		elif ok:
+			var selected=stage
+			var selected_fast=fast
+			menu()
+			stage=selected
+			fast=selected_fast
+			start()
 	elif mode=="menu":
-		if direction:
+		if key==KEY_V:
+			validate_route()
+		elif key in [KEY_UP,KEY_DOWN]:
+			var n=1+posmod(int(stage.id.right(2))-1+(1 if key==KEY_DOWN else -1),5)
+			stage=read_json("res://data/flappy0%d.json"%n)
+			demo={}
+			reset()
+		elif direction:
+			demo={}
 			fast=not fast
 			reset()
 		elif ok: start()
 		elif back: get_tree().change_scene_to_file("res://main.tscn")
+
+
+func open_map():
+	zoom=false
+	section=0
+	if replay: playback("지도")
+	elif not demo.is_empty(): playback("지도",-1,demo)
+	elif not last.is_empty() and last.stage.id==stage.id and last.fast==fast: playback("지도",-1,last)
+	else: playback("지도",-1,{"stage":stage,"config":tuning.values.duplicate(),"inputs":[],"elapsed":0,"fast":fast})
+	map_presses=presses
+	map_note=playback_data.get("note","직접 비행" if playback_data.elapsed>0 else "배치 미리보기")
+	if m.outcome!="" and m.outcome!="success" and not m.field.lanes.is_empty():
+		for lane in m.field.lanes:
+			if m.t*m.vx<=lane.right+m.radius.x:
+				section=lane.id-1
+				break
+
+func validate_route():
+	mode="search"
+	demo={}
+	var success=0
+	var best=-1.0
+	var seen=[]
+	for variant in 7:
+		search_index=variant+1
+		await get_tree().process_frame
+		if mode!="search": return
+		var path=Planner.plan(stage,tuning.values,fast,variant)
+		if path in seen: continue
+		seen.append(path)
+		var test=Planner.replay(stage,tuning.values,fast,path)
+		if not test.field.issues.is_empty():
+			mode="menu"
+			notify("배치 확인 필요   "+str(test.field.issues[0]))
+			return
+		if test.outcome=="success":
+			success+=1
+			if test.min_gap>best:
+				best=test.min_gap
+				demo={"stage":stage,"config":tuning.values.duplicate(),"inputs":path,"elapsed":test.t,"fast":fast}
+	mode="menu"
+	if success==0:
+		notify("경로 미발견   ·   추가 검증 필요")
+		return
+	demo.note="자동 검증   %d / %d 완주    ·    최소 여유 ≥ %.1f px"%[success,seen.size(),best]
+	if success==1 or best<15: demo.note+="   주의"
+	open_map()

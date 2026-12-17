@@ -31,6 +31,25 @@ var until=0
 var rows={}
 var stat_page=0
 var trace=[]
+var zoom=false
+var section=0
+var map_presses=[]
+var map_note=""
+var search_index=0
+var play_rate=2
+var rates=[0.25,0.5,1.0,2.0]
+
+const ART={
+	"M01":preload("res://assets/flight/M01.png"),
+	"M02":preload("res://assets/flight/M02.png"),
+	"M03":preload("res://assets/flight/M03.png"),
+	"M04":preload("res://assets/flight/M04.png")}
+const COLUMN=preload("res://assets/flight/G01.png")
+const CAP=preload("res://assets/flight/G02.png")
+
+func title():
+	return stage.id.right(2)+"    /    "+stage.get("title","기본 비행")
+
 
 func setup_art():
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -98,7 +117,8 @@ func _draw():
 		draw_arc(pos,321,-1.45,-0.3,80,MINT,4,true)
 		draw_circle(pos+Vector2(321,0).rotated(-0.3),7,MINT)
 		ship(pos,2.95*97.2/m.size.y,0)
-	elif mode not in ["settings","stats","map"]:
+	elif mode not in ["settings","stats","map","search"]:
+		draw_field(shift)
 		for side in [0,1]:
 			var intensity=m.warning((m.y if side==0 else 1080-m.y)-m.radius.y)
 			if intensity<=0: continue
@@ -109,7 +129,7 @@ func _draw():
 			draw_polygon([Vector2(0,y),Vector2(1920,y),Vector2(1920,y+d),Vector2(0,y+d)],[col,col,clear,clear])
 		ship(Vector2(m.x,m.y),1,m.flame())
 		if debug_mode>=2 or mode=="frame": diagnostics()
-		if m.outcome in ["top","bottom"]:
+		if m.outcome in ["top","bottom","meteor","gate"]:
 			draw_circle(m.contact,9,RED)
 			draw_arc(m.contact,15+240*minf(age,0.5),0,TAU,80,Color(1,0.14,0.2,1-minf(age*2,1)),6,true)
 			if age<0.15: draw_rect(SCREEN,Color(1,0,0,0.18))
@@ -132,16 +152,20 @@ func diagnostics():
 func front():
 	if mode=="menu":
 		label("HOMEWARD   /   ODYSSEY",136,116,26,MINT,0,true)
-		label("FLIGHT LAB     •     0.6.0",1784,116,24,SOFT,1,true)
-		label("01    /    기본 비행",140,318,37,MINT)
+		label("FLIGHT LAB     •     0.7.0",1784,116,24,SOFT,1,true)
+		label("↑  "+title()+"    ↓",140,318,37,MINT)
 		label("FLAPPY",126,464,152,WHITE,0,true)
-		label("화면 위아래에 닿지 않고 60초간 비행하세요.",142,540,32)
-		label("SPACE를 누를 때마다 상승합니다.",142,596,29,SOFT)
+		label("화면 경계와 장애물을 피해 %d초간 비행하세요."%stage.duration,142,540,32)
+		label("SPACE  상승      ↑ ↓  스테이지      ← →  속도",142,596,29,SOFT)
+		label("V   자동 경로 검증      F8   항로 지도",142,887,26,MINT)
 		panel(142,684,314,86,INK,MINT)
 		label("‹       "+speed_name()+"       ›",299,741,35,MINT,0.5)
 		label("%d px/s     ·     %.1f초 / 화면"%[m.vx,1920/m.vx],491,739,27,SOFT)
 		label("ENTER    비행 시작",1340,908,33,MINT,0.5,true)
 		label("←  →   속도 선택       F2   설정       F3   검수 %d/3       F4   재현       F6   프레임       F7   마지막 5초       F8   지도       F9   통계       ESC   메인"%debug_mode,960,1010,24,SOFT,0.5)
+	elif mode=="search":
+		label("항로 검증 중     %d / 7"%search_index,960,525,56,MINT,0.5)
+		label("ESC   취소",960,620,28,SOFT,0.5)
 	elif mode=="settings": draw_settings()
 	elif mode=="stats": draw_stats()
 	elif mode=="map": draw_map()
@@ -160,7 +184,9 @@ func front():
 			label("속도   %.1f   /   %+.1f px/s"%[m.vx,m.vy],65,211,24)
 			label("고도   %.1f     최소 여유   %.1f"%[1080-m.y,m.min_gap],65,257,24)
 			label("위   %.1f      아래   %.1f px"%[m.y-m.radius.y,1080-m.y-m.radius.y],65,303,24)
-		if review!="": label(review+"    "+("←  →  이동     ESC  닫기" if mode=="frame" else "ESC  일시정지"),960,1010,26,MINT,0.5)
+		if review!="":
+			panel(485,956,950,78,Color("071325df"),Color("334e69"))
+			label(review+"    "+str(rates[play_rate])+"×"+"   , / .   속도     "+("←  →  이동     ESC  닫기" if mode=="frame" else "ESC  일시정지"),960,1010,26,MINT,0.5)
 		if dim>0: overlay.draw_rect(SCREEN,Color(0,0,0,dim*0.6))
 		if mode=="pause":
 			panel(522,395,876,290)
@@ -169,8 +195,8 @@ func front():
 		if mode=="result":
 			var win=m.outcome=="success"
 			panel(474,258,972,564)
-			label("FLAPPY    /    01      •      "+speed_name()+"    "+review,960,340,25,SOFT,0.5)
-			label("비행 성공" if win else ("상단 경계 충돌" if m.outcome=="top" else "하단 경계 충돌"),960,448,62,MINT if win else RED,0.5)
+			label(title()+"      •      "+speed_name()+"    "+review,960,340,25,SOFT,0.5)
+			label("비행 성공" if win else ({"gate":"게이트","meteor":"운석","top":"상단 경계","bottom":"하단 경계"}.get(m.outcome,"")+" 충돌  "+" + ".join(m.hit_ids)),960,448,49,MINT if win else RED,0.5)
 			label("%.2f%%     /     %.3f s"%[100.0 if win else mini(9999,int(pct*10000))/100.0,m.t],960,546,47,WHITE,0.5,true)
 			label("이동 거리   %.1f px"%(m.vx*m.t) if win else "화면 접촉점   (%d, %d)      수직 속도   %+.1f px/s"%[m.contact.x,m.contact.y,m.vy],960,618,28,SOFT,0.5)
 			label("ENTER  다시 비행      ESC  목록      F7  마지막 5초",960,744,29,MINT,0.5)
@@ -199,23 +225,108 @@ func draw_stats():
 		label("‹    "+key+"    ›     %d / %d"%[stat_page+1,rows.size()],1510,250,27,MINT,1)
 		label("비행 %d회       성공률 %.1f%%       평균 %.2f초    /    %.2f%%"%[n,100*r.success/n,r.seconds/n,100*r.progress/n],400,370,32)
 		label("경계 충돌       위 %d회      아래 %d회"%[r.top,r.bottom],400,461,32)
-		label("10초 구간별 실패     "+str(r.failures),400,540,30,RED)
+		label( "6개 구간별 실패     "+str(r.failures),400,540,30,RED)
 		label("총 입력 %d회       초당 %.2f회"%[r.inputs,r.inputs/maxf(0.001,r.seconds)],400,629,30)
 		label("상단 / 중앙 / 하단 체류  (초)      %.1f     %.1f     %.1f"%[r.bins[0]/60.0,r.bins[1]/60.0,r.bins[2]/60.0],400,710,30)
+		label("운석 %d회    게이트 %d회     최다 충돌   %s"%[r.get("meteor",0),r.get("gate",0),most_hits(r.get("hits",{}))],400,780,25,SOFT)
 	label("←  →   속도·설정별 기록       ESC   돌아가기",400,858,27,MINT)
 
+
+func most_hits(hits):
+	var name="—"
+	var n=0
+	for id in hits:
+		if hits[id]>n:
+			n=hits[id]
+			name=id+"  "+str(n)+"회"
+	return name
+
+func draw_field(shift):
+	var delta=Vector2(m.x-shift,0)
+	for part in m.field.pieces:
+		var box:Rect2=part.box
+		box.position+=delta
+		if box.end.x<0: continue
+		if box.position.x>1920: break
+		if part.art=="gate":
+			var w=box.size.x
+			var h=minf(box.size.y,w*0.375)
+			var y=box.position.y if part.side else box.end.y-h
+			var remain=box.size.y-h
+			while remain>0:
+				var amount=minf(w,remain)
+				var py=y+h+remain-amount if part.side else y-remain
+				draw_texture_rect_region(COLUMN,Rect2(box.position.x,py,w,amount+0.5),Rect2(0,0,COLUMN.get_width(),COLUMN.get_height()*amount/w))
+				remain-=amount
+			draw_texture_rect(CAP,Rect2(box.position.x,y,w,-h if part.side else h),false)
+			var line_y=y+h*(0.068 if part.side else 0.932)
+			for size in [14,23,32]:
+				draw_line(Vector2(box.position.x+w*0.26,line_y),Vector2(box.end.x-w*0.26,line_y),Color(1,0.55,0.1,0.09),size,true)
+		else:
+			var tex=ART[part.art]
+			var a=m.field.masks[part.art].rect
+			draw_texture_rect_region(tex,box,region(tex,Vector2(2048,2048),Rect2(a[0],a[1],a[2],a[3])))
+	if debug_mode>=2 or mode=="frame":
+		draw_set_transform(delta)
+		for part in m.field.pieces:
+			if part.box.end.x+delta.x<0 or part.box.position.x+delta.x>1920: continue
+			var path:PackedVector2Array=part.poly.duplicate()
+			path.append(path[0])
+			draw_polyline(path,Color.ORANGE,2,true)
+			draw_string(heavy,part.box.get_center(),part.id,HORIZONTAL_ALIGNMENT_LEFT,-1,23,WHITE)
+		draw_set_transform(Vector2.ZERO)
+
 func draw_map():
-	label("01    /    비행 고도 기록",120,148,52)
-	label(speed_name()+"      %.3f s"%m.t,1800,148,31,MINT,1)
+	var lanes=m.field.lanes
+	var span=m.field.total
+	var origin=0.0
+	var subtitle=map_note
+	if zoom and not lanes.is_empty():
+		var lane=lanes[section]
+		span=2880.0
+		origin=clampf(lane.x-span/2,0,m.field.total-span)
+		subtitle="통로 %02d / %02d     폭 ≥ %d px     길이 %d px     앞 여백 %d px     중심 Y %d"%[lane.id,lanes.size(),lane.gap,lane.right-lane.left,lane.space,lane.mid]
+	label(title()+"     "+speed_name(),120,106,48)
+	label(subtitle,120,175,27,MINT)
+	label("F10   PNG 저장",1800,101,26,SOFT,1)
 	panel(120,224,1680,612)
+	var ratio=Vector2(1680/span,612.0/1080)
+	var base=Vector2(120-origin*ratio.x,224)
+	for part in m.field.pieces:
+		if part.box.end.x<origin or part.box.position.x>origin+span: continue
+		var points=PackedVector2Array()
+		var clipped=Geometry2D.intersect_polygons(part.poly,PackedVector2Array([Vector2(origin,0),Vector2(origin+span,0),Vector2(origin+span,1080),Vector2(origin,1080)]))
+		for poly in clipped:
+			points.clear()
+			for p in poly: points.append(base+p*ratio)
+			if points.size()>2: overlay.draw_colored_polygon(points,Color("467394") if part.art=="gate" else Color("756881"))
+	for lane in lanes:
+		var x=base.x+lane.x*ratio.x
+		if x<120 or x>1800: continue
+		label(str(lane.id),x,214,16,SOFT,0.5)
+		if zoom:
+			var center=224+lane.mid*ratio.y
+			overlay.draw_dashed_line(Vector2(x,center-lane.gap*ratio.y/2),Vector2(x,center+lane.gap*ratio.y/2),Color.GOLD,2,8)
 	for i in 7:
 		var x=120+280*i
-		overlay.draw_line(Vector2(x,224),Vector2(x,836),Color("354962"),2)
-		label(str(i*10)+" s",x,885,24,SOFT,0.5)
+		overlay.draw_line(Vector2(x,224),Vector2(x,836),Color("88bed52a"),2)
+		label("%.1f s"%((origin+span*i/6)/m.vx),x,885,22,SOFT,0.5)
 	for y in [m.radius.y,1080-m.radius.y]:
-		overlay.draw_line(Vector2(120,224+y*612/1080),Vector2(1800,224+y*612/1080),RED,2)
-	var path=PackedVector2Array([Vector2(120,530)])
-	for i in trace.size(): path.append(Vector2(120+(i+1)*1680.0/3600,224+trace[i]*612/1080))
+		overlay.draw_line(Vector2(120,224+y*ratio.y),Vector2(1800,224+y*ratio.y),RED,2)
+	var path=PackedVector2Array()
+	for i in range(maxi(0,ceili(origin*60/m.vx)),mini(trace.size()+1,1+floori((origin+span)*60/m.vx))):
+		path.append(base+Vector2(i*m.vx/60,trace[i-1] if i else 540)*ratio)
 	if path.size()>1: overlay.draw_polyline(path,MINT,3,true)
-	overlay.draw_circle(path[-1],8,RED if m.outcome!="success" else MINT)
-	label("기체 중심 궤적      /      붉은 선은 충돌 고도          F10   지도 저장          ESC   돌아가기",960,994,27,SOFT,0.5)
+	for k in map_presses:
+		var i=int(k)
+		if i>=trace.size(): break
+		var p=base+Vector2(i*m.vx/60,trace[i-1] if i else 540)*ratio
+		if p.x>=120 and p.x<=1800: overlay.draw_circle(p,4,Color.GOLD)
+	if m.outcome!="" and m.outcome!="success":
+		var hit=base+Vector2(m.vx*m.t+m.contact.x-m.x,m.contact.y)*ratio
+		if hit.x>=120 and hit.x<=1800: overlay.draw_circle(hit,9,RED)
+	elif m.field.closest_id!="":
+		var x=base.x+m.field.closest_x*ratio.x
+		if x>=120 and x<=1800: overlay.draw_dashed_line(Vector2(x,224),Vector2(x,836),Color.ORANGE,2,6)
+	label("노란 점  상승 입력     주황선  장애물 최소 여유     붉은 점  충돌 위치",960,950,24,SOFT,0.5)
+	label("↑ ↓  확대 / 전체       ← →  통로 선택       ENTER  재생       R  구간 반복       ESC  목록",960,1014,26,MINT,0.5)

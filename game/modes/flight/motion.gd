@@ -25,6 +25,8 @@ var launch := Vector2.ZERO
 var origin_y:float
 var last_press := -100.0
 var boost_until := -100.0
+var field
+var hit_ids=[]
 var min_gap := INF
 
 func _init(stage:Dictionary,c:Dictionary,fast:bool):
@@ -43,6 +45,7 @@ func _init(stage:Dictionary,c:Dictionary,fast:bool):
 	gravity = impulse/apex
 	down = gravity*c.gravity
 	limit = impulse*c.terminal
+	field = preload("res://modes/flight/field.gd").new(stage,fast,vx,radius)
 	min_gap = minf(y,1080-y)-radius.y
 
 func warning(d:float)->float:
@@ -83,6 +86,12 @@ func advance(dt:float):
 		var peak := last_press+apex
 		if t+EPS < peak: stop = minf(stop,peak)
 		var p := sample(stop)
+		var collision={}
+		var when=INF
+		if not field.pieces.is_empty():
+			collision=field.sweep(Vector2(t*vx,y),Vector2(stop*vx,p[0]))
+			min_gap=minf(min_gap,field.margin)
+			if not collision.is_empty(): when=t+(stop-t)*collision.u
 		var top := p[0] <= radius.y
 		if top or p[0] >= 1080-radius.y:
 			# Each interval is monotone. Locate first contact even between frames.
@@ -93,14 +102,26 @@ func advance(dt:float):
 				var sy := sample(mid)[0]
 				if sy <= radius.y or sy >= 1080-radius.y: hi = mid
 				else: lo = mid
-			if hi < target-EPS:
+			if hi < target-EPS and hi <= when+EPS:
 				t = hi
 				y = radius.y if top else 1080-radius.y
 				vy = sample(hi)[1]
 				contact = Vector2(x,0 if top else 1080)
 				outcome = "top" if top else "bottom"
+				hit_ids=[outcome]
+				if absf(hi-when)<=EPS: hit_ids.append_array(collision.ids)
 				min_gap = 0
 				return
+		if when<target-EPS:
+			t=when
+			var actual=sample(t)
+			y=actual[0]
+			vy=actual[1]
+			contact=collision.point+Vector2(x-t*vx,0)
+			hit_ids=collision.ids
+			outcome=collision.kind
+			min_gap=0
+			return
 		t = stop
 		y = p[0]
 		vy = p[1]

@@ -12,7 +12,7 @@ var weather
 const MENU := {
 	"weather":["등장 주기","일반형 동시 상한","경로 방해형 동시 상한","타겟형 동시 상한","전체 동시 상한","기본값 불러오기","저장하고 돌아가기"],
 	"home":["개별 모드 테스트", "통합 플레이    ·    8단계 예정", "환경 설정", "개발 로그", "패드 진단", "종료"],
-	"modes":["공통 판정 테스트", "RUN    ·    04   별똥별 검수", "FLAPPY    ·    3단계 예정", "SHOOTING    ·    4단계 예정", "뒤로"],
+	"modes":["공통 판정 테스트", "RUN    ·    04   별똥별 검수", "FLAPPY    ·    01   기본 비행", "SHOOTING    ·    4단계 예정", "뒤로"],
 	"run_setup":["속도 타입","테스트 시작","스테이지","최대 시야","점프 아이콘","별똥별 설정","뒤로"],
 	"settings":["화면 모드","창 해상도","FPS 표시","뒤로"],
 	"setup":["스테이지", "테스트 시작", "뒤로"],
@@ -268,6 +268,7 @@ func choose():
 		"modes":
 			if index==0: go("setup",1)
 			elif index==1: go("run_setup",1)
+			elif index==2: get_tree().change_scene_to_file("res://modes/flappy/flight.tscn")
 			elif index==4: go("home")
 			else: notice("아직 개발 전인 모드입니다.")
 		"run_setup":

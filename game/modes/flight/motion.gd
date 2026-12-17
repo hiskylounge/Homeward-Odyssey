@@ -1,0 +1,110 @@
+extends RefCounted
+
+const STEP := 1.0/240.0
+const EPS := 1e-9
+var t := 0.0
+var y:float
+var initial_y:float
+var vy := 0.0
+var vx:float
+var x:float
+var size:Vector2
+var radius:Vector2
+var target:float
+var safety:float
+var warning_distance:float
+var opacity:float
+var apex:float
+var impulse:float
+var gravity:float
+var down:float
+var limit:float
+var outcome := ""
+var contact := Vector2.ZERO
+var launch := Vector2.ZERO
+var origin_y:float
+var last_press := -100.0
+var boost_until := -100.0
+var min_gap := INF
+
+func _init(stage:Dictionary,c:Dictionary,fast:bool):
+	x = stage.start[0]
+	y = stage.start[1]
+	initial_y = y
+	target = stage.duration
+	safety = stage.safety
+	vx = 1920.0/c["fast" if fast else "normal"]
+	size = Vector2(1996.0/1186.0,1)*10.8*c.height
+	radius = size*Vector2(c.width_hit,c.height_hit)/200.0
+	warning_distance = 10.8*c.warning
+	opacity = c.opacity/100.0
+	apex = c.apex
+	impulse = 21.6*c.rise/apex
+	gravity = impulse/apex
+	down = gravity*c.gravity
+	limit = impulse*c.terminal
+	min_gap = minf(y,1080-y)-radius.y
+
+func warning(d:float)->float:
+	return opacity*clampf(1-d/warning_distance,0,1)
+
+func press():
+	if outcome != "": return
+	launch = Vector2(x+size.x/2,y)
+	boost_until = t+0.1 if vy < -EPS else t
+	origin_y = y
+	last_press = t
+	vy = -impulse
+
+func flame()->float:
+	if vy >= -EPS: return 0.0
+	return (1.5 if t+EPS < boost_until else 1.0)*minf(1.0,-vy/gravity/0.08)
+
+# Exact displacement from the most recent impulse, with a terminal-speed segment.
+func sample(at:float)->PackedFloat64Array:
+	var age := at-last_press
+	var anchor := initial_y
+	if last_press < 0:
+		age = maxf(0,at-safety)
+	else:
+		anchor = origin_y
+		if age < apex:
+			return PackedFloat64Array([anchor+age*(0.5*gravity*age-impulse),gravity*age-impulse])
+		anchor -= 0.5*impulse*apex
+		age -= apex
+	var fall := minf(age,limit/down)
+	return PackedFloat64Array([anchor+0.5*down*fall*fall+limit*(age-fall),down*fall])
+
+func advance(dt:float):
+	if outcome != "": return
+	var end := minf(target,t+dt)
+	while t < end-EPS:
+		var stop := minf(end,t+STEP)
+		var peak := last_press+apex
+		if t+EPS < peak: stop = minf(stop,peak)
+		var p := sample(stop)
+		var top := p[0] <= radius.y
+		if top or p[0] >= 1080-radius.y:
+			# Each interval is monotone. Locate first contact even between frames.
+			var lo := t
+			var hi := stop
+			for j in 28:
+				var mid := (lo+hi)*0.5
+				var sy := sample(mid)[0]
+				if sy <= radius.y or sy >= 1080-radius.y: hi = mid
+				else: lo = mid
+			if hi < target-EPS:
+				t = hi
+				y = radius.y if top else 1080-radius.y
+				vy = sample(hi)[1]
+				contact = Vector2(x,0 if top else 1080)
+				outcome = "top" if top else "bottom"
+				min_gap = 0
+				return
+		t = stop
+		y = p[0]
+		vy = p[1]
+		min_gap = minf(min_gap,minf(y,1080-y)-radius.y)
+	if t >= target-EPS:
+		t = target
+		outcome = "success"

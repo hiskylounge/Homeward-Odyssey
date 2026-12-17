@@ -76,7 +76,7 @@ func run():
 	key(KEY_ESCAPE)
 	key(KEY_ENTER)
 	for i in 3780:
-		if lab.tick>=0 and lab.tick%61==0: key(KEY_SPACE)
+		if lab.tick>=0 and lab.tick%57==0: key(KEY_SPACE)
 		lab.step()
 	check(lab.m.outcome=="success","success")
 	for i in 30: lab._physics_process(1.0/60)

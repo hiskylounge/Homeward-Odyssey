@@ -43,8 +43,9 @@ func _init(stage:Dictionary,c:Dictionary,fast:bool):
 	apex = c.apex
 	impulse = 21.6*c.rise/apex
 	gravity = impulse/apex
-	down = gravity*c.gravity
-	limit = impulse*c.terminal
+	var fall_impulse := 21.6*float(c.get("fall_rise",c.rise))/apex
+	down = fall_impulse/apex*c.gravity
+	limit = fall_impulse*c.terminal
 	field = preload("res://modes/flight/field.gd").new(stage,fast,vx,radius)
 	min_gap = minf(y,1080-y)-radius.y
 

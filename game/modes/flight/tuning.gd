@@ -4,7 +4,7 @@ extends Resource
 const FIELDS = {
  "normal":["일반 이동 시간  (초)",4.0,0.1,1,10],
  "fast":["고속 이동 시간  (초)",3.0,0.1,1,10],
- "rise":["상승 높이  (% H)",15.0,1,1,45],
+ "rise":["상승 높이  (% H)",12.0,1,1,45],
  "apex":["최고점 시간  (초)",0.5,0.05,0.1,2],
  "gravity":["하강 중력 배율",1.0,0.1,0.1,4],
  "terminal":["최대 하강 속도 배율",0.8,0.05,0.1,3],
@@ -20,6 +20,8 @@ func _init():
 	restore()
 
 func restore(source := {}):
+	# Keep the previous descent profile, including for recordings made before v0.9.1.
+	values["fall_rise"] = source.get("fall_rise",source.get("rise",15.0))
 	for key in FIELDS:
 		var f = FIELDS[key]
 		values[key] = clampf(float(source.get(key,f[1])), f[3], f[4])

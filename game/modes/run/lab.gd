@@ -6,11 +6,15 @@ const TEAL := Color("65ffe3")
 const MILK := Color("fff9ec")
 const INK := Color("0c162d")
 const MapView = preload("res://modes/run/map.gd")
+const SkyView=preload("res://modes/run/meteor_view.gd")
+const Archive=preload("res://modes/run/run_archive.gd")
+var saved:Dictionary={}
+var blurred:ImageTexture
 var stage := 0
 var limit_index := 0
 var limits := [2.5,3.0,3.5]
-var names := ["01   평지","02   경사와 관성","03   단차와 절벽","04   단독과 경사","05   군집과 선택"]
-var descriptions := ["기본 점프와 이단 점프를 연습합니다.   /   60초","입력 없이 달리며 자동 도약을 확인하세요.   /   60초","단차와 절벽을 넘으세요. 긴 절벽은 이단 점프가 필요해요.   /   75초","주황색 암석을 기본 점프로 넘으세요.   /   60초","중간 착지 또는 이단 점프로 암석 지대를 넘으세요.   /   70초"]
+var names := ["01   평지","02   경사와 관성","03   단차와 절벽","04   단독과 경사","05   군집과 선택","06   별똥별과 조준","07   점프 경로","08   종합 주행"]
+var descriptions := ["기본 점프와 이단 점프를 연습합니다.   /   60초","입력 없이 달리며 자동 도약을 확인하세요.   /   60초","단차와 절벽을 넘으세요. 긴 절벽은 이단 점프가 필요해요.   /   75초","주황색 암석을 기본 점프로 넘으세요.   /   60초","중간 착지 또는 이단 점프로 암석 지대를 넘으세요.   /   70초","금빛 별똥별과 분홍색 타겟형을 피하세요.   /   60초","암석과 별똥별을 보고 점프 시점을 고르세요.   /   60초","경사와 절벽에서 세 유형을 함께 시험합니다.   /   75초"]
 var map_open := false
 var map_section := -1
 var was_paused := false
@@ -43,13 +47,16 @@ func _ready():
 	add_child(background)
 	add_child(runner)
 
-func start(high:bool):
+func start(high:bool,seed_id:=0):
+	saved={}
+	blurred=null
 	fast = high
 	fx.clear()
 	seen_events = 0
 	map_open=false
 	var field := Sim.route("RUN_0%d" % (stage+1),fast) if stage else null
-	sim = Sim.new(COURSE,fast,field,limits[limit_index])
+	sim = Sim.new(COURSE,fast,field,limits[limit_index],seed_id if seed_id!=0 else randi_range(1,2147483646))
+	sim.archive=Archive.new(sim)
 	done_age = 0
 	selected = 0
 	message_left = 0
@@ -68,8 +75,24 @@ func refresh():
 		fx.pop_front()
 	sky.set_shader_parameter("travel",sim.x)
 	runner.pose(sim,inspect)
-	runner.visible = not sim.clock.paused and sim.clock.result.is_empty()
+	runner.visible = not sim.clock.paused and (sim.clock.result.is_empty() or frozen())
 	queue_redraw()
+
+func frozen() -> bool:
+	return not sim.clock.result.is_empty() and done_age<(sim.skyfall.cfg.freeze_seconds if sim.skyfall else .24)
+
+func load_last():
+	if not sim.archive or map_open or live or saved: return
+	if sim.clock.elapsed>=0 and not sim.clock.result: return
+	var record:Dictionary=sim.archive.last()
+	if record.is_empty():
+		message="이 스테이지의 저장된 기록이 없습니다"
+		message_left=2
+		return
+	start(fast,int(record.seed))
+	saved=record
+	sim.camera.limit=saved.limit
+	inputs=saved.ticks.duplicate()
 
 func tick(delta:float):
 	if replay:
@@ -77,7 +100,8 @@ func tick(delta:float):
 			replay_step()
 			refresh()
 		if sim.tick>=replay.tick or sim.clock.result or sim.clock.paused:
-			var same:=sim.sample()==replay.sample() and sim.fail==replay.fail and sim.obstacles.contact==replay.obstacles.contact
+			var same:=sim.sample()==replay.sample() and sim.fail==replay.fail and (not sim.obstacles or sim.obstacles.contact==replay.obstacles.contact)
+			if sim.skyfall: same=same and sim.skyfall.logbook==replay.skyfall.logbook
 			restore_result()
 			message="재현 일치" if same else "재현 불일치"
 			message_left=3
@@ -85,10 +109,24 @@ func tick(delta:float):
 	if live: return
 	message_left -= delta
 	if not sim.clock.result.is_empty():
+		if frozen() and sim.clock.result.success and not blurred and not map_open and done_age>.08 and DisplayServer.get_name()!="headless":
+			var shot:=get_viewport().get_texture().get_image()
+			if shot:
+				shot.resize(320,180,Image.INTERPOLATE_BILINEAR)
+				blurred=ImageTexture.create_from_image(shot)
 		done_age += delta
 	if not sim.clock.paused and sim.clock.result.is_empty():
-		sim.step()
+		if saved: replay_step()
+		else: sim.step()
 		if not sim.clock.result.is_empty():
+			if saved:
+				var same:bool=sim.tick==saved.end_tick and sim.clock.elapsed==saved.us and sim.fail==saved.reason and (not sim.obstacles or sim.obstacles.contact.get("ids",[])==saved.obstacles) and (not sim.skyfall or sim.skyfall.victim.get("id","")==saved.victim)
+				message="저장 기록 재현 일치" if same else "저장 기록 불일치"
+				message_left=4
+				saved={}
+			elif sim.archive and not sim.archive.record(sim):
+				message="통계 저장 실패"
+				message_left=3
 			board.journal.record("%s  %s  /  일반 %d회  이단 %d회" % [sim.clock.stage_id,sim.fail if sim.fail else "완료",sim.counts[0],sim.counts[1]])
 			selected = 0
 	refresh()
@@ -101,7 +139,7 @@ func replay_step():
 
 func replay_result():
 	replay=sim
-	sim=Sim.new(COURSE,fast,replay.track,replay.camera.limit)
+	sim=Sim.new(COURSE,fast,replay.track,replay.camera.limit,replay.skyfall.seed_value if replay.skyfall else 1)
 	inputs.clear()
 	for e in replay.events:
 		if e.event in ["jump","double"]: inputs.append(e.tick)
@@ -148,12 +186,12 @@ func command(cmd:String):
 			elif cmd in ["ok","back","pause"]:
 				sim.clock.paused = false
 				sim.mark("resume")
-		elif done_age >= .2:
+		elif done_age >= .2 and not frozen():
 			if cmd == "ok" and selected==0:
 				start(fast)
 			elif cmd in ["back","ok"]:
 				exit_lab()
-	elif cmd == "action":
+	elif cmd == "action" and not saved:
 		sim.press()
 	elif cmd == "pause":
 		selected = 0
@@ -197,6 +235,10 @@ func seek_frame(index:int):
 	sim.zoom_out=f.zoom
 	sim.clock.elapsed=f.us
 	sim.now=f.us/1e6
+	if sim.skyfall:
+		sim.skyfall.active=f.bodies
+		sim.skyfall.bursts=f.bursts
+		sim.skyfall.seed_value=live.skyfall.seed_value
 	if sim.obstacles: sim.obstacles.contact=live.obstacles.contact if cursor==live.history.size()-1 else {}
 	sim.events.clear()
 	for e in live.events:
@@ -215,7 +257,10 @@ func shortcut(key:int):
 	if replay:
 		if key==KEY_F7: restore_result()
 		return
-	if key==KEY_F7 and not live and not map_open and sim.obstacles and sim.clock.result:
+	if key==KEY_F4:
+		load_last()
+		return
+	if key==KEY_F7 and not live and not map_open and sim.clock.result:
 		replay_result()
 		return
 	if key==KEY_F6:
@@ -227,16 +272,26 @@ func shortcut(key:int):
 			seek_frame(cursor)
 		return
 	match key:
-		KEY_F8:
-			toggle_map()
+		KEY_F8,KEY_F9:
+			if not sim.track or (key==KEY_F9 and not sim.archive): return
+			var heat:=key==KEY_F9
+			if map_open and sim.archive and sim.archive.mode!=heat:
+				sim.archive.mode=heat
+				queue_redraw()
+			else:
+				if sim.archive: sim.archive.mode=heat
+				toggle_map()
 		KEY_F10:
 			if sim.track:
-				if not map_open: toggle_map()
+				if not map_open:
+					if sim.archive: sim.archive.mode=false
+					toggle_map()
 				var ok := await MapView.save(self,sim,map_section)
 				message="지도 PNG 저장 완료   ·   RUN" if ok else "지도 저장 실패"
 				if sim.obstacles:
 					var folder:=sim.obstacles.export_layout(sim,map_section)
 					message+=("   +   배치 JSON" if folder else "   /   JSON 실패")
+				if sim.archive and sim.skyfall and not sim.archive.export_log(sim): message+=" / 별똥별 저장 실패"
 				message_left=2.5
 		KEY_F3:
 			inspect = not inspect
@@ -253,6 +308,7 @@ func save_report():
 		if f:
 			f.store_string(JSON.stringify({"version":ProjectSettings.get_setting("application/config/version"),
 				"view_limit":sim.camera.limit,"stage_id":sim.clock.stage_id,"speed":sim.speed,"target_us":sim.clock.target,
+				"meteor_log":sim.skyfall.logbook if sim.skyfall else [],"seed":sim.skyfall.seed_value if sim.skyfall else 0,
 				"hz":Engine.physics_ticks_per_second,"state":sim.sample(),"events":sim.events,
 				"layout":sim.track.layout if sim.obstacles else {},"types":sim.track.shapes if sim.obstacles else {},
 				"last_5s":sim.history,"result":sim.clock.result}, "  "))
@@ -436,11 +492,13 @@ func diagnostics():
 func panel(done:bool):
 	draw_rect(Rect2(0,0,1920,1080),Color("060d21ae"))
 	draw_rect(Rect2(510,211,900,658),Color("101c34f2"))
-	center(295,sim.clock.stage_id+"     /     TEST  03",28,TEAL)
+	center(295,sim.clock.stage_id+"     /     TEST  04",28,TEAL)
 	var reasons := {"STEP_SIDE_HIT":"단차 측면 충돌","CLIFF_FALL":"낭떠러지 추락"}
+	if sim.fail=="METEOR":
+		reasons.METEOR=SkyView.TYPES[sim.skyfall.victim.kind]+" 피격   "+sim.skyfall.victim.id
 	if sim.fail=="OBSTACLE":
 		reasons.OBSTACLE="장애물 충돌   "+" · ".join(sim.obstacles.contact.ids)
-	if done and sim.obstacles: center(342,"F7   마지막 5초 입력 재현",22,TEAL)
+	if done: center(342,"F7   마지막 5초 입력 재현",22,TEAL)
 	center(409,reasons.get(sim.fail,"탐험 완료") if done else "일시정지",60)
 	center(488,"%.2f초     ·     %.2f%%     ·     %.0f px/s" % [maxf(0,sim.clock.elapsed/1e6),floori(sim.clock.progress()*10000)/100.0,sim.speed],32)
 	center(552,"점프 %d회     이단 %d회     최고 상승 %.1f px" % [sim.counts[0],sim.counts[1],sim.peak],29,TEAL)
@@ -454,6 +512,7 @@ func _draw():
 	if sim==null:
 		return
 	terrain()
+	if sim.skyfall: SkyView.paint(self,sim,inspect)
 	if not live: particles()
 	var t := sim.clock.elapsed/1e6
 	var a := runner.position
@@ -472,13 +531,19 @@ func _draw():
 		center(601,"F3   궤적과 판정 표시     ·     F5   기록 저장",25)
 	if inspect:
 		diagnostics()
+	if live and sim.skyfall and cursor==live.history.size()-1 and live.fail=="METEOR":
+		center(210,"피격   "+live.skyfall.victim.id+"   "+SkyView.TYPES[live.skyfall.victim.kind],28,TEAL)
 	if sim.obstacles and not sim.obstacles.contact.is_empty() and live:
 		center(210,"충돌  "+" · ".join(sim.obstacles.contact.ids)+"     %.3f ms" % (sim.obstacles.contact.hit_us/1000),28,TEAL)
 	if board.settings.show_fps:
 		caption(1750,62,"%d FPS" % Engine.get_frames_per_second(),24)
-	if sim.clock.paused or not sim.clock.result.is_empty():
+	if frozen(): SkyView.freeze(self,sim,done_age)
+	elif sim.clock.paused or not sim.clock.result.is_empty():
+		if blurred: draw_texture_rect(blurred,Rect2(0,0,1920,1080),false)
 		panel(not sim.clock.result.is_empty())
 	if sim.track and t<0: center(657,"F8   지형 지도     ·     F10   지도 저장",24,TEAL)
+	if sim.archive and sim.track and t<0: center(722,"F4   저장 기록 재생     ·     F9   누적 실패 분포",24,TEAL)
+	if saved: center(95,"저장 기록 재생 중",22,TEAL)
 	if replay: center(132,"입력 재현 중      F7 / Esc   복귀",25,TEAL)
 	if live:
 		draw_rect(Rect2(503,95,914,69),INK)

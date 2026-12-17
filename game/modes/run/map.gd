@@ -71,11 +71,12 @@ static func paint(c:Node2D,m,idx:int,face:Font):
 			elif last_group!=o.group:
 				c.draw_string(face,Vector2(px-16,py-16),o.group,HORIZONTAL_ALIGNMENT_LEFT,-1,17,LIGHT)
 			last_group=o.group
+	if m.archive: m.archive.overlay(c,m,left,right,sx,sy,baseline,face)
 	if m.x>=left and m.x<=right:
 		var px:float = 105+(m.x-left)*sx
 		c.draw_line(Vector2(px,225),Vector2(px,775),LIGHT,2)
 		c.draw_circle(Vector2(px,baseline-m.y*sy),8,LIGHT)
-	c.draw_string(face,Vector2(105,895),"흰색  현재 위치      주황  높이 차 / G 절벽 폭 (px)      T 지형 번호      축별 축척 상이" if not m.obstacles else "G  배치 그룹      O  장애물 번호      주황  암석      빨강  충돌      F10  지도와 배치 JSON 저장",HORIZONTAL_ALIGNMENT_LEFT,-1,25,LIGHT)
+	if not m.archive: c.draw_string(face,Vector2(105,895),"흰색  현재 위치      주황  높이 차 / G 절벽 폭 (px)      T 지형 번호      축별 축척 상이" if not m.obstacles else "G  배치 그룹      O  장애물 번호      주황  암석      빨강  충돌      F10  지도와 배치 JSON 저장",HORIZONTAL_ALIGNMENT_LEFT,-1,25,LIGHT)
 	c.draw_string(face,Vector2(105,989),"← →   구간 이동       F10   PNG 저장       F8 / Esc   돌아가기",HORIZONTAL_ALIGNMENT_LEFT,-1,29,MINT)
 
 func _draw():
@@ -98,4 +99,5 @@ static func save(lab,m,idx:int) -> bool:
 	vp.queue_free()
 	if not image or DirAccess.make_dir_recursive_absolute("user://RUN")!=OK: return false
 	var title:String = m.clock.stage_id+("_overview" if idx<0 else "_sec_%02d" % (idx+1))
+	if m.archive and m.archive.mode: title+="_heat"
 	return image.save_png("user://RUN/"+title+".png")==OK

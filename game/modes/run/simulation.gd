@@ -6,6 +6,10 @@ const Track = preload("res://modes/run/track.gd")
 const Camera = preload("res://modes/run/framing.gd")
 const COMMON = preload("res://data/common.tres")
 const Obstacles=preload("res://modes/run/obstacles.gd")
+const Meteors=preload("res://modes/run/meteors.gd")
+var skyfall:Meteors
+var archive
+var forecast:=false
 var obstacles:Obstacles
 var course: Course
 var clock: Clock
@@ -47,14 +51,20 @@ static func route(id:String,fast:bool) -> Track:
 	var data:Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/routes.json"))
 	if data.has(key): return Track.new(data[key])
 	var catalog:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://data/obstacles.json"))
-	var field:=Track.new(catalog.stages[key])
+	var stages:Dictionary=catalog.stages
+	if not stages.has(key):
+		var weather:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://data/meteors.json"))
+		stages=weather.stages
+		stages[key].weather=weather.rules
+	var field:=Track.new(stages[key])
 	field.shapes=catalog.types
 	return field
 
-func _init(data:Course, fast:bool, field:Track=null, cap:=0.0):
+func _init(data:Course, fast:bool, field:Track=null, cap:=0.0,seed_id:=1):
 	course = data
 	track = field
 	if field and not field.layout.is_empty(): obstacles=Obstacles.new(field,data)
+	if field and field.layout.has("weather"): skyfall=Meteors.new(field.layout.weather,seed_id)
 	var rules := COMMON.duplicate()
 	rules.target_seconds = field.seconds if field else data.target_seconds
 	clock = Clock.new((field.label if field else data.stage_id) + ("_FAST" if fast else "_NORMAL"),rules)
@@ -64,6 +74,23 @@ func _init(data:Course, fast:bool, field:Track=null, cap:=0.0):
 	zoom_out = data.base_view
 	camera.limit = cap if cap>0 else data.view_limit
 
+func fork_motion():
+	var q=get_script().new(course,is_fast,null,camera.limit)
+	q.track=track
+	q.clock.target=clock.target
+	q.forecast=true
+	q.skyfall=Meteors.new(skyfall.cfg,1)
+	q.skyfall.testing=true
+	q.obstacles=Obstacles.new(track,course,true)
+	q.obstacles.items=obstacles.items
+	q.obstacles.first=obstacles.first
+	q.clock.elapsed=clock.elapsed
+	for k in ["x","y","vx","vy","angle","extra","air","auto","coyote_end","part","now","tick","jumps","flight_start","launch_y","launch_us","initial_v","origin_y","wall_speed","zoom_out","landed_us"]:
+		q.set(k,get(k))
+	for k in ["base","locked","floor_y","aim","zoom_target","base_velocity","zoom_velocity"]:
+		q.camera.set(k,camera.get(k))
+	return q
+
 func sample() -> Dictionary:
 	return {"tick":tick,"us":clock.elapsed if clock.elapsed<0 else roundi(now*1e6),
 		"x":x,"height":y,"vx":vx,"vy":vy,"jumps":jumps,"air":air,"auto":auto,"extra":extra,
@@ -72,8 +99,10 @@ func sample() -> Dictionary:
 		"launch_y":launch_y,"launch_us":launch_us,"initial_v":initial_v,"lock":camera.locked,"coyote_end":coyote_end}
 
 func mark(kind:String):
+	if forecast: return
 	var entry := sample()
 	entry.event = kind
+	if kind=="METEOR": entry.body=skyfall.victim
 	if kind=="OBSTACLE": entry.contact=obstacles.contact
 	events.append(entry)
 
@@ -187,10 +216,19 @@ func clearance_squared(edge:float,top:float,t:float,dx:float,flying:bool) -> flo
 
 # Vertical faces use the rounded bottom of the capsule and the foot crossing.
 func wall_hit(dt:float,dx:float,flying:bool) -> bool:
-	var side:=wall_time(dt,dx,flying)
-	if obstacles and obstacles.sweep(self,minf(dt,side),dx,flying):
+	var side:=wall_time(dt,dx,flying) if dx>0 else INF
+	var meteor:=skyfall.strike(self,minf(dt,side),dx,flying) if skyfall and skyfall.active else INF
+	if obstacles and obstacles.sweep(self,minf(meteor,minf(dt,side)),dx,flying):
+		if is_finite(meteor) and absf(obstacles.contact.hit_us-obstacles.contact.start_us-meteor*1e6)<=1:
+			obstacles.contact["meteor"]=skyfall.victim.id
 		if is_finite(side) and absf(obstacles.contact.hit_us-obstacles.contact.start_us-side*1e6)<=1:
 			obstacles.contact["terrain"]="cliff_contact" if track.parts[part].gap>0 else "STEP_SIDE_HIT"
+		return true
+	if is_finite(meteor):
+		y=altitude(meteor,dx,flying)
+		x+=dx*meteor
+		now+=meteor
+		fail="METEOR"
 		return true
 	if not is_finite(side): return false
 	var s:=track.parts[part]
@@ -286,8 +324,7 @@ func fly(dt:float):
 			var mid := (lo+used)*.5
 			if height_after(now+mid-flight_start)<bottom: used=mid
 			else: lo=mid
-	if vx>0 and wall_hit(used,vx,true): return
-	if vx==0 and obstacles and obstacles.sweep(self,used,0,true): return
+	if wall_hit(used,vx,true): return
 	now=snappedf(now+used,1e-12)
 	x+=vx*used
 	y=height_after(now-flight_start)
@@ -309,6 +346,28 @@ func land(s:Track.Strip):
 	landed_us=roundi(now*1e6)
 	trail.append(Vector2(x,y))
 	mark("land")
+
+# Forecast uses the same ground/flight and swept collision routines. Uniform
+# flats can advance in one interval. Keep substeps for curves and transitions.
+func predict(ticks:=1):
+	var stop:=minf(clock.target/1e6,now+float(ticks)/Engine.physics_ticks_per_second)
+	tick+=ticks
+	for i in 32:
+		if now>=stop-1e-11 or fail: break
+		var s:=track.parts[part]
+		var span:=stop-now
+		if s.change!=0 or s.right-x<vx*span: span=minf(span,1.0/120)
+		if air: fly(span)
+		else: ground(span)
+	if fail or now<stop-1e-10:
+		if not fail: fail="PREDICTION"
+		return
+	now=stop
+	clock.elapsed=roundi(now*1e6)
+	if clock.elapsed>=clock.target: clock.result={"success":true}
+	if skyfall.active:
+		for i in range(skyfall.active.size()-1,-1,-1):
+			if skyfall.active[i].stop<=now: skyfall.active.remove_at(i)
 
 func step():
 	if clock.paused or not clock.result.is_empty(): return
@@ -343,5 +402,13 @@ func step():
 	clock.advance(dt,hit,fail)
 	if track and clock.elapsed>=0 and clock.result.is_empty():
 		camera.update(self,dt/1e6)
-	history.append(sample())
+	if skyfall:
+		if clock.result: skyfall.finish(self)
+		elif clock.elapsed>=0: skyfall.advance(self)
+	if forecast: return
+	var frame:=sample()
+	if skyfall:
+		frame.bodies=skyfall.active.duplicate()
+		frame.bursts=skyfall.bursts.duplicate()
+	history.append(frame)
 	if history.size()>hz*5: history.pop_front()

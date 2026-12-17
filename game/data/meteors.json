@@ -1,0 +1,244 @@
+{
+  "rules": {
+    "period": 5.5,
+    "attempts": 3,
+    "priority": [
+      "target",
+      "path",
+      "normal"
+    ],
+    "vertical_chance": 0.25,
+    "angle": [7,38],
+    "path_angle": [8,46],
+    "speed": {
+      "normal": 780,
+      "path": 780,
+      "target": 780
+    },
+    "radius": {
+      "normal": 33,
+      "path": 33,
+      "target": 35
+    },
+    "reaction": 1,
+    "overlap_seconds": 0.24,
+    "explosion_seconds": 0.23,
+    "freeze_seconds": 0.46,
+    "normal_range": [
+      0.22,
+      0.93
+    ],
+    "path_double_chance": 0.35,
+    "double_delay": 0.44
+  },
+  "stages": {
+    "RUN_06_NORMAL": {
+      "id": "RUN_06",
+      "seconds": 60,
+      "caps": {
+        "normal": 2,
+        "path": 0,
+        "target": 1
+      },
+      "strips": [
+        [60000,0,0]
+      ],
+      "items": [],
+      "groups": []
+    },
+    "RUN_06_FAST": {
+      "id": "RUN_06",
+      "seconds": 60,
+      "caps": {
+        "normal": 2,
+        "path": 0,
+        "target": 1
+      },
+      "strips": [
+        [96000,0,0]
+      ],
+      "items": [],
+      "groups": []
+    },
+    "RUN_07_NORMAL": {
+      "id": "RUN_07",
+      "seconds": 60,
+      "caps": {
+        "normal": 1,
+        "path": 2,
+        "target": 0
+      },
+      "strips": [
+        [60000,0,0]
+      ],
+      "items": [
+        { "id": "O01", "type": "S01", "group": "G01", "x": 4200 },
+        { "id": "O02", "type": "S02", "group": "G02", "x": 6600 },
+        { "id": "O03", "type": "M01", "group": "G03", "x": 9000 },
+        { "id": "O04", "type": "S01", "group": "G04", "x": 11400 },
+        { "id": "O05", "type": "S02", "group": "G05", "x": 13800 },
+        { "id": "O06", "type": "M01", "group": "G06", "x": 16200 },
+        { "id": "O07", "type": "S01", "group": "G07", "x": 18600 },
+        { "id": "O08", "type": "S02", "group": "G08", "x": 21000 },
+        { "id": "O09", "type": "M01", "group": "G09", "x": 23400 },
+        { "id": "O10", "type": "S01", "group": "G10", "x": 25800 },
+        { "id": "O11", "type": "S02", "group": "G11", "x": 28200 },
+        { "id": "O12", "type": "M01", "group": "G12", "x": 30600 },
+        { "id": "O13", "type": "S01", "group": "G13", "x": 33000 },
+        { "id": "O14", "type": "S02", "group": "G14", "x": 34800 }
+      ],
+      "groups": [
+        { "id": "G01", "kind": "single" },
+        { "id": "G02", "kind": "single" },
+        { "id": "G03", "kind": "single" },
+        { "id": "G04", "kind": "single" },
+        { "id": "G05", "kind": "single" },
+        { "id": "G06", "kind": "single" },
+        { "id": "G07", "kind": "single" },
+        { "id": "G08", "kind": "single" },
+        { "id": "G09", "kind": "single" },
+        { "id": "G10", "kind": "single" },
+        { "id": "G11", "kind": "single" },
+        { "id": "G12", "kind": "single" },
+        { "id": "G13", "kind": "single" },
+        { "id": "G14", "kind": "single" }
+      ]
+    },
+    "RUN_07_FAST": {
+      "id": "RUN_07",
+      "seconds": 60,
+      "caps": {
+        "normal": 1,
+        "path": 2,
+        "target": 0
+      },
+      "strips": [
+        [96000,0,0]
+      ],
+      "items": [
+        { "id": "O01", "type": "S01", "group": "G01", "x": 6720 },
+        { "id": "O02", "type": "S02", "group": "G02", "x": 10560 },
+        { "id": "O03", "type": "M01", "group": "G03", "x": 14400 },
+        { "id": "O04", "type": "S01", "group": "G04", "x": 18240 },
+        { "id": "O05", "type": "S02", "group": "G05", "x": 22080 },
+        { "id": "O06", "type": "M01", "group": "G06", "x": 25920 },
+        { "id": "O07", "type": "S01", "group": "G07", "x": 29760 },
+        { "id": "O08", "type": "S02", "group": "G08", "x": 33600 },
+        { "id": "O09", "type": "M01", "group": "G09", "x": 37440 },
+        { "id": "O10", "type": "S01", "group": "G10", "x": 41280 },
+        { "id": "O11", "type": "S02", "group": "G11", "x": 45120 },
+        { "id": "O12", "type": "M01", "group": "G12", "x": 48960 },
+        { "id": "O13", "type": "S01", "group": "G13", "x": 52800 },
+        { "id": "O14", "type": "S02", "group": "G14", "x": 55680 }
+      ],
+      "groups": [
+        { "id": "G01", "kind": "single" },
+        { "id": "G02", "kind": "single" },
+        { "id": "G03", "kind": "single" },
+        { "id": "G04", "kind": "single" },
+        { "id": "G05", "kind": "single" },
+        { "id": "G06", "kind": "single" },
+        { "id": "G07", "kind": "single" },
+        { "id": "G08", "kind": "single" },
+        { "id": "G09", "kind": "single" },
+        { "id": "G10", "kind": "single" },
+        { "id": "G11", "kind": "single" },
+        { "id": "G12", "kind": "single" },
+        { "id": "G13", "kind": "single" },
+        { "id": "G14", "kind": "single" }
+      ]
+    },
+    "RUN_08_NORMAL": {
+      "id": "RUN_08",
+      "seconds": 75,
+      "caps": {
+        "normal": 1,
+        "path": 1,
+        "target": 1
+      },
+      "strips": [
+        [7200,0,0,216,0],
+        [4200,0,0],
+        [300,0,-14],
+        [1200,-14,-14],
+        [300,-14,0],
+        [3600,0,0],
+        [300,0,14],
+        [1200,14,14],
+        [300,14,0],
+        [5400,0,0,0,100],
+        [3600,0,0,0,-100],
+        [4800,0,0,264,0],
+        [21000,0,0]
+      ],
+      "items": [
+        { "id": "O01", "type": "S01", "group": "G01", "x": 4200 },
+        { "id": "O02", "type": "S02", "group": "G02", "x": 9600 },
+        { "id": "O03", "type": "M01", "group": "G03", "x": 15000 },
+        { "id": "O04", "type": "S01", "group": "G04", "x": 21000 },
+        { "id": "O05", "type": "S02", "group": "G05", "x": 26400 },
+        { "id": "O06", "type": "M01", "group": "G06", "x": 30600 },
+        { "id": "O07", "type": "S01", "group": "G07", "x": 36600 },
+        { "id": "O08", "type": "S02", "group": "G08", "x": 39600 },
+        { "id": "O09", "type": "M01", "group": "G09", "x": 42600 }
+      ],
+      "groups": [
+        { "id": "G01", "kind": "single" },
+        { "id": "G02", "kind": "single" },
+        { "id": "G03", "kind": "single" },
+        { "id": "G04", "kind": "single" },
+        { "id": "G05", "kind": "single" },
+        { "id": "G06", "kind": "single" },
+        { "id": "G07", "kind": "single" },
+        { "id": "G08", "kind": "single" },
+        { "id": "G09", "kind": "single" }
+      ]
+    },
+    "RUN_08_FAST": {
+      "id": "RUN_08",
+      "seconds": 75,
+      "caps": {
+        "normal": 1,
+        "path": 1,
+        "target": 1
+      },
+      "strips": [
+        [11520,0,0,346,0],
+        [6720,0,0],
+        [480,0,-14],
+        [1920,-14,-14],
+        [480,-14,0],
+        [5760,0,0],
+        [480,0,14],
+        [1920,14,14],
+        [480,14,0],
+        [8640,0,0,0,100],
+        [5760,0,0,0,-100],
+        [7680,0,0,422,0],
+        [33600,0,0]
+      ],
+      "items": [
+        { "id": "O01", "type": "S01", "group": "G01", "x": 6720 },
+        { "id": "O02", "type": "S02", "group": "G02", "x": 15360 },
+        { "id": "O03", "type": "M01", "group": "G03", "x": 24000 },
+        { "id": "O04", "type": "S01", "group": "G04", "x": 33600 },
+        { "id": "O05", "type": "S02", "group": "G05", "x": 42240 },
+        { "id": "O06", "type": "M01", "group": "G06", "x": 48960 },
+        { "id": "O07", "type": "S01", "group": "G07", "x": 58560 },
+        { "id": "O08", "type": "S02", "group": "G08", "x": 63360 },
+        { "id": "O09", "type": "M01", "group": "G09", "x": 68160 }
+      ],
+      "groups": [
+        { "id": "G01", "kind": "single" },
+        { "id": "G02", "kind": "single" },
+        { "id": "G03", "kind": "single" },
+        { "id": "G04", "kind": "single" },
+        { "id": "G05", "kind": "single" },
+        { "id": "G06", "kind": "single" },
+        { "id": "G07", "kind": "single" },
+        { "id": "G08", "kind": "single" },
+        { "id": "G09", "kind": "single" }
+      ]
+    }
+  }
+}

@@ -6,8 +6,9 @@ var first:=0
 var contact:={}
 var groups:Dictionary={}
 
-func _init(track,course):
+func _init(track,course,preview:=false):
 	radius=course.capsule_size.x*.5
+	if preview: return
 	for g in track.layout.groups:
 		groups[g.id]=g.kind
 	for raw in track.layout.items:
@@ -89,6 +90,13 @@ func sweep(m,dt:float,dx:float,flying:bool) -> bool:
 		var o:=items[i]
 		if o.left-radius>m.x+dt*dx: break
 		if o.right+radius<m.x: continue
+		if m.forecast:
+			# Conservative bounds for proposal checks only. The live path
+			# always resolves the true polygon and the exact contact time.
+			if minf(m.y,m.altitude(dt,dx,flying))+m.course.foot_gap>o.top+1: continue
+			if not flying or dt>.02:
+				m.fail="OBSTACLE"
+				return true
 		var hit:=entry(m,o,dx,dt,flying)
 		if not is_finite(hit): continue
 		earliest=minf(hit,earliest)

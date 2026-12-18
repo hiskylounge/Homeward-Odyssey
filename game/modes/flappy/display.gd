@@ -190,16 +190,18 @@ func diagnostics():
 func front():
 	if mode=="menu":
 		label("HOMEWARD   /   ODYSSEY",136,116,26,MINT,0,true)
-		label("FLIGHT LAB     •     0.12.1",1784,116,24,SOFT,1,true)
+		label("FLIGHT LAB     •     0.13.0",1784,116,24,SOFT,1,true)
 		label("↑  "+title()+"    ↓",140,318,37,MINT)
 		if shooting:
 			label("SHOOTING",126,464,132,WHITE,0,true)
 			label(("장애물을 피해 %d초간 생존하세요." if stage.has("fleet") and stage.fleet[0]==0 else "함선과 주황색 미사일을 피해 %d초간 생존하세요." if m.machine else "포식자를 쏘거나 돌진을 피해 %d초간 생존하세요." if m.hunt else "균열 암석을 깨거나 피하며 %d초간 비행하세요.")%stage.duration,142,540,32)
 			label("SPACE  상승 + 발사      ↑ ↓  스테이지      ← →  속도",142,596,29,SOFT)
-			if m.machine:
+			if stage.has("extra") and not stage.has("fleet"):
+				label("조기 처치 시 추가 등장    ·    "+stage.extra.label+("     /     C  고정 편성" if m.machine else ""),142,831,26,WHITE)
+			elif m.machine:
 				var config=stage.get("fleet",Fleet.defaults(stage))
-				label("C  함선 설정     미사일 %d   수평 %d   추적 %d   /   동시 최대 %d"%config,142,831,26,WHITE)
-			label("주황  미사일     /     하늘  수평     /     보라  추적" if stage.has("fleet") else "발사구 점등    /    0.5초 뒤 미사일 발사" if m.machine else "붉은 발광    /    0.5초 뒤 고정 위치로 돌진" if m.hunt else "청회색 운석   회피     /     붉은 균열   1발로 파괴",1340,799,26,SOFT,0.5)
+				label("C  함선 설정     미사일 %d   수평 %d   타겟 %d   /   동시 최대 %d"%config,142,831,26,WHITE)
+			label("주황  미사일     /     하늘  수평     /     보라  타겟" if stage.has("fleet") else "발사구 점등    /    0.5초 뒤 미사일 발사" if m.machine else "붉은 발광    /    0.5초 뒤 고정 위치로 돌진" if m.hunt else "청회색 운석   회피     /     붉은 균열   1발로 파괴",1340,799,26,SOFT,0.5)
 		else:
 			label("FLAPPY",126,464,152,WHITE,0,true)
 			label(("암벽에 닿지 않고 %d초간 비행하세요." if m.field.canyon else "화면 경계와 장애물을 피해 %d초간 비행하세요.")%stage.duration,142,540,32)
@@ -252,7 +254,8 @@ func front():
 			label("비행 성공" if win else ({"machine":"기계 함선","enemy_shot":"적 미사일","predator":"포식자","crack":"균열 암석","ceiling":"천장","floor":"바닥","gate":"게이트","meteor":"운석","top":"상단 경계","bottom":"하단 경계"}.get(m.outcome,"")+" 충돌  "+" + ".join(m.hit_ids)),960,448,49,MINT if win else RED,0.5)
 			label("%.2f%%     /     %.3f s"%[100.0 if win else mini(9999,int(pct*10000))/100.0,m.t],960,546,47,WHITE,0.5,true)
 			label("이동 거리   %.1f px"%(m.vx*m.t) if win else "화면 접촉점   (%d, %d)      수직 속도   %+.1f px/s"%[m.contact.x,m.contact.y,m.vy],960,618,28,SOFT,0.5)
-			if stage.has("fleet"): label("등장  미사일 %d · 수평 %d · 추적 %d     /     격추 %d     적 발사 %d"%[m.hunt.counts[0],m.hunt.counts[1],m.hunt.counts[2],m.hunt.kills,m.hunt.emitted],960,678,24,MINT,0.5)
+			if stage.has("fleet"): label("등장  미사일 %d · 수평 %d · 타겟 %d     /     격추 %d     적 발사 %d"%[m.hunt.counts[0],m.hunt.counts[1],m.hunt.counts[2],m.hunt.kills,m.hunt.emitted],960,678,24,MINT,0.5)
+			elif stage.has("extra"): label("총 등장 %d    /    추가 등장 %d    /    격추 %d    /    이탈 %d"%[m.hunt.spawned,m.hunt.extra_count,m.hunt.kills,m.hunt.escaped],960,678,25,MINT,0.5)
 			elif m.machine: label("함선 격추 %d    이탈 %d    |    적 발사 %d발    적이 파괴한 암석 %d개"%[m.hunt.kills,m.hunt.escaped,m.hunt.emitted,m.hunt.broken],960,678,25,MINT,0.5)
 			elif m.hunt: label("포식자    격추 %d    운석 차단 %d    이탈 %d    |    암석 파괴 %d"%[m.hunt.kills,m.hunt.blocked,m.hunt.escaped,m.combat.destroyed.size()],960,678,25,MINT,0.5)
 			elif shooting: label("발사 %d발     균열 암석 %d개 파괴"%[m.combat.fired,m.combat.destroyed.size()] if m.combat.enabled else "회피 검증 · 공격 꺼짐",960,678,26,MINT,0.5)
@@ -269,8 +272,8 @@ func draw_fleet():
 	panel(208,68,1504,938)
 	label("함선 설정",296,174,50,WHITE,0,true)
 	label(title()+"     /     일반 · 고속 공통",1622,171,28,SOFT,1)
-	label("한 판에 등장할 수를 종류별로 정하세요.  0으로 설정하면 해당 종류는 등장하지 않습니다.",296,238,26,SOFT)
-	var notes=["고도를 바꾸며 반복 사격한 뒤 이탈","발사 없이 처음 높이로 직진","발사 없이 기체 높이를 따라오며 접근","같은 순간 화면에 있는 함선 수의 상한"]
+	label("고정 편성은 추가 등장을 끕니다. D로 기본 일정과 추가 등장을 복원하세요." if stage.has("extra") else "한 판에 등장할 수를 종류별로 정하세요.  0으로 설정하면 해당 종류는 등장하지 않습니다.",296,238,26,SOFT)
+	var notes=["고도를 바꾸며 반복 사격한 뒤 이탈","발사 없이 처음 높이로 직진","등장 순간 기체 위치로 직진 · 발사 없음","같은 순간 화면에 있는 함선 수의 상한"]
 	for i in 4:
 		var y=342+i*107
 		var color=Fleet.COLORS[i] if i<3 else MINT
@@ -283,7 +286,7 @@ func draw_fleet():
 	var status="기본 일정" if fleet_original else "사용자 설정"
 	var fits=fleet_original or fits_fleet()
 	label(("%s     /     총 %d척"%[status,total]) if fits else "시간 부족    ·    등장 수를 줄이거나 동시 최대 수를 높이세요",298,770,29,MINT if fits else RED)
-	label("1  미사일만       2  수평만       3  추적만       4  혼합       D  기본 일정 복원",298,845,27,SOFT)
+	label("1  미사일만       2  수평만       3  타겟만       4  혼합       D  기본 일정 복원",298,845,27,SOFT)
 	label("↑ ↓  항목       ← →  수량       ENTER  저장 및 적용       ESC  취소",298,910,27,WHITE)
 
 func draw_settings():

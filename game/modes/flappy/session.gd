@@ -63,7 +63,7 @@ func _ready():
 	last = read_json(LAST)
 	setup_art()
 	fast = "--fast" in args
-	for i in range(1,10 if shooting else 13):
+	for i in range(1,13):
 		if "--stage%d"%i in args: stage=load_stage(i)
 	reset()
 	if not get_tree().has_meta("flight_boot"):
@@ -84,6 +84,10 @@ func _ready():
 
 func load_stage(n):
 	var data=read_json(stage_path(n))
+	if shooting and data.has("base"):
+		var original=read_json(stage_path(int(data.base)))
+		original.merge(data,true)
+		data=original
 	if data.get("enemy")=="machine" and fleet_saved.has(data.id) and "--shoot-test" not in OS.get_cmdline_user_args():
 		var counts=fleet_saved[data.id]
 		if counts is Array and counts.size()==4 and counts.all(func(v):return (v is float or v is int) and v>=0 and v<=30) and counts[3]>=1 and counts[3]<=6:
@@ -180,6 +184,7 @@ func record()->Dictionary:
 			data.machines={"kills":m.hunt.kills,"fired":m.hunt.emitted,"escaped":m.hunt.escaped,"paths":m.hunt.choices,"broken":m.hunt.broken}
 		elif m.hunt:
 			data.predators={"kills":m.hunt.kills,"blocked":m.hunt.blocked,"escaped":m.hunt.escaped,"choices":m.hunt.choices}
+		if stage.has("extra") and not stage.has("fleet"): data.extra_count=m.hunt.extra_count
 		data.attack=m.combat.enabled
 		data.events=m.combat.events.duplicate(true)
 		data.destroyed=m.combat.destroyed.duplicate()
@@ -363,7 +368,7 @@ func _input(e):
 		if key==KEY_L: tuning.restore(load_settings())
 		if ok:
 			if shooting:
-				for n in [7,8,9]:
+				for n in [7,8,9,11,12]:
 					var data=load_stage(n)
 					if data.has("fleet") and not fits_fleet(data,data.fleet):
 						notify("%02d 함선 설정과 맞지 않습니다. 이동 시간을 줄여 주세요."%n)
@@ -451,7 +456,7 @@ func _input(e):
 		elif key==KEY_V:
 			validate_route()
 		elif key in [KEY_UP,KEY_DOWN]:
-			var n=1+posmod(int(stage.id.right(2))-1+(1 if key==KEY_DOWN else -1),9 if shooting else 12)
+			var n=1+posmod(int(stage.id.right(2))-1+(1 if key==KEY_DOWN else -1),12)
 			stage=load_stage(n)
 			demo={}
 			reset()

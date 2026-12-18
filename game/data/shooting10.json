@@ -1,0 +1,18 @@
+{
+  "id": "SHOOTING-10",
+  "title": "포식자 증원",
+  "base": 4,
+  "version": "0.13.0",
+  "extra": {
+    "kind": 0,
+    "label": "포식자",
+    "ratio": 0.5,
+    "threshold": 2,
+    "interval": 1,
+    "heights": [
+      540,
+      553,
+      518
+    ]
+  }
+}

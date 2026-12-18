@@ -1,0 +1,18 @@
+{
+  "id": "SHOOTING-11",
+  "title": "수평 지원대",
+  "base": 7,
+  "version": "0.13.0",
+  "extra": {
+    "kind": 1,
+    "label": "수평형",
+    "ratio": 0.5,
+    "threshold": 2,
+    "interval": 1,
+    "heights": [
+      540,
+      553,
+      518
+    ]
+  }
+}

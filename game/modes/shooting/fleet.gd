@@ -1,7 +1,7 @@
 extends RefCounted
 
 const Unit=preload("res://modes/shooting/machine.gd")
-const NAMES=["미사일형","수평형","추적형"]
+const NAMES=["미사일형","수평형","타겟형"]
 const COLORS=[Color("ffad62"),Color("59d9ff"),Color("ec88ff")]
 const EPS=0.000001
 var waves=[]

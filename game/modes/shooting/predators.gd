@@ -9,6 +9,9 @@ const SPEED=1536.0
 var waves
 var approach
 var cursor=0
+var reinforcements={}
+var extra_at=INF
+var extra_count=0
 var cooldown
 var previous=-INF
 var phase=""
@@ -41,7 +44,7 @@ func pos(t):
 	return origin+velocity*(t-since)
 
 func boundary():
-	return minf(until,waves[cursor].at if cursor<waves.size() else INF)
+	return minf(minf(until,extra_at),waves[cursor].at if cursor<waves.size() else INF)
 
 # Circle vs a polygon edge, in the stationary field frame.
 func rock_entry(field,part,a,b):
@@ -67,9 +70,11 @@ func valid(m,t,y):
 		if rock_entry(m.field,part,a,b)<=1 or rock_entry(m.field,part,b,c)<=1: return false
 	return true
 
-func spawn(m,t):
-	var wave=waves[cursor]
-	cursor+=1
+func spawn(m,t,wave=null):
+	var extra=wave!=null
+	if not extra:
+		wave=waves[cursor]
+		cursor+=1
 	var options=[]
 	if phase=="" and t>=m.safety-EPS and t-previous>=cooldown-EPS and m.target-t>=1:
 		for y in wave.heights:
@@ -78,7 +83,7 @@ func spawn(m,t):
 		m.combat.events.append([t,"skip",wave.id])
 		return
 	var rng=RandomNumberGenerator.new()
-	rng.seed=int(seed_value)+cursor*137
+	rng.seed=int(seed_value)+cursor*137+(991*(1+extra_count) if extra else 0)
 	var y=options[rng.randi_range(0,options.size()-1)]
 	choices.append(y)
 	id=wave.id
@@ -193,9 +198,35 @@ func scan(m,end):
 				if u>1: break
 	return minf(end,next_hit)
 
+func reserve_extra(m,t):
+	var upcoming=cursor<waves.size()
+	var limit=waves[cursor].at if upcoming else m.target
+	var wait=(limit-t)*reinforcements.ratio
+	if wait<reinforcements.threshold: wait=0.0
+	var candidate=maxf(t+wait,previous+reinforcements.interval)
+	if candidate>=m.target-EPS or (upcoming and limit-candidate<reinforcements.interval-EPS):
+		m.combat.events.append([t,"cancel",id,"interval"])
+		return
+	extra_at=candidate
+	m.combat.events.append([t,"reserve",id,candidate])
+
+func try_extra(m,t):
+	extra_at=INF
+	var name="X%03d"%(extra_count+1)
+	if phase!="" or t-previous<reinforcements.interval-EPS or m.target-t<1:
+		m.combat.events.append([t,"cancel",name,"capacity or time"])
+		return
+	var before=spawned
+	spawn(m,t,{"id":name,"heights":reinforcements.heights,"kind":reinforcements.kind})
+	if spawned>before:
+		extra_count+=1
+		m.combat.events.append([t,"extra",name])
+	else: m.combat.events.append([t,"cancel",name,"route"])
+
 func settle(m,t):
 	var c=m.combat
 	var fatal=false
+	var deaths=kills+blocked
 	if next_hit<=t+EPS:
 		var point=pos(t)
 		var impact=point
@@ -232,4 +263,7 @@ func settle(m,t):
 		if not shot_hits.is_empty() or not rock_hits.is_empty(): c.resolve(t,m.field)
 	if until<=t+0.000000001: turn(m,t)
 	if cursor<waves.size() and waves[cursor].at<=t+0.000000001: spawn(m,t)
+	if not reinforcements.is_empty():
+		if kills+blocked>deaths: reserve_extra(m,t)
+		if extra_at<=t+1e-9: try_extra(m,t)
 	return fatal

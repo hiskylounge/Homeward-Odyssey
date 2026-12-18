@@ -63,6 +63,9 @@ func _init(stage:Dictionary,c:Dictionary,fast:bool):
 			hunt.break_red=c.get("enemy_break",1)>0
 		elif layout.has("waves"):
 			hunt=preload("res://modes/shooting/predators.gd").new(layout,vx,stage.get("seed",1))
+		if stage.has("extra") and not stage.has("fleet"):
+			hunt.reinforcements=stage.extra
+			hunt.cooldown=stage.extra.interval
 	min_gap = minf(y,1080-y)-radius.y
 
 func warning(d:float)->float:

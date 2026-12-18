@@ -62,9 +62,17 @@ func safe_route(m,t,path):
 		p=q
 	return clear_leg(m,clock,p,(p.x+R)/EXIT_SPEED,Vector2(-R,p.y))
 
-func spawn(m,t):
-	var wave=waves[cursor]
-	cursor+=1
+func spawn(m,t,wave=null):
+	if wave==null:
+		wave=waves[cursor]
+		cursor+=1
+		if not reinforcements.is_empty():
+			if phase!="":
+				m.combat.events.append([t,"skip",wave.id,"capacity"])
+				return
+			kind=0
+	else:
+		kind=wave.kind
 	if kind!=0:
 		spawn_unarmed(m,t,wave)
 		return
@@ -218,24 +226,28 @@ func spawn_unarmed(m,t,wave):
 		m.combat.events.append([t,"skip",wave.id,"blocked"])
 		return
 	var rng=RandomNumberGenerator.new()
-	rng.seed=int(seed_value)+137
+	rng.seed=int(seed_value)+137+extra_count*991
 	var y=options[rng.randi_range(0,options.size()-1)]
 	id=wave.id
-	spawned=1
+	spawned+=1
+	previous=t
 	choices.append(y)
 	origin=Vector2(1920+R,y)
 	velocity=Vector2(-approach,0)
 	since=t
 	until=t+duration
+	if kind==2:
+		# Settlement precedes the end-of-step player position update.
+		locked=Vector2(m.x,m.sample(t)[0])
+		velocity.y=(locked.y-origin.y)*approach/(origin.x-locked.x)
+		m.combat.events.append([t,"lock",id,locked.x,locked.y])
+		if velocity.y<0: until=minf(until,t+(-R-y)/velocity.y)
+		if velocity.y>0: until=minf(until,t+(1080+R-y)/velocity.y)
 	phase="depart_plain"
 	m.combat.events.append([t,"spawn",id,y])
 
-func steer(m,end):
-	origin=pos(m.t)
-	since=m.t
-	var aim=clampf(m.y,108,972)
-	velocity.y=clampf((aim-origin.y)*2.1,-190,190) if origin.x>m.x else 0.0
-	var a=origin+Vector2(m.t*m.vx-m.x,0)
+func scan_target_walls(m,end):
+	var a=pos(m.t)+Vector2(m.t*m.vx-m.x,0)
 	var b=pos(end)+Vector2(end*m.vx-m.x,0)
 	var bounds=Rect2(a,Vector2.ZERO).expand(b).grow(R)
 	for part in m.field.pieces:
@@ -248,7 +260,7 @@ func steer(m,end):
 
 func scan(m,end):
 	wall_at=INF
-	if kind==2 and phase!="": steer(m,end)
+	if kind==2 and phase!="": scan_target_walls(m,end)
 	var stop=minf(wall_at,super.scan(m,end))
 	impacts_now.clear()
 	shot_at=INF

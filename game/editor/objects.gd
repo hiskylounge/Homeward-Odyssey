@@ -1,0 +1,190 @@
+extends "res://editor/workspace.gd"
+var markers=[]
+var params=[]
+var low=0.0
+var high=1080.0
+var drag=false
+var anchor
+var serial=0
+
+func list_objects():
+	markers=[]
+	low=0
+	high=1080
+	if d.mode==0:
+		low=-240
+		high=720
+		for s in model.track.parts:
+			if s.id>=d.strips.size(): break
+			low=minf(low,minf(s.start,s.end)-220)
+			high=maxf(high,maxf(s.start,s.end)+420)
+			markers.append([d.strips,s.id,s.left,s.start,"지형"])
+		for i in d.items.size():
+			var x=d.items[i].x
+			markers.append([d.items,i,x,model.track.parts[model.track.index(x)].height(x)+65,"암석"])
+	elif layout is Array:
+		for i in layout.size():
+			var item=layout[i]
+			markers.append([layout,i,item[0],(item[1]+item[2])/2 if d.kind=="canyon" else item[1],tools[1]])
+	else:
+		for i in layout.rocks.size():
+			var item=layout.rocks[i]
+			markers.append([layout.rocks,i,item[0],item[1],"균열" if item.size()>4 and item[4].begins_with("R") else "운석"])
+		for i in layout.get("waves",[]).size():
+			var w=layout.waves[i]
+			for j in int(w.get("copies",1)):
+				markers.append([layout.waves,i,(w.at+j*w.get("period",0))*speed,w.heights[0],"적"])
+	if selected:
+		for mark in markers:
+			if is_same(mark[0][mark[1]],selected):
+				selected=mark[0][mark[1]]
+				return
+		selected=null
+
+func current() -> Variant:
+	for m in markers:
+		if is_same(m[0][m[1]],selected): return m
+	return null
+
+func remove_item():
+	var m=current()
+	if not m: return
+	if m[4]=="지형" and d.strips.size()==1: return
+	if d.get("kind")=="canyon" and (m[1]==0 or layout.size()<3): return
+	remember()
+	m[0].remove_at(m[1])
+	selected=null
+	rebuild()
+
+func add_at(x,y):
+	var action=tools[tool]
+	if tool==0: return
+	if action=="지형 분할":
+		var strip=model.track.parts[model.track.index(x)]
+		if strip.id>=d.strips.size() or x-strip.left<60 or strip.right-x<60: return
+	remember()
+	serial+=1
+	var uid="W%x%d"%[Time.get_ticks_usec(),serial]
+	x=round(x)
+	y=clampi(roundi(y),108,972)
+	match action:
+		"지형 분할":
+			var i=model.track.index(x)
+			var s=model.track.parts[i]
+			if x-s.left<60 or s.right-x<60: return
+			selected=d.strips[i].duplicate()
+			selected[0]=s.right-x
+			selected[1]=rad_to_deg(s.angle(x))
+			d.strips[i]=[x-s.left,d.strips[i][1],selected[1],0,0]
+			d.strips.insert(i+1,selected)
+		"암석":
+			d.groups.append({"id":uid,"kind":"single"})
+			selected={"x":x,"id":uid,"group":uid,"type":"S01"}
+			d.items.append(selected)
+		"게이트","운석 항로","협곡 지점":
+			selected=[x,clampi(y,220,860),420,220,0,1,2]
+			if d.kind=="canyon": selected=[x,clampi(y-265,30,520),clampi(y+265,560,1050),1]
+			layout.append(selected)
+		"운석","균열":
+			selected=[x,y,140,1]
+			if d.mode==2: selected.append(("R" if action=="균열" else "M")+uid)
+			layout.rocks.append(selected)
+		"적 함선","포식자":
+			selected={"at":x/speed,"kind":0,"id":uid,"heights":[y]}
+			if action=="적 함선": aim(y)
+			layout.waves.append(selected)
+	order()
+
+func aim(y):
+	var other=y+172 if y<540 else y-172
+	selected.heights=[y]
+	selected.paths=[[y,other,y,other,y]]
+
+func order():
+	if layout is Array: layout.sort_custom(func(a,b):return a[0]<b[0])
+	elif d.mode==0: d.items.sort_custom(func(a,b):return a.x<b.x)
+	else:
+		layout.rocks.sort_custom(func(a,b):return a[0]<b[0])
+		if layout.has("waves"): layout.waves.sort_custom(func(a,b):return a.at<b.at)
+	rebuild()
+
+func move_to(x,y):
+	var m=current()
+	if not m: return
+	x=clampi(roundi(x),0,int(total)-1)
+	y=clampi(roundi(y),108,972)
+	match m[4]:
+		"지형":
+			if m[1]>0:
+				var a=d.strips[m[1]-1]
+				var diff=clampf(x-m[2],60-a[0],selected[0]-60)
+				a[0]+=diff
+				selected[0]-=diff
+		"암석": selected.x=x
+		"적":
+			selected.at=x/speed
+			if selected.has("paths"): aim(y)
+			else: selected.heights=[y]
+		"협곡 지점":
+			if m[1]>0: selected[0]=x
+			var delta=clampf(y-m[3],1-selected[1],1079-selected[2])
+			selected[1]+=delta
+			selected[2]+=delta
+		_:
+			selected[0]=x
+			selected[1]=clampf(y,selected[2]/2,1080-selected[2]/2) if layout is Array else y
+	order()
+	list_objects()
+
+func props():
+	params=[]
+	var m=current()
+	if not m:
+		params=[["목표 시간",d,"duration",5,15,180],["시드",d,"seed",1,1,999999]]
+		if d.mode==0:
+			if d.has("weather"):
+				params.append(["주기 (초)",d.weather,"period",0.5,1,15])
+				for k in ["normal","path","target"]: params.append([{"normal":"일반","path":"경로","target":"타겟"}[k],d.caps,k,1,0,8])
+				params.append(["전체 상한",d.weather,"total",1,0,24])
+		elif layout is Dictionary and layout.has("waves"):
+			params.append(["최소 간격",layout,"interval",0.1,0,20])
+			if d.has("extra"):
+				params.append(["증원 간격",d.extra,"interval",0.1,0,20])
+				params.append(["대기 비율",d.extra,"ratio",0.05,0,1])
+		return
+	match m[4]:
+		"지형":
+			params=[["길이",selected,0,50,60,120000],["시작 경사",selected,1,3,-45,45],["끝 경사",selected,2,3,-45,45],["절벽 폭",selected,3,40,0,2000],["단차",selected,4,30,-800,800]]
+		"암석": params=[["위치",selected,"x",10,0,total],["종류",selected,"type",shapes.keys()]]
+		"적":
+			params=[["등장 (초)",selected,"at",0.1,3,d.duration-1],["높이",selected.heights,0,10,108,972]]
+			if selected.has("paths"): params.append(["유형",selected,"kind",[0,1,2]])
+			params.append(["등장 수",selected,"copies",1,1,30,1])
+			params.append(["주기 (초)",selected,"period",0.5,0.5,60,maxf(1,layout.interval)])
+		_:
+			params=[["위치",selected,0,10,0,total],["천장" if m[4]=="협곡 지점" else "높이",selected,1,10,1,1079]]
+			if m[4]=="협곡 지점":
+				params+=[["바닥",selected,2,10,1,1079],["곡선",selected,3,1,0,1]]
+			elif layout is Array:
+				params+=[["통로 폭",selected,2,10,270,540],["너비",selected,3,10,90,550]]
+				if d.kind=="meteor": params.append(["엇갈림",selected,4,10,-240,240])
+			else:
+				params+=[["크기",selected,2,10,108,432],["모양",selected,3,1,1,4]]
+				if d.mode==2: params.append(["파괴",selected,4,[]])
+
+func adjust(p,delta):
+	remember()
+	var item=p[1]
+	var k=p[2]
+	if p.size()==7 and not item.has(k): item[k]=p[6]
+	if p[0]=="등장 수" and not item.has("period"): item.period=maxf(1,layout.interval)
+	if p[0]=="파괴":
+		item[k]=("M" if item[k].begins_with("R") else "R")+item[k].substr(1)
+		if item[k].begins_with("R"): item[2]=minf(item[2],162)
+	elif p[3] is Array:
+		item[k]=p[3][posmod(p[3].find(item[k])+delta,p[3].size())]
+	else: item[k]=snappedf(clampf((item.get(k,0) if item is Dictionary else item[k])+delta*p[3],p[4],p[5]),0.001)
+	if p[0]=="높이" and selected is Dictionary and selected.has("paths"): aim(item[k])
+	if d.mode==0: d.seconds=d.duration
+	if p[0]=="통로 폭" or (p[0]=="높이" and layout is Array and d.kind!="canyon"): item[1]=clampf(item[1],item[2]/2,1080-item[2]/2)
+	order()

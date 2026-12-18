@@ -66,11 +66,11 @@ func spawn(m,t,wave=null):
 	if wave==null:
 		wave=waves[cursor]
 		cursor+=1
-		if not reinforcements.is_empty():
+		if wave.has("kind") or not reinforcements.is_empty():
 			if phase!="":
 				m.combat.events.append([t,"skip",wave.id,"capacity"])
 				return
-			kind=0
+			kind=int(wave.get("kind",0))
 	else:
 		kind=wave.kind
 	if kind!=0:

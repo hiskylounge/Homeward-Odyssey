@@ -1,0 +1,243 @@
+extends Node2D
+const Sim=preload("res://modes/run/simulation.gd")
+const Course=preload("res://data/run_01.tres")
+const Planner=preload("res://modes/flight/planner.gd")
+const Motion=preload("res://modes/flight/motion.gd")
+const Tuning=preload("res://modes/flight/tuning.gd")
+const Modes=["RUN","FLAPPY","SHOOTING"]
+const ROOT="user://Workshop/"
+var d={}
+var layout
+var cfg=Tuning.new()
+var section=0
+var selected
+var tool=0
+var tools=[]
+var note=""
+var library=[]
+var undo=[]
+var model
+var speed
+var span
+var total
+var check_path=[]
+var trace=[]
+var dirty=false
+var edited=false
+var runtime
+var run_length=0.0
+var shapes
+var status=["작업 중","제작 완료","규칙 검증 완료","직접 완주","사용 승인"]
+
+func read(path):
+	return JSON.parse_string(FileAccess.get_file_as_string(path))
+
+func save_copy(dir="drafts"):
+	var path=ROOT+dir+"/"+d.uid+".json"
+	if DirAccess.make_dir_recursive_absolute(ROOT+dir)!=OK: return false
+	var file=FileAccess.open(path+".tmp",FileAccess.WRITE)
+	if not file: return false
+	file.store_string(JSON.stringify(d,"  ",false,true))
+	file.flush()
+	var valid=file.get_error()==OK
+	file.close()
+	if not valid or DirAccess.rename_absolute(path+".tmp",path)!=OK: return false
+	if dir=="drafts":
+		dirty=false
+		edited=false
+	return true
+
+func save():
+	if save_copy(): note="작업본 저장 완료   ·   "+d.uid
+	else: note="저장 실패   ·   폴더와 여유 공간 확인"
+	return not dirty
+
+func template(mode,n,high):
+	var key="fast" if high else "normal"
+	var data
+	if mode==0:
+		var id="RUN_%02d"%n
+		var k=id+"_"+key.to_upper()
+		var weather=read("res://data/meteors.json")
+		if n==1: data={"id":id,"seconds":60,"strips":[[100000,0,0]]}
+		elif n<=3: data=read("res://data/routes.json")[k]
+		elif n<=5: data=read("res://data/obstacles.json").stages[k]
+		else:
+			data=weather.stages[k]
+			data.weather=weather.rules
+			data.weather.period/=data.get("frequency_multiplier",1.0)
+		if not data.has("items"): data.merge({"items":[],"groups":[]})
+		for strip in data.strips:
+			while strip.size()<5: strip.append(0)
+		data.duration=data.seconds
+	else:
+		var pattern="res://data/"+Modes[mode].to_lower()+"%02d.json"
+		data=read(pattern%n)
+		if data.has("base"):
+			var base=read(pattern%int(data.base))
+			base.merge(data,true)
+			data=base
+		if not data.has("kind"):
+			data.kind="gate"
+			data[key]=[]
+		data.erase("normal" if high else "fast")
+		if mode==2 and data[key].has("waves"):
+			for w in data[key].waves: w.kind=0
+	data.merge({"mode":mode,"index":n,"fast_speed":high,"review":0,"seed":1})
+	return data
+
+func open_data(data):
+	d=data
+	section=0
+	tool=0
+	selected=null
+	undo.clear()
+	check_path=[]
+	trace=[]
+	dirty=false
+	edited=false
+	if not d.has("uid"): new_id()
+	layout=d if d.mode==0 else d["fast" if d.fast_speed else "normal"]
+	tools=["선택"]
+	if d.mode==0: tools+=["지형 분할","암석","별똥별"]
+	elif layout is Array: tools.append({"gate":"게이트","meteor":"운석 항로","canyon":"협곡 지점"}[d.kind])
+	else:
+		tools.append("운석")
+		if d.mode==2:
+			tools.append("균열")
+			if layout.has("waves"): tools.append("적 함선" if d.get("enemy")=="machine" else "포식자")
+	rebuild()
+	note="도구를 고른 뒤 지도 클릭   ·   드래그로 이동   ·   우클릭 삭제   ·   Ctrl+Z 실행 취소"
+
+func new_id():
+	d.uid="%s%02d-%s-%x"%[Modes[d.mode],d.index,"F" if d.fast_speed else "N",int(Time.get_unix_time_from_system()*1000000)]
+	d.review=0
+	dirty=true
+
+func remember():
+	edited=true
+	undo.append(d.duplicate(true))
+	if undo.size()>40: undo.pop_front()
+	d.review=0
+	dirty=true
+	trace=[]
+	check_path=[]
+	note="변경됨   ·   검증과 직접 플레이를 다시 진행하세요"
+
+func expand_waves():
+	runtime=d
+	if d.mode!=2 or not layout.has("waves"): return
+	runtime=d.duplicate(true)
+	var waves=runtime["fast" if d.fast_speed else "normal"].waves
+	for w in layout.waves:
+		for i in range(1,int(w.get("copies",1))):
+			var copy=w.duplicate(true)
+			copy.id=w.id+"-"+str(i)
+			copy.at=w.at+i*w.period
+			waves.append(copy)
+	waves.sort_custom(func(a,b):return a.at<b.at)
+
+func make_model():
+	if d.mode!=0: return Motion.new(runtime,cfg.values,d.fast_speed)
+	var track=Sim.Track.new(d)
+	run_length=track.length
+	var reach=Course.base_speed*(Course.fast_ratio if d.fast_speed else 1.0)*d.duration
+	if track.length<reach*1.5:
+		var extended=d.duplicate(true)
+		extended.strips.append([reach*1.5,0,0,0,0])
+		track=Sim.Track.new(extended)
+	track.shapes=shapes
+	return Sim.new(Course,d.fast_speed,track,2.5,int(d.seed))
+
+func rebuild():
+	expand_waves()
+	model=make_model()
+	speed=model.speed if d.mode==0 else model.vx
+	total=speed*d.duration
+	span=5*speed
+	section=clampi(section,0,ceili(d.duration/5.0)-1)
+	queue_redraw()
+
+func run_path():
+	var sim=make_model()
+	var inputs=[]
+	var plan=[]
+	var log_index=0
+	var last=-INF
+	while not sim.clock.result and not sim.clock.paused and sim.tick<(d.duration+4)*60:
+		var jump=false
+		if plan and plan[0]<=sim.tick:
+			plan.pop_front()
+			jump=true
+		elif not plan and (not sim.skyfall or not sim.skyfall.active) and not sim.air:
+			var x=INF
+			for rock in sim.obstacles.items:
+				if rock.x>sim.x: x=rock.x; break
+			for i in sim.track.hazards:
+				var s=sim.track.parts[i]
+				if s.right>sim.x and (s.gap>0 or s.rise>0): x=minf(x,s.right)
+			jump=x-sim.x<sim.speed*0.53 and x>last+1
+			if jump: last=x
+		if jump:
+			inputs.append(sim.tick)
+			sim.press()
+		sim.step()
+		if sim.skyfall:
+			while log_index<sim.skyfall.logbook.size():
+				var row=sim.skyfall.logbook[log_index]
+				log_index+=1
+				if row.event=="spawn":
+					plan.clear()
+					for offset in row.route: plan.append(sim.tick+offset)
+		if sim.tick%4==0: trace.append(Vector2(sim.x,sim.y))
+	check_path=inputs
+	return sim.clock.result.get("success",false)
+
+func audit():
+	trace=[]
+	check_path=[]
+	var errors=[]
+	if d.mode==0:
+		if run_length<total: errors.append("목표 거리보다 짧은 지형")
+		for item in d.items:
+			var s=model.track.parts[model.track.index(item.x)]
+			if item.x>s.right or item.x<3*speed: errors.append("암석 위치 "+item.id)
+		if not run_path(): errors.append("자동 점프 미완주")
+	else:
+		errors.append_array(model.field.issues)
+		if layout is Dictionary and layout.rocks.any(func(r):return r[0]>total+1920): errors.append("목표 거리 밖의 운석")
+		if d.mode==2 and layout.has("waves"):
+			var last=-INF
+			for w in model.hunt.waves:
+				if w.at<d.safety or w.at>d.duration-1 or w.at-last<(d.extra.interval if d.has("extra") else layout.interval)-0.00001: errors.append("등장 간격 "+w.id)
+				last=w.at
+		for branch in ([0,1] if d.mode==2 else [0]):
+			var ok=false
+			for variant in ([branch] if d.mode==2 else range(3)):
+				var inputs=Planner.plan(runtime,cfg.values,d.fast_speed,variant)
+				var sim=make_model()
+				if sim.combat: sim.combat.enabled=branch==1
+				var idx=0
+				trace=[]
+				for tick in int(d.duration*60):
+					if idx<inputs.size() and inputs[idx]==tick:
+						sim.press()
+						idx+=1
+					sim.advance(1.0/60)
+					if tick%4==0: trace.append(Vector2(sim.t*speed,sim.y))
+					if sim.outcome!="": break
+				check_path=inputs
+				if sim.outcome=="success":
+					if sim.combat and sim.combat.events.any(func(e):return e[1]=="skip"): errors.append("일부 적 등장 취소")
+					ok=true
+					break
+			if not ok: errors.append("사격 미완주" if branch else "회피 미완주")
+	if errors.is_empty():
+		d.review=maxi(2,d.review)
+		note="전 구간 통과   ·   "+("자동 점프" if d.mode==0 else "회피 + 사격" if d.mode==2 else "회피")+"   /   현재 시드만 검사 · 다른 입력과 난이도 미검증"
+	else:
+		d.review=1
+		note="전 구간 검사   ·   "+str(errors[0])+"   /   자동 경로 실패는 통과 불가 판정이 아닙니다"
+	dirty=true
+	edited=true
+	queue_redraw()

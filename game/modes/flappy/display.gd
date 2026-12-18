@@ -128,13 +128,17 @@ func _draw():
 		if shooting:
 			ship(pos-Vector2(94,0),2.1*97.2/m.size.y,0)
 			Visuals.missile(self,pos+Vector2(158,0),16,64)
-			var target=m.field.pieces[0]
-			var rect=m.field.masks[target.art].rect
-			var sz=target.box.size*1.25
-			Visuals.rock(self,ART[target.art],Rect2(pos+Vector2(372,0)-sz/2,sz),region(ART[target.art],Vector2(2048,2048),Rect2(rect[0],rect[1],rect[2],rect[3])),target)
+			if m.hunt:
+				Visuals.hunter(self,pos+Vector2(366,0),113,0.12,0,0)
+			else:
+				var target=m.field.pieces[0]
+				var rect=m.field.masks[target.art].rect
+				var sz=target.box.size*1.25
+				Visuals.rock(self,ART[target.art],Rect2(pos+Vector2(372,0)-sz/2,sz),region(ART[target.art],Vector2(2048,2048),Rect2(rect[0],rect[1],rect[2],rect[3])),target)
 		else: ship(pos,2.95*97.2/m.size.y,0)
 	elif mode not in ["settings","stats","map","search"]:
 		if shooting: Visuals.sparks(self,m)
+		if m.hunt: Visuals.draw_hunt(self,m,debug_mode>=2 or mode=="frame")
 		draw_field(shift)
 		if shooting: Visuals.fire_layer(self,m)
 		for side in ([] if m.field.canyon else [0,1]):
@@ -170,13 +174,13 @@ func diagnostics():
 func front():
 	if mode=="menu":
 		label("HOMEWARD   /   ODYSSEY",136,116,26,MINT,0,true)
-		label("FLIGHT LAB     •     0.10.0",1784,116,24,SOFT,1,true)
+		label("FLIGHT LAB     •     0.11.0",1784,116,24,SOFT,1,true)
 		label("↑  "+title()+"    ↓",140,318,37,MINT)
 		if shooting:
 			label("SHOOTING",126,464,132,WHITE,0,true)
-			label("균열 암석을 깨거나 피하며 %d초간 비행하세요."%stage.duration,142,540,32)
+			label(("포식자를 쏘거나 돌진을 피해 %d초간 생존하세요." if m.hunt else "균열 암석을 깨거나 피하며 %d초간 비행하세요.")%stage.duration,142,540,32)
 			label("SPACE  상승 + 발사      ↑ ↓  스테이지      ← →  속도",142,596,29,SOFT)
-			label("청회색 운석   회피     /     붉은 균열   1발로 파괴",1340,799,26,SOFT,0.5)
+			label("붉은 발광    /    0.5초 뒤 고정 위치로 돌진" if m.hunt else "청회색 운석   회피     /     붉은 균열   1발로 파괴",1340,799,26,SOFT,0.5)
 		else:
 			label("FLAPPY",126,464,152,WHITE,0,true)
 			label(("암벽에 닿지 않고 %d초간 비행하세요." if m.field.canyon else "화면 경계와 장애물을 피해 %d초간 비행하세요.")%stage.duration,142,540,32)
@@ -225,10 +229,11 @@ func front():
 			var win=m.outcome=="success"
 			panel(474,258,972,564)
 			label(title()+"      •      "+speed_name()+"    "+review,960,340,25,SOFT,0.5)
-			label("비행 성공" if win else ({"crack":"균열 암석","ceiling":"천장","floor":"바닥","gate":"게이트","meteor":"운석","top":"상단 경계","bottom":"하단 경계"}.get(m.outcome,"")+" 충돌  "+" + ".join(m.hit_ids)),960,448,49,MINT if win else RED,0.5)
+			label("비행 성공" if win else ({"predator":"포식자","crack":"균열 암석","ceiling":"천장","floor":"바닥","gate":"게이트","meteor":"운석","top":"상단 경계","bottom":"하단 경계"}.get(m.outcome,"")+" 충돌  "+" + ".join(m.hit_ids)),960,448,49,MINT if win else RED,0.5)
 			label("%.2f%%     /     %.3f s"%[100.0 if win else mini(9999,int(pct*10000))/100.0,m.t],960,546,47,WHITE,0.5,true)
 			label("이동 거리   %.1f px"%(m.vx*m.t) if win else "화면 접촉점   (%d, %d)      수직 속도   %+.1f px/s"%[m.contact.x,m.contact.y,m.vy],960,618,28,SOFT,0.5)
-			if shooting: label("발사 %d발     균열 암석 %d개 파괴"%[m.combat.fired,m.combat.destroyed.size()] if m.combat.enabled else "회피 검증 · 공격 꺼짐",960,678,26,MINT,0.5)
+			if m.hunt: label("포식자    격추 %d    운석 차단 %d    이탈 %d    |    암석 파괴 %d"%[m.hunt.kills,m.hunt.blocked,m.hunt.escaped,m.combat.destroyed.size()],960,678,25,MINT,0.5)
+			elif shooting: label("발사 %d발     균열 암석 %d개 파괴"%[m.combat.fired,m.combat.destroyed.size()] if m.combat.enabled else "회피 검증 · 공격 꺼짐",960,678,26,MINT,0.5)
 			label("ENTER  다시 비행      ESC  목록      F7  마지막 5초",960,744,29,MINT,0.5)
 	if Time.get_ticks_msec()<until: label(toast,960,940,28,MINT,0.5)
 
@@ -258,7 +263,8 @@ func draw_stats():
 		label( "6개 구간별 실패     "+str(r.failures),400,540,30,RED)
 		label("총 입력 %d회       초당 %.2f회"%[r.inputs,r.inputs/maxf(0.001,r.seconds)],400,629,30)
 		label("상단 / 중앙 / 하단 체류  (초)      %.1f     %.1f     %.1f"%[r.bins[0]/60.0,r.bins[1]/60.0,r.bins[2]/60.0],400,710,30)
-		if shooting: label("발사 %d발    파괴 %d개    운석 충돌 %d회    균열 암석 충돌 %d회"%[r.shots,r.destroyed,r.meteor,r.get("crack",0)],400,780,25,SOFT)
+		if r.has("kills"): label("격추 %d    운석 차단 %d    포식자 충돌 %d회    암석 파괴 %d"%[r.kills,r.blocked,r.get("predator",0),r.destroyed],400,780,25,SOFT)
+		elif shooting: label("발사 %d발    파괴 %d개    운석 충돌 %d회    균열 암석 충돌 %d회"%[r.shots,r.destroyed,r.meteor,r.get("crack",0)],400,780,25,SOFT)
 		elif r.get("floor",0)+r.get("ceiling",0)>0:
 			label("천장 %d회    바닥 %d회     최다 충돌   %s"%[r.ceiling,r.floor,most_hits(r.hits)],400,780,25,SOFT)
 		else: label("운석 %d회    게이트 %d회     최다 충돌   %s"%[r.get("meteor",0),r.get("gate",0),most_hits(r.get("hits",{}))],400,780,25,SOFT)
@@ -392,7 +398,14 @@ func draw_map():
 		if x>=120 and x<=1800: overlay.draw_dashed_line(Vector2(x,224),Vector2(x,836),Color.ORANGE,2,6)
 	if free:
 		var legend="구역별 운석 수    /    보라  중첩    /    하늘선  분기    /    G  틈과 반복 고도 검사"
-		if shooting: legend="청회색  운석   /   붉은색  균열 암석   /   암적색  파괴됨   /   노란 점  입력   /   G  틈 검사"
+		if m.hunt:
+			for wave in stage["fast" if fast else "normal"].waves:
+				var x=base.x+wave.at*m.vx*ratio.x
+				if x<120 or x>1800: continue
+				for y in wave.heights:
+					overlay.draw_circle(Vector2(x,base.y+y*ratio.y),4,Color("ffab62"))
+			legend="주황 점  첫 노출 시각과 후보 높이    /    노란 점  입력    /    G  틈 검사"
+		elif shooting: legend="청회색  운석   /   붉은색  균열 암석   /   암적색  파괴됨   /   노란 점  입력   /   G  틈 검사"
 		if show_gaps: legend="초록  25% 이상     하늘  20~25%     노랑  5~20%     빨강  5% 이하     주황 점  반복 고도 후보"
 		label(legend,960,950,24,SOFT,0.5)
 	elif m.field.canyon: label("회색  천장    모래색  바닥    노란 점  상승 입력    주황선  최소 여유    붉은 점  접촉",960,950,24,SOFT,0.5)

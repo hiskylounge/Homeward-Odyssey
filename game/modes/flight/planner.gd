@@ -16,6 +16,8 @@ static func course(lanes,x):
 static func plan(stage,settings,fast,variant=0):
 	var model=Motion.new(stage,settings,fast)
 	if stage.get("kind")=="shooting":
+		var layout=stage["fast" if fast else "normal"]
+		if layout.has("waves"): return firing_route(model,layout.aim if variant else layout.dodge)
 		if variant==0: return preload("res://modes/flight/free_search.gd").plan(model,0)
 		return firing_route(model,stage["fast" if fast else "normal"].aim)
 	if stage.get("kind") in ["free","canyon"]:

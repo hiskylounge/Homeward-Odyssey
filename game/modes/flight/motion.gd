@@ -27,6 +27,7 @@ var last_press := -100.0
 var boost_until := -100.0
 var field
 var combat
+var hunt
 var hit_ids=[]
 var min_gap := INF
 
@@ -51,6 +52,9 @@ func _init(stage:Dictionary,c:Dictionary,fast:bool):
 	if stage.get("kind")=="shooting":
 		combat = preload("res://modes/shooting/combat.gd").new(c,vx,x)
 		field.destroyed = combat.destroyed
+		var layout=stage["fast" if fast else "normal"]
+		if layout.has("waves"):
+			hunt=preload("res://modes/shooting/predators.gd").new(layout,vx,stage.get("seed",1))
 	min_gap = minf(y,1080-y)-radius.y
 
 func warning(d:float)->float:
@@ -95,6 +99,7 @@ func advance(dt:float):
 		var peak := last_press+apex
 		if t+EPS < peak: stop = minf(stop,peak)
 		if combat: stop = minf(stop,combat.next_at)
+		if hunt: stop=hunt.scan(self,minf(stop,hunt.boundary()))
 		var p := sample(stop)
 		var collision={}
 		var when=INF
@@ -126,11 +131,19 @@ func advance(dt:float):
 				if absf(hi-when)<=EPS: hit_ids.append_array(collision.ids)
 				min_gap = 0
 				return
+		var attack_hit=false
+		if hunt and stop<=when+contact_eps and stop<target-EPS:
+			attack_hit=hunt.settle(self,stop)
 		if combat and combat.next_at <= stop+EPS and combat.next_at <= when+contact_eps and stop < target-EPS:
 			combat.resolve(stop,field)
-			if not collision.is_empty():
-				collision=field.sweep(Vector2(t*vx,y),Vector2(stop*vx,p[0]))
-				when=INF if collision.is_empty() else t+(stop-t)*collision.u
+		if combat and not collision.is_empty() and collision.ids.any(func(key):return field.destroyed.has(key)):
+			collision=field.sweep(Vector2(t*vx,y),Vector2(stop*vx,p[0]))
+			when=INF if collision.is_empty() else t+(stop-t)*collision.u
+		if attack_hit:
+			if collision.is_empty():
+				when=stop
+				collision={"kind":"predator","point":hunt.ship_point+Vector2(stop*vx-x,0),"ids":[]}
+			collision.ids.append(hunt.id)
 		if when<target-contact_eps:
 			t=when
 			var actual=sample(t)

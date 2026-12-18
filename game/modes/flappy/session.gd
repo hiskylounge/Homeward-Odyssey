@@ -52,7 +52,7 @@ func _ready():
 		CONFIG="user://shooting.json"
 		LAST="user://shooting_last.json"
 		STATS="user://shooting_stats.json"
-	stage = read_json(stage_path(1 if shooting else 9))
+	stage = read_json(stage_path(4 if shooting else 9))
 	tuning = Defaults.duplicate(true)
 	if shooting: tuning.enable_shooting()
 	tuning.restore(load_settings())
@@ -60,7 +60,7 @@ func _ready():
 	last = read_json(LAST)
 	setup_art()
 	fast = "--fast" in args
-	for i in range(1,4 if shooting else 13):
+	for i in range(1,7 if shooting else 13):
 		if "--stage%d"%i in args: stage=read_json(stage_path(i))
 	reset()
 	if not get_tree().has_meta("flight_boot"):
@@ -117,6 +117,10 @@ func menu():
 
 func start():
 	menu()
+	if m.hunt and "--shoot-test" not in OS.get_cmdline_user_args():
+		stage=stage.duplicate(true)
+		stage.seed=randi()
+		reset()
 	mode="play"
 	presses=[]
 	demo={}
@@ -127,6 +131,8 @@ func record()->Dictionary:
 	"elapsed":m.t,"progress":m.t/m.target,"outcome":m.outcome,"position":[m.x+m.vx*m.t,m.y],
 	"contact":[m.contact.x,m.contact.y],"velocity":m.vy,"bins":bins.duplicate(),"min_gap":m.min_gap,"hits":m.hit_ids,"closest_x":m.field.closest_x}
 	if shooting:
+		if m.hunt:
+			data.predators={"kills":m.hunt.kills,"blocked":m.hunt.blocked,"escaped":m.hunt.escaped,"choices":m.hunt.choices}
 		data.attack=m.combat.enabled
 		data.events=m.combat.events.duplicate(true)
 		data.destroyed=m.combat.destroyed.duplicate()
@@ -136,7 +142,7 @@ func finish():
 	mode="freeze"
 	if replay: return
 	if auto:
-		print("SHOOT TEST " if shooting else "FLIGHT TEST ",m.outcome," ",m.t," ",m.vx," destroyed=",m.combat.destroyed.size() if shooting else 0)
+		print("SHOOT TEST " if shooting else "FLIGHT TEST ",m.outcome," ",m.t," ",m.vx," destroyed=",m.combat.destroyed.size() if shooting else 0," hunters=", [m.hunt.spawned,m.hunt.kills,m.hunt.blocked,m.hunt.escaped] if m.hunt else [])
 		get_tree().quit(0 if m.outcome=="success" else 1)
 		return
 	last = record()
@@ -147,6 +153,9 @@ func finish():
 	row[m.outcome]=row.get(m.outcome,0)+1
 	if shooting:
 		row.destroyed=row.get("destroyed",0)+m.combat.destroyed.size()
+		if m.hunt:
+			row.kills=row.get("kills",0)+m.hunt.kills
+			row.blocked=row.get("blocked",0)+m.hunt.blocked
 		row.shots=row.get("shots",0)+m.combat.fired
 	row.seconds+=m.t
 	row.progress+=m.t/m.target
@@ -380,7 +389,7 @@ func _input(e):
 		if key==KEY_V:
 			validate_route()
 		elif key in [KEY_UP,KEY_DOWN]:
-			var n=1+posmod(int(stage.id.right(2))-1+(1 if key==KEY_DOWN else -1),3 if shooting else 12)
+			var n=1+posmod(int(stage.id.right(2))-1+(1 if key==KEY_DOWN else -1),6 if shooting else 12)
 			stage=read_json(stage_path(n))
 			demo={}
 			reset()
@@ -433,7 +442,7 @@ func validate_route():
 		if test.outcome=="success":
 			success+=1
 			if shooting:
-				routes.append({"stage":stage,"config":tuning.values.duplicate(),"inputs":path,"elapsed":test.t,"fast":fast,"branch":variant,"attack":variant==1,"kills":test.combat.destroyed.size()})
+				routes.append({"stage":stage,"config":tuning.values.duplicate(),"inputs":path,"elapsed":test.t,"fast":fast,"branch":variant,"attack":variant==1,"kills":test.combat.destroyed.size(),"hunt":("   격추 %d · 차단 %d"%[test.hunt.kills,test.hunt.blocked]) if test.hunt else ""})
 			elif free:
 				routes.append({"stage":stage,"config":tuning.values.duplicate(),"inputs":path,"elapsed":test.t,"fast":fast,"branch":variant,"gap":test.min_gap})
 			if test.min_gap>best:
@@ -446,7 +455,7 @@ func validate_route():
 	if shooting:
 		for route in routes:
 			var description="사격 · %d개 파괴"%route.kills if route.attack else "회피 전용 · 공격 비활성"
-			route.note="검증 %d / 2    ·    %s    ·    "%[success,description]+("Tab 경로 전환" if success==2 else "다른 경로 미발견")
+			route.note="검증 %d / 2    ·    %s    ·    "%[success,description+route.hunt]+("Tab 경로 전환" if success==2 else "다른 경로 미발견")
 		demo=routes.back()
 		chosen=routes.size()-1
 		open_map()

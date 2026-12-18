@@ -52,3 +52,71 @@ static func rock(canvas,tex,box,source,part):
 		canvas.draw_polyline(line,Color("ff342659"),scale.y*0.088,true)
 		canvas.draw_polyline(line,Color("ff482e"),scale.y*0.044,true)
 		canvas.draw_polyline(line,Color("ffcf90"),scale.y*0.014,true)
+
+# A round armored body keeps the hit silhouette independent of aim.
+static func hunter(canvas,center,radius,angle,charge,clock,dashing=false):
+	var size=radius*(1.0-0.15*charge)/64.0
+	canvas.draw_set_transform(center,angle,Vector2.ONE*size)
+	var ink=Color("190f29")
+	var hot=Color("ff3a34")
+	var bone=Color("fff0bc")
+	var shine=Color("ffb15d").lerp(hot,charge)
+	var plate=Color("983451").lerp(hot,charge*0.9)
+	var dark=Color("501c43").lerp(Color("c32735"),charge)
+	var v=Vector2.ZERO
+	if charge>0:
+		for i in 6:
+			canvas.draw_circle(v,67+i*5,Color(1,0.05,0.04,charge*0.09))
+	if dashing:
+		for i in 3:
+			canvas.draw_colored_polygon([Vector2(28,-35+25*i),Vector2(150-i*15,-25+25*i),Vector2(28,-15+25*i)],Color("ff563957"))
+	canvas.draw_circle(v,64,ink,true,-1,true)
+	canvas.draw_circle(v,61,dark,true,-1,true)
+	canvas.draw_arc(v,62,0,TAU,72,shine,3,true)
+	var bite=4*sin(clock*7) if not dashing else 10.0
+	for side in [-1,1]:
+		canvas.draw_set_transform(center,angle,Vector2(size,size*side))
+		canvas.draw_colored_polygon([Vector2(-52,18),Vector2(-34,45),Vector2(-5,60),Vector2(28,52),Vector2(50,32),Vector2(58,12),Vector2(26,24),Vector2(-6,6)],plate)
+		canvas.draw_colored_polygon([Vector2(-39,42),Vector2(-15,56),Vector2(14,54),Vector2(-8,45)],shine)
+		for i in 3:
+			var p=Vector2(15+i*13,26-i*4)
+			canvas.draw_colored_polygon([p,p+Vector2(8,-3),p+Vector2(14,13-i*3)],ink)
+		canvas.draw_colored_polygon([Vector2(-60,7),Vector2(-45,33),Vector2(-9,23),Vector2(0,0),Vector2(-19,0)],ink)
+		for i in 3:
+			var p=Vector2(-55+14*i,13+i*4)
+			canvas.draw_colored_polygon([p,p+Vector2(12,3),p+Vector2(2,15+bite*.5)],bone)
+		canvas.draw_colored_polygon([Vector2(-59,12+bite*.35),Vector2(-39,37),Vector2(-14,32),Vector2(-35,30)],shine)
+		canvas.draw_colored_polygon([Vector2(-23,8),Vector2(1,34),Vector2(39,17),Vector2(45,0),Vector2(-20,0)],dark)
+	canvas.draw_set_transform(center,angle,Vector2.ONE*size)
+	canvas.draw_circle(Vector2(9,0),25,ink,true,-1,true)
+	canvas.draw_circle(Vector2(7,0),19,shine,true,-1,true)
+	canvas.draw_circle(Vector2(3,0),14,bone,true,-1,true)
+	canvas.draw_line(Vector2(-1,-10),Vector2(-1,10),ink,7,true)
+	canvas.draw_circle(Vector2(-5,-6),3,Color.WHITE)
+	if charge>0: canvas.draw_circle(v,63,Color(1,0.04,0.03,charge*0.36))
+	canvas.draw_set_transform(Vector2.ZERO)
+
+static func draw_hunt(canvas,m,debug):
+	var h=m.hunt
+	for i in range(h.impacts.size()-1,-1,-1):
+		var impact=h.impacts[i]
+		var u=(m.t-impact[0])/0.2
+		if u>=1: break
+		var col=Color(1,0.52,0.22,0.6*(1-u))
+		canvas.draw_circle(impact[1],48*(1-u),col)
+		for k in 12:
+			var ray=Vector2.from_angle(k*TAU/12)
+			var p=impact[1]+ray*(12+u*(55+12*(k%4)))
+			canvas.draw_line(p,p+ray*15,col,7*(1-u),true)
+	if h.phase=="": return
+	var p=h.pos(m.t)
+	var charge=0.0
+	var angle=0.0
+	if h.phase=="charge":
+		charge=clampf((m.t-h.since)/h.WINDUP,0,1)
+		angle=(p-h.locked).angle()*smoothstep(0,0.78,charge)
+	elif h.phase=="dash": angle=(-h.velocity).angle()
+	hunter(canvas,p,h.R,angle,charge,m.t,h.phase=="dash")
+	if debug:
+		canvas.draw_arc(p,h.R,0,TAU,72,Color.ORANGE,2,true)
+		canvas.draw_string(canvas.heavy,p+Vector2(-29,-74),h.id,HORIZONTAL_ALIGNMENT_LEFT,-1,22,Color.WHITE)

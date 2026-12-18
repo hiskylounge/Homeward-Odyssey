@@ -28,6 +28,7 @@ func run():
 	lab=load("res://modes/shooting/shooting.tscn").instantiate()
 	root.add_child(lab)
 	lab.set_physics_process(false)
+	for i in 3: key(KEY_UP)
 	check(lab.shooting and lab.stage.id=="SHOOTING-01","launch")
 	await capture("menu")
 	key(KEY_F2)
@@ -38,7 +39,8 @@ func run():
 	key(KEY_D)
 	await capture("settings")
 	key(KEY_ENTER)
-	key(KEY_UP)
+	key(KEY_DOWN)
+	key(KEY_DOWN)
 	check(lab.stage.id=="SHOOTING-03","stage")
 	key(KEY_V)
 	for i in 10:

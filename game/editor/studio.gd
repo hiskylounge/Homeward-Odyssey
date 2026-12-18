@@ -34,6 +34,8 @@ const RUN_MINI=Rect2(48,733,1360,193)
 var numeric=[]
 var invalid=false
 
+var bend_x=0.0
+
 func open_data(data,folder=""):
 	view_section=-1
 	super.open_data(data,folder)
@@ -186,7 +188,13 @@ func paint(rect,all):
 		if not mini:
 			if m[4]=="적": txt(at.x-23,at.y-18,["M","H","T"][int(m[0][m[1]].kind)] if d.get("enemy")=="machine" else "P",21,color)
 			if is_same(m[0][m[1]],selected): draw_arc(at,20,0,TAU,36,A,4,true)
-	lines(trace,A,rect,2 if mini else 3)
+	if not exporting and d.mode==0 and tools[tool]=="도약 보기" and jump_arc:
+		var sky=Color("76caff")
+		lines(jump_arc,sky,rect,3 if mini else 5)
+		for v in [jump_arc.front(),jump_arc.back()]:
+			var screen=world(v.x,v.y,rect,all)
+			if rect.has_point(screen): draw_circle(screen,4 if mini else 9,sky)
+	else: lines(trace,A,rect,2 if mini else 3)
 	if mini and not overview:
 		draw_rect(Rect2(rect.position+Vector2(section*rect.size.x/n,0),Vector2(rect.size.x/n,rect.size.y)),A,false,3)
 	draw_rect(rect,EDGE,false,2)
@@ -202,7 +210,8 @@ func _draw():
 	txt(490,77,("고속" if d.fast_speed else "일반")+"   ·   %d초"%d.duration+("   ·   미저장" if dirty else ""),19,S)
 	btn(882,112,136,"이름 변경","name")
 	for i in 5: btn(1044+i*169,22,156,["목록 / 열기","새 작업","복제","저장","PNG 출력"][i],["open","new","copy","save","png"][i],i==3)
-	for i in tools.size(): btn(48+i*168,112,156,tools[i],"tool"+str(i),tool==i)
+	var stride=138 if d.mode==0 else 168
+	for i in tools.size(): btn(48+i*stride,112,stride-10,tools[i],"tool"+str(i),tool==i)
 	btn(1028,112,176,"실행 취소","undo")
 	btn(1220,112,188,"선택 삭제","delete")
 	txt(48,218,"전체 지도" if overview else "구간  %02d / %02d       %d – %d초"%[section+1,ceili(d.duration/5.0),section*5,section*5+5],29,W)
@@ -240,7 +249,9 @@ func _draw():
 			buttons.append([cell,"value"+str(i)])
 		draw_string(font,Vector2(1669,y+34),str(v),HORIZONTAL_ALIGNMENT_CENTER,122,22,A if p.size()>=6 else W)
 		btn(1795,y,48,"+","plus"+str(i))
-	if selected and current()[4]=="지형": txt(1468,574,"점 높이  %d   ·   속성은 오른쪽 지형"%roundi(current()[3]),20,S)
+	if selected and current()[4]=="지형":
+		if current()[1]>0: btn(1468,584,375,"모서리 둥글게","round")
+		txt(1468,574,"점 높이  %d   ·   속성은 오른쪽 지형"%roundi(current()[3]),20,S)
 	elif selected and current()[4]=="적": txt(1468,613,"수량은 선택한 배치점 기준",21,S)
 	elif not selected and d.mode==2 and layout.has("waves"): txt(1468,613,"기본 적 배치    %d개"%model.hunt.waves.size(),21,S)
 	txt(1468,650,"민트색 숫자 클릭   ·   직접 입력",20,S)
@@ -475,9 +486,12 @@ func act(cmd):
 			"view3": change_height(0,1.0/0.65)
 			"view4": frame_run()
 	elif cmd.begins_with("tool"):
+		jump_arc.clear()
 		tool=int(cmd.substr(4))
 		selected=null
 		if tools[tool]=="높이 찍기": note="목표 높이에 클릭해 앞 지점과 연결   ·   흰 점 드래그로 위치와 높이 조정   ·   출발점 고정"
+		if tools[tool]=="곡선": note="두 흰 점 사이에서 원하는 높이를 클릭하거나 위아래로 드래그하세요."
+		if tools[tool]=="도약 보기": note="지면을 클릭해 기본 속도에서 한 번 점프하는 경로를 확인하세요."
 		if tools[tool]=="별똥별":
 			tool=0
 			if not d.has("weather"):
@@ -494,6 +508,8 @@ func act(cmd):
 		act("close")
 	else:
 		match cmd:
+			"round":
+				if current() and current()[4]=="지형": round_corner(current()[1])
 			"save": save()
 			"new","copy":
 				if edited and not save(): return
@@ -535,6 +551,7 @@ func act(cmd):
 				dirty=true
 				save()
 			"audit":
+				jump_arc.clear()
 				if d.review==0: note="제작 완료를 먼저 누르세요"
 				else:
 					note="현재 구간과 인접 구간을 포함한 전체 경로 검증 중…"
@@ -725,7 +742,7 @@ func _input(e):
 			KEY_F5: act("play")
 			KEY_S: if e.ctrl_pressed: act("save")
 			KEY_Z: if e.ctrl_pressed: act("undo")
-			KEY_ESCAPE: tool=0; selected=null
+			KEY_ESCAPE: tool=0; selected=null; drag=false
 		queue_redraw()
 	if playing: return
 	if e is InputEventMouseMotion and d.mode==0 and tools[tool]=="높이 찍기" and not browser: queue_redraw()
@@ -735,7 +752,8 @@ func _input(e):
 			remember()
 			anchor=null
 		var p=point(e.position)
-		move_to(p.x,p.y)
+		if tools[tool]=="곡선": bend_at(bend_x,p.y)
+		else: move_to(p.x,p.y)
 	if not e is InputEventMouseButton: return
 	if not e.pressed:
 		drag=false
@@ -756,7 +774,12 @@ func _input(e):
 	elif main_rect().has_point(e.position):
 		var p=point(e.position)
 		selected=null
-		if tool and tools[tool]!="높이 찍기" and e.button_index==MOUSE_BUTTON_LEFT: add_at(p.x,p.y)
+		if tool and tools[tool]!="높이 찍기" and e.button_index==MOUSE_BUTTON_LEFT:
+			add_at(p.x,p.y)
+			if tools[tool]=="곡선" and selected:
+				bend_x=p.x
+				anchor=null
+				drag=true
 		else:
 			var best=28.0
 			for m in markers:

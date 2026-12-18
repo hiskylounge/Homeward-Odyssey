@@ -103,7 +103,7 @@ func open_data(data,folder=""):
 	if not d.has("uid"): new_id()
 	layout=d if d.mode==0 else d["fast" if d.fast_speed else "normal"]
 	tools=["선택"]
-	if d.mode==0: tools+=["높이 찍기","지형 분할","암석","별똥별"]
+	if d.mode==0: tools+=["높이 찍기","지형 분할","암석","별똥별","곡선","도약 보기"]
 	elif layout is Array: tools.append({"gate":"게이트","meteor":"운석 항로","canyon":"협곡 지점"}[d.kind])
 	else:
 		tools.append("운석")
@@ -154,7 +154,10 @@ func make_model():
 	track.shapes=shapes
 	return Sim.new(Course,d.fast_speed,track,2.5,int(d.seed))
 
+var jump_arc=[]
+
 func rebuild():
+	jump_arc.clear()
 	expand_waves()
 	model=make_model()
 	speed=model.speed if d.mode==0 else model.vx

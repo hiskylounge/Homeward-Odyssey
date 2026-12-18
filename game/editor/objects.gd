@@ -31,6 +31,82 @@ func frame_run():
 	view_section=section
 
 # Move the shared vertex, preserving the gap, step and far endpoints.
+# Equal and opposite grade offsets preserve total rise.
+func set_grades(row,mean,bend):
+	var limit=maxf(0,1-absf(mean))
+	var offset=clampf(bend,-limit,limit)
+	row[1]=rad_to_deg(atan(mean+offset))
+	row[2]=rad_to_deg(atan(mean-offset))
+	return offset
+
+func bend_at(x,y):
+	var s=model.track.parts[model.track.index(x)]
+	var u=(x-s.left)/(s.right-s.left)
+	if s.id>=d.strips.size() or u<=0 or u>=1: return
+	var mean=(s.end-s.start)/(s.right-s.left)
+	var bend=(y-lerpf(s.start,s.end,u))/((x-s.left)*(1-u))
+	selected=d.strips[s.id]
+	var applied=set_grades(selected,mean,bend)
+	rebuild()
+	note="곡선   ·   시작 %.1f°   /   끝 %.1f°   ·   양 끝 높이 고정"%[selected[1],selected[2]]
+	if absf(bend-applied)>0.001: note+="   ·   최대 경사 45° 적용"
+
+func round_corner(i):
+	if i<=0: return
+	var a=model.track.parts[i-1]
+	var b=model.track.parts[i]
+	var r=floorf(minf(360,minf(a.right-a.left,b.right-b.left)*0.4))
+	if a.gap or a.rise or r<60:
+		note="틈이나 단차 없이 양쪽 길이가 150px 이상인 점을 선택하세요."
+		return
+	var x=a.right-r
+	var z=b.left+r
+	var g=tan(a.angle(x))
+	var h=tan(b.angle(z))
+	# Match both outside tangents and solve the shared grade from total rise.
+	var mid=(b.height(z)-a.height(x))/r-(g+h)*0.5
+	if absf(mid)>1.000001:
+		note="연결 경사가 45°를 넘습니다. 양쪽 경사를 줄여 주세요."
+		return
+	remember()
+	var left=d.strips[i-1]
+	var right=d.strips[i]
+	left[0]-=r
+	right[0]-=r
+	left[2]=rad_to_deg(atan(g))
+	right[1]=rad_to_deg(atan(h))
+	var angle=rad_to_deg(atan(clampf(mid,-1,1)))
+	d.strips.insert(i,[r,left[2],angle,0,0])
+	selected=[r,angle,right[1],0,0]
+	d.strips.insert(i+1,selected)
+	rebuild()
+	note="모서리를 둥글게 연결했습니다. 중앙 점의 높이가 바뀌었습니다."
+
+func preview_jump(x):
+	jump_arc.clear()
+	var sim=make_model()
+	sim.part=sim.track.index(x)
+	var s=sim.track.parts[sim.part]
+	if x>s.right or s.id>=d.strips.size():
+		note="도약할 지면을 클릭하세요."
+		return
+	sim.skyfall=null
+	sim.clock.elapsed=0
+	sim.x=x
+	sim.y=s.height(x)
+	sim.angle=s.angle(x)
+	sim.camera.base=sim.y
+	sim.press()
+	jump_arc.append(Vector2(x,sim.y))
+	for tick in 180:
+		sim.step()
+		jump_arc.append(Vector2(sim.x,sim.y))
+		if sim.clock.result or not sim.air: break
+	note="하늘색   ·   기본 속도 1회 점프   /   진입 가속·별똥별 제외"
+	if sim.clock.result: note+="   ·   시뮬레이션 종료"
+	elif not sim.air: note+="   ·   착지 X %d"%roundi(sim.x)
+	queue_redraw()
+
 func set_vertex(i,x,y):
 	if i==0:
 		note="출발점 높이는 0으로 고정됩니다."
@@ -54,12 +130,10 @@ func set_vertex(i,x,y):
 	if floor_y>ceil_y: return
 	var height=clampf(round(y),floor_y,ceil_y)
 	left[0]=length
-	left[1]=rad_to_deg(atan((height-base)/length))
-	left[2]=left[1]
+	set_grades(left,(height-base)/length,-prev.change*(prev.right-prev.left)*0.5)
 	right[0]=following.right-x
 	if fixed_end:
-		right[1]=rad_to_deg(atan((following.end-height)/right[0]))
-		right[2]=right[1]
+		set_grades(right,(following.end-height)/right[0],-following.change*(following.right-following.left)*0.5)
 	note="지형점   X %d    높이 %d    경사 %.1f°"%[x,height,left[1]]
 	if absf(height-y)>1: note+="    ·    최대 경사 45° 적용"
 
@@ -120,6 +194,17 @@ func remove_item():
 func add_at(x,y):
 	var action=tools[tool]
 	if tool==0: return
+	if action=="도약 보기":
+		preview_jump(x)
+		return
+	if action=="곡선":
+		var s=model.track.parts[model.track.index(x)]
+		if s.id>=d.strips.size() or x<=s.left+1 or x>=s.right-1 or s.right>total:
+			note="높이 찍기로 양 끝점을 먼저 만들고 그 사이를 클릭하세요."
+			return
+		remember()
+		bend_at(x,y)
+		return
 	if action in ["지형 분할","높이 찍기"]:
 		var strip=model.track.parts[model.track.index(x)]
 		if strip.id>=d.strips.size() or x-strip.left<60 or strip.right-x<60:

@@ -6,18 +6,79 @@ var high=1080.0
 var drag=false
 var anchor
 var serial=0
+var view_top=900.0
+var view_bottom=-900.0
+var view_section=-1
+
+func frame_run():
+	var left=section*span
+	var right=left+span
+	var bottom=INF
+	var top=-INF
+	for part in model.track.parts:
+		if part.left>right or part.right<left: continue
+		for j in 17:
+			var h=part.height(lerpf(maxf(left,part.left),minf(right,part.right),j/16.0))
+			top=maxf(top,h)
+			bottom=minf(bottom,h)
+	if bottom==INF:
+		bottom=model.track.parts[model.track.index(left)].end
+		top=bottom
+	var mid=(top+bottom)/2.0
+	var radius=maxf(900,(top-bottom)*0.65+150)
+	view_bottom=mid-radius
+	view_top=mid+radius
+	view_section=section
+
+# Move the shared vertex, preserving the gap, step and far endpoints.
+func set_vertex(i,x,y):
+	if i==0:
+		note="출발점 높이는 0으로 고정됩니다."
+		return
+	var prev=model.track.parts[i-1]
+	var following=model.track.parts[i]
+	var left=d.strips[i-1]
+	var right=d.strips[i]
+	var lo=prev.left+prev.gap+60
+	var hi=following.right-60
+	if lo>hi: return
+	x=clampf(round(x),lo,hi)
+	var base=prev.start+prev.rise
+	var length=x-prev.gap-prev.left
+	var floor_y=base-length
+	var ceil_y=base+length
+	var fixed_end=i+1<d.strips.size()
+	if fixed_end:
+		floor_y=maxf(floor_y,following.end-(following.right-x))
+		ceil_y=minf(ceil_y,following.end+(following.right-x))
+	if floor_y>ceil_y: return
+	var height=clampf(round(y),floor_y,ceil_y)
+	left[0]=length
+	left[1]=rad_to_deg(atan((height-base)/length))
+	left[2]=left[1]
+	right[0]=following.right-x
+	if fixed_end:
+		right[1]=rad_to_deg(atan((following.end-height)/right[0]))
+		right[2]=right[1]
+	note="지형점   X %d    높이 %d    경사 %.1f°"%[x,height,left[1]]
+	if absf(height-y)>1: note+="    ·    최대 경사 45° 적용"
+
 
 func list_objects():
 	markers=[]
 	low=0
 	high=1080
 	if d.mode==0:
+		if view_section!=section: frame_run()
 		low=-240
 		high=720
 		for s in model.track.parts:
 			if s.id>=d.strips.size(): break
-			low=minf(low,minf(s.start,s.end)-220)
-			high=maxf(high,maxf(s.start,s.end)+420)
+			if s.left<total:
+				for j in 17:
+					var h=s.height(lerpf(s.left,minf(s.right,total),j/16.0))
+					low=minf(low,h-220)
+					high=maxf(high,h+420)
 			markers.append([d.strips,s.id,s.left,s.start,"지형"])
 		for i in d.items.size():
 			var x=d.items[i].x
@@ -59,16 +120,18 @@ func remove_item():
 func add_at(x,y):
 	var action=tools[tool]
 	if tool==0: return
-	if action=="지형 분할":
+	if action in ["지형 분할","높이 찍기"]:
 		var strip=model.track.parts[model.track.index(x)]
-		if strip.id>=d.strips.size() or x-strip.left<60 or strip.right-x<60: return
+		if strip.id>=d.strips.size() or x-strip.left<60 or strip.right-x<60:
+			note="기존 지형점에서 가로로 60px 이상 떨어진 지면에 찍어 주세요."
+			return
 	remember()
 	serial+=1
 	var uid="W%x%d"%[Time.get_ticks_usec(),serial]
 	x=round(x)
-	y=clampi(roundi(y),108,972)
+	if d.mode!=0: y=clampi(roundi(y),108,972)
 	match action:
-		"지형 분할":
+		"지형 분할","높이 찍기":
 			var i=model.track.index(x)
 			var s=model.track.parts[i]
 			if x-s.left<60 or s.right-x<60: return
@@ -77,6 +140,9 @@ func add_at(x,y):
 			selected[1]=rad_to_deg(s.angle(x))
 			d.strips[i]=[x-s.left,d.strips[i][1],selected[1],0,0]
 			d.strips.insert(i+1,selected)
+			if action=="높이 찍기":
+				rebuild()
+				set_vertex(i+1,x,y)
 		"암석":
 			d.groups.append({"id":uid,"kind":"single"})
 			selected={"x":x,"id":uid,"group":uid,"type":"S01"}
@@ -112,14 +178,9 @@ func move_to(x,y):
 	var m=current()
 	if not m: return
 	x=clampi(roundi(x),0,int(total)-1)
-	y=clampi(roundi(y),108,972)
+	if d.mode!=0: y=clampi(roundi(y),108,972)
 	match m[4]:
-		"지형":
-			if m[1]>0:
-				var a=d.strips[m[1]-1]
-				var diff=clampf(x-m[2],60-a[0],selected[0]-60)
-				a[0]+=diff
-				selected[0]-=diff
+		"지형": set_vertex(m[1],x,y)
 		"암석": selected.x=x
 		"적":
 			selected.at=x/speed
@@ -169,10 +230,10 @@ func props():
 				params+=[["통로 폭",selected,2,10,270,540],["너비",selected,3,10,90,550]]
 				if d.kind=="meteor": params.append(["엇갈림",selected,4,10,-240,240])
 			else:
-				params+=[["크기",selected,2,10,108,432],["모양",selected,3,1,1,4]]
+				params+=[["크기",selected,2,10,108,162 if m[4]=="균열" else 432],["모양",selected,3,1,1,4]]
 				if d.mode==2: params.append(["파괴",selected,4,[]])
 
-func adjust(p,delta):
+func adjust(p,delta,direct=null):
 	remember()
 	var item=p[1]
 	var k=p[2]
@@ -183,6 +244,7 @@ func adjust(p,delta):
 		if item[k].begins_with("R"): item[2]=minf(item[2],162)
 	elif p[3] is Array:
 		item[k]=p[3][posmod(p[3].find(item[k])+delta,p[3].size())]
+	elif direct!=null: item[k]=direct
 	else: item[k]=snappedf(clampf((item.get(k,0) if item is Dictionary else item[k])+delta*p[3],p[4],p[5]),0.001)
 	if p[0]=="높이" and selected is Dictionary and selected.has("paths"): aim(item[k])
 	if d.mode==0: d.seconds=d.duration

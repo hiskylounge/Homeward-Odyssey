@@ -29,6 +29,28 @@ var overview=false
 var confirm=false
 var pending=0
 var isolated=false
+const RUN_MAP=Rect2(48,245,1360,425)
+const RUN_MINI=Rect2(48,733,1360,193)
+var numeric=[]
+var invalid=false
+
+func open_data(data,folder=""):
+	view_section=-1
+	super.open_data(data,folder)
+
+func main_rect():
+	return RUN_MAP if d.mode==0 else MAP
+
+func mini_rect():
+	return RUN_MINI if d.mode==0 else MINI
+
+func change_height(offset,scale):
+	var middle=(view_top+view_bottom)*0.5+offset*(view_top-view_bottom)
+	var radius=clampf((view_top-view_bottom)*scale/2,150,150000)
+	view_top=middle+radius
+	view_bottom=middle-radius
+	queue_redraw()
+
 
 func _ready():
 	Engine.max_fps=60
@@ -41,6 +63,10 @@ func _ready():
 	name_box=input_box()
 	name_box.position=Vector2(545,463)
 	name_box.size=Vector2(826,72)
+	name_box.text_changed.connect(func(_v):
+		if dialog=="numeric" and invalid:
+			invalid=false
+			queue_redraw())
 	name_box.text_submitted.connect(func(_s):apply_dialog())
 	cfg.enable_shooting()
 	cfg.restore()
@@ -76,24 +102,40 @@ func btn(x,y,w,title,action,on=false):
 
 func world(x:float,y:float,rect,all):
 	var frac=x/total if all else x/span-section
-	if d.mode==0: y=high+low-y
+	if d.mode==0:
+		var top=high if all else view_top
+		var bottom=low if all else view_bottom
+		return rect.position+rect.size*Vector2(frac,(top-y)/(top-bottom))
 	return rect.position+rect.size*Vector2(frac,float(y-low)/(high-low))
 
 func point(pos):
-	var uv=(pos-MAP.position)/MAP.size
+	var rect=main_rect()
+	var uv=(pos-rect.position)/rect.size
+	if d.mode==0: return Vector2((section+uv.x)*span,lerpf(view_top,view_bottom,uv.y))
 	return Vector2((section+uv.x)*span,lerpf(low,high,uv.y))
 
 func lines(points,color,rect,width):
 	var prev=null
 	for p in points:
-		var next=world(p.x,p.y,rect,rect==MINI or overview)
+		var next=world(p.x,p.y,rect,rect==mini_rect() or overview)
 		if prev!=null and next.x>=rect.position.x and prev.x<=rect.end.x:
-			draw_line(prev.clamp(rect.position,rect.end),next.clamp(rect.position,rect.end),color,width,true)
+			var delta=next-prev
+			var start=0.0
+			var stop=1.0
+			for axis in 2:
+				if is_zero_approx(delta[axis]):
+					if prev[axis]<rect.position[axis] or prev[axis]>rect.end[axis]: stop=-1
+					continue
+				var u=(rect.position[axis]-prev[axis])/delta[axis]
+				var v=(rect.end[axis]-prev[axis])/delta[axis]
+				start=maxf(start,minf(u,v))
+				stop=minf(stop,maxf(u,v))
+			if stop>start: draw_line(prev+delta*start,prev+delta*stop,color,width,true)
 		prev=next
 
 func paint(rect,all):
 	draw_rect(rect,Color("081322"))
-	var mini=rect==MINI
+	var mini=rect==mini_rect()
 	var n=ceili(d.duration/5.0) if all else 5
 	for i in n:
 		var x=rect.position.x+i*rect.size.x/n
@@ -103,14 +145,24 @@ func paint(rect,all):
 		var y=rect.position.y+rect.size.y*i/6
 		draw_line(Vector2(rect.position.x,y),Vector2(rect.end.x,y),Color("192b44"),1)
 	if d.mode==0:
+		if not all:
+			for i in range(1,6):
+				var value=lerpf(view_top,view_bottom,i/6.0)
+				txt(rect.position.x+8,rect.position.y+rect.size.y*i/6-6,"%+d"%roundi(value),18,S)
+			if view_bottom<0 and view_top>0:
+				var y0=world(section*span,0,rect,false).y
+				draw_dashed_line(Vector2(rect.position.x,y0),Vector2(rect.end.x,y0),Color("568c9c"),2,9)
 		for o in model.obstacles.items:
 			var pts=[]
 			for v in o.points: pts.append(Vector2(o.x+v.x,o.y+v.y))
 			lines(pts,Color("ec7965"),rect,4)
 		for s in model.track.parts:
 			var pts=[]
-			for j in 13:
-				var x=lerpf(s.left,s.right,j/12.0)
+			var left=maxf(s.left,0 if all else section*span)
+			var right=minf(s.right,total if all else (section+1)*span)
+			if right<=left: continue
+			for j in 25:
+				var x=lerpf(left,right,j/24.0)
 				pts.append(Vector2(x,s.height(x)))
 			lines(pts,O,rect,2 if mini else 5)
 	else:
@@ -148,16 +200,29 @@ func _draw():
 	txt(48,62,"ODYSSEY    /    STAGE STUDIO",30,A)
 	txt(490,47,(group.get_file() if group!="" else d.id+"  /  "+proposed),22,W,525)
 	txt(490,77,("고속" if d.fast_speed else "일반")+"   ·   %d초"%d.duration+("   ·   미저장" if dirty else ""),19,S)
-	btn(842,112,164,"이름 변경","name")
+	btn(882,112,136,"이름 변경","name")
 	for i in 5: btn(1044+i*169,22,156,["목록 / 열기","새 작업","복제","저장","PNG 출력"][i],["open","new","copy","save","png"][i],i==3)
 	for i in tools.size(): btn(48+i*168,112,156,tools[i],"tool"+str(i),tool==i)
 	btn(1028,112,176,"실행 취소","undo")
 	btn(1220,112,188,"선택 삭제","delete")
 	txt(48,218,"전체 지도" if overview else "구간  %02d / %02d       %d – %d초"%[section+1,ceili(d.duration/5.0),section*5,section*5+5],29,W)
-	txt(676,217,"흰색  배치점      주황  지형·암석      보라  적      민트  검사 경로",21,S)
-	paint(MAP,overview)
-	txt(48,825,"전체 구간    /    클릭으로 이동   ·   휠로 앞뒤 이동",22,S)
-	paint(MINI,true)
+	if d.mode==0:
+		txt(538,217,"높이  %d ~ %d"%[view_bottom,view_top],21,S)
+		for i in 5: btn(866+i*109,180,101,["↑","↓","확대","축소","맞춤"][i],"view"+str(i))
+		txt(48,712,"전체 고도   /   클릭으로 구간 이동     ·     Shift + 휠  위아래 이동     ·     Ctrl + 휠  높이 확대·축소",22,S)
+	else:
+		txt(676,217,"흰색  배치점      주황  지형·암석      보라  적      민트  검사 경로",21,S)
+		txt(48,825,"전체 구간    /    클릭으로 이동   ·   휠로 앞뒤 이동",22,S)
+	paint(main_rect(),overview)
+	paint(mini_rect(),true)
+	if d.mode==0 and tools[tool]=="높이 찍기" and not browser and dialog=="" and not exporting:
+		var mouse=get_local_mouse_position()
+		if RUN_MAP.has_point(mouse):
+			var p=point(mouse)
+			draw_dashed_line(Vector2(RUN_MAP.position.x,mouse.y),Vector2(RUN_MAP.end.x,mouse.y),Color("58ead488"),2,8)
+			var tag=Rect2(clampf(mouse.x+12,48,1148),clampf(mouse.y-55,246,618),258,47)
+			box(tag,B)
+			txt(tag.position.x+12,tag.position.y+32,"X %d    높이 %d"%[roundi(p.x),roundi(p.y)],20,A)
 	box(Rect2(1440,110,432,816),B)
 	txt(1470,162,"속성   /   "+(current()[4] if current() else "스테이지"),28,A)
 	for i in params.size():
@@ -169,10 +234,16 @@ func _draw():
 		var y=191+i*65
 		txt(1468,y+34,p[0],22,S)
 		btn(1620,y,47,"−","minus"+str(i))
-		draw_string(font,Vector2(1669,y+34),str(v),HORIZONTAL_ALIGNMENT_CENTER,122,22,W)
+		if p.size()>=6:
+			var cell=Rect2(1671,y,120,52)
+			box(cell,Color("091827"),Color("346475"))
+			buttons.append([cell,"value"+str(i)])
+		draw_string(font,Vector2(1669,y+34),str(v),HORIZONTAL_ALIGNMENT_CENTER,122,22,A if p.size()>=6 else W)
 		btn(1795,y,48,"+","plus"+str(i))
-	if selected and current()[4]=="적": txt(1468,613,"수량은 선택한 배치점 기준",21,S)
+	if selected and current()[4]=="지형": txt(1468,574,"점 높이  %d   ·   속성은 오른쪽 지형"%roundi(current()[3]),20,S)
+	elif selected and current()[4]=="적": txt(1468,613,"수량은 선택한 배치점 기준",21,S)
 	elif not selected and d.mode==2 and layout.has("waves"): txt(1468,613,"기본 적 배치    %d개"%model.hunt.waves.size(),21,S)
+	txt(1468,650,"민트색 숫자 클릭   ·   직접 입력",20,S)
 	txt(1470,693,"검수    /    "+status[int(d.review)],24,O)
 	btn(1468,718,174,"제작 완료","finish")
 	btn(1656,718,188,"전체 검증","audit")
@@ -252,6 +323,9 @@ func prompt(kind,folder=""):
 	search.hide()
 	if kind!="trash":
 		name_box.text=Catalog.label(folder) if folder!="" else proposed
+		if kind=="numeric":
+			var v=numeric[1].get(numeric[2],numeric[6] if numeric.size()==7 else 0) if numeric[1] is Dictionary else numeric[1][numeric[2]]
+			name_box.text=str(snappedf(v,0.001))
 		name_box.show()
 		name_box.grab_focus()
 		name_box.select_all()
@@ -261,13 +335,16 @@ func draw_dialog():
 	buttons=[]
 	draw_rect(Rect2(0,0,1920,1080),Color("020815eb"))
 	box(Rect2(482,325,956,430),B)
-	txt(545,412,"스테이지 묶음 삭제" if dialog=="trash" else "스테이지 이름   /   최대 28자",34,A)
-	if dialog=="trash":
+	txt(545,412,numeric[0]+" 직접 입력" if dialog=="numeric" else "스테이지 묶음 삭제" if dialog=="trash" else "스테이지 이름   /   최대 28자",34,A)
+	if dialog=="numeric":
+		var hint="정수" if integer_value() else "숫자"
+		txt(545,583,("다시 입력하세요    ·    " if invalid else "")+hint+"   %s ~ %s      /      Enter 적용     Esc 취소"%[numeric[4],numeric[5]],23,O if invalid else S)
+	elif dialog=="trash":
 		txt(545,505,target.get_file(),25,W,816)
 		txt(545,573,"일반·고속과 승인본을 함께 Workshop/Trash로 옮깁니다.",24,O)
 	else: txt(545,583,"일반·고속에 같은 이름을 사용합니다. 번호는 자동으로 붙습니다.",22,S)
 	btn(953,649,184,"취소","cancel")
-	btn(1156,649,205,"삭제 확인" if dialog=="trash" else "이름 적용","apply",true)
+	btn(1156,649,205,"적용" if dialog=="numeric" else "삭제 확인" if dialog=="trash" else "이름 적용","apply",true)
 
 func close_dialog():
 	dialog=""
@@ -275,7 +352,22 @@ func close_dialog():
 	search.visible=browser
 	queue_redraw()
 
+func integer_value():
+	return numeric[0] in ["모양","곡선","시드","목표 시간","등장 수","전체 상한","일반","타겟","경로"]
+
 func apply_dialog():
+	if dialog=="numeric":
+		var raw=name_box.text.strip_edges()
+		var val=raw.to_float()
+		if not raw.is_valid_float() or not is_finite(val) or val<numeric[4] or val>numeric[5] or (integer_value() and val!=floor(val)):
+			invalid=true
+			name_box.grab_focus()
+			name_box.select_all()
+			queue_redraw()
+			return
+		adjust(numeric,0,snappedf(val,0.001))
+		close_dialog()
+		return
 	var title=Catalog.clean(name_box.text)
 	if dialog=="trash":
 		if Catalog.discard(target):
@@ -370,9 +462,22 @@ func act(cmd):
 	if manage(cmd): return
 	if cmd!="approve": confirm=false
 	drag=false
-	if cmd.begins_with("tool"):
+	if cmd.begins_with("value"):
+		numeric=params[int(cmd.right(1))]
+		invalid=false
+		prompt("numeric")
+		return
+	elif cmd.begins_with("view"):
+		match cmd:
+			"view0": change_height(0.4,1)
+			"view1": change_height(-0.4,1)
+			"view2": change_height(0,0.65)
+			"view3": change_height(0,1.0/0.65)
+			"view4": frame_run()
+	elif cmd.begins_with("tool"):
 		tool=int(cmd.substr(4))
 		selected=null
+		if tools[tool]=="높이 찍기": note="목표 높이에 클릭해 앞 지점과 연결   ·   흰 점 드래그로 위치와 높이 조정   ·   출발점 고정"
 		if tools[tool]=="별똥별":
 			tool=0
 			if not d.has("weather"):
@@ -457,17 +562,22 @@ func export_maps():
 	if DirAccess.make_dir_recursive_absolute(path)!=OK: note="출력 폴더 오류"; return
 	exporting=true
 	var pos=section
+	var limits=Vector2(view_bottom,view_top)
 	selected=null
 	var ok=true
 	for i in range(-1,ceili(d.duration/5.0)):
 		overview=i<0
 		section=maxi(i,0)
+		if d.mode==0: frame_run()
 		note=("전체 지도   ·   " if overview else "구간 %02d   ·   "%(section+1))+group.get_file()
 		queue_redraw()
 		await RenderingServer.frame_post_draw
 		var img=get_viewport().get_texture().get_image()
 		if img.save_png(path+("00_full" if overview else "%02d"%(i+1))+".png")!=OK: ok=false
 	section=pos
+	view_bottom=limits.x
+	view_top=limits.y
+	view_section=section
 	overview=false
 	exporting=false
 	note="PNG 저장 완료   ·   "+ProjectSettings.globalize_path(path) if ok else "PNG 저장 실패"
@@ -618,7 +728,8 @@ func _input(e):
 			KEY_ESCAPE: tool=0; selected=null
 		queue_redraw()
 	if playing: return
-	if e is InputEventMouseMotion and drag and MAP.has_point(e.position):
+	if e is InputEventMouseMotion and d.mode==0 and tools[tool]=="높이 찍기" and not browser: queue_redraw()
+	if e is InputEventMouseMotion and drag and main_rect().has_point(e.position):
 		if anchor!=null:
 			if anchor.distance_to(e.position)<4: return
 			remember()
@@ -634,21 +745,30 @@ func _input(e):
 			if b[0].has_point(e.position): act(b[1]); return
 	if browser: return
 	if e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+		if d.mode==0 and (e.shift_pressed or e.ctrl_pressed):
+			var up=e.button_index==MOUSE_BUTTON_WHEEL_UP
+			if e.shift_pressed: change_height(0.2 if up else -0.2,1)
+			else: change_height(0,0.8 if up else 1.25)
+			return
 		section=clampi(section+(1 if e.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1),0,ceili(d.duration/5.0)-1)
-	elif MINI.has_point(e.position):
-		section=floori((e.position.x-MINI.position.x)/MINI.size.x*ceili(d.duration/5.0))
-	elif MAP.has_point(e.position):
+	elif mini_rect().has_point(e.position):
+		section=floori((e.position.x-mini_rect().position.x)/mini_rect().size.x*ceili(d.duration/5.0))
+	elif main_rect().has_point(e.position):
 		var p=point(e.position)
 		selected=null
-		if tool and e.button_index==MOUSE_BUTTON_LEFT: add_at(p.x,p.y)
+		if tool and tools[tool]!="높이 찍기" and e.button_index==MOUSE_BUTTON_LEFT: add_at(p.x,p.y)
 		else:
 			var best=28.0
 			for m in markers:
-				var dist=world(m[2],m[3],MAP,false).distance_to(e.position)
+				var dist=world(m[2],m[3],main_rect(),false).distance_to(e.position)
 				if dist<best:
 					best=dist
 					selected=m[0][m[1]]
-			if selected:
+			if not selected and tools[tool]=="높이 찍기" and e.button_index==MOUSE_BUTTON_LEFT:
+				add_at(p.x,p.y)
+				list_objects()
+				if selected: drag=true; anchor=null
+			elif selected:
 				if e.button_index==MOUSE_BUTTON_RIGHT: remove_item()
 				else: anchor=e.position; drag=true
 	queue_redraw()

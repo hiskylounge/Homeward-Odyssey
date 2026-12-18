@@ -240,9 +240,13 @@ func add_at(x,y):
 			selected=[x,y,140,1]
 			if d.mode==2: selected.append(("R" if action=="균열" else "M")+uid)
 			layout.rocks.append(selected)
-		"적 함선","포식자":
-			selected={"at":x/speed,"kind":0,"id":uid,"heights":[y]}
-			if action=="적 함선": aim(y)
+		"미사일","수평","타겟","포식자":
+			if not layout.has("waves"):
+				layout.waves=[]
+				layout.interval=1.0
+			selected={"at":x/speed,"kind":ENEMIES.find(action),"id":uid,"heights":[y]}
+			if selected.kind==0: aim(y)
+			if x/speed<d.safety: note="시작 보호 구간입니다. %.1f초 이후로 옮겨 주세요."%d.safety
 			layout.waves.append(selected)
 	order()
 
@@ -304,7 +308,7 @@ func props():
 		"암석": params=[["위치",selected,"x",10,0,total],["종류",selected,"type",shapes.keys()]]
 		"적":
 			params=[["등장 (초)",selected,"at",0.1,3,d.duration-1],["높이",selected.heights,0,10,108,972]]
-			if selected.has("paths"): params.append(["유형",selected,"kind",[0,1,2]])
+			params.append(["유형",selected,"kind",[0,1,2,3]])
 			params.append(["등장 수",selected,"copies",1,1,30,1])
 			params.append(["주기 (초)",selected,"period",0.5,0.5,60,maxf(1,layout.interval)])
 		_:
@@ -331,6 +335,7 @@ func adjust(p,delta,direct=null):
 		item[k]=p[3][posmod(p[3].find(item[k])+delta,p[3].size())]
 	elif direct!=null: item[k]=direct
 	else: item[k]=snappedf(clampf((item.get(k,0) if item is Dictionary else item[k])+delta*p[3],p[4],p[5]),0.001)
+	if p[0]=="유형" and item.kind==0 and not item.has("paths"): aim(item.heights[0])
 	if p[0]=="높이" and selected is Dictionary and selected.has("paths"): aim(item[k])
 	if d.mode==0: d.seconds=d.duration
 	if p[0]=="통로 폭" or (p[0]=="높이" and layout is Array and d.kind!="canyon"): item[1]=clampf(item[1],item[2]/2,1080-item[2]/2)

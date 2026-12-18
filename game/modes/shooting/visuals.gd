@@ -108,7 +108,7 @@ static func draw_hunt(canvas,m,debug,unit=null):
 			var ray=Vector2.from_angle(k*TAU/12)
 			var p=impact[1]+ray*(12+u*(55+12*(k%4)))
 			canvas.draw_line(p,p+ray*15,col,7*(1-u),true)
-	if h.phase=="" or m.machine: return
+	if h.phase=="" or (m.machine and h.kind!=3): return
 	var p=h.pos(m.t)
 	var charge=0.0
 	var angle=0.0
@@ -157,6 +157,7 @@ static func turret(canvas,p,r,heat,burst):
 	canvas.draw_set_transform(Vector2.ZERO)
 
 static func draw_machine(canvas,m,debug,unit=null):
+	if unit!=null and unit.kind==3: return
 	var h=m.hunt if unit==null else unit
 	if h.phase!="":
 		var p=h.pos(m.t)

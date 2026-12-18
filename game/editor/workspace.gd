@@ -4,6 +4,7 @@ const Course=preload("res://data/run_01.tres")
 const Planner=preload("res://modes/flight/planner.gd")
 const Motion=preload("res://modes/flight/motion.gd")
 const Tuning=preload("res://modes/flight/tuning.gd")
+const ENEMIES=["미사일","수평","타겟","포식자"]
 const Modes=["RUN","FLAPPY","SHOOTING"]
 const ROOT="user://Workshop/"
 var d={}
@@ -84,7 +85,7 @@ func template(mode,n,high):
 			data[key]=[]
 		data.erase("normal" if high else "fast")
 		if mode==2 and data[key].has("waves"):
-			for w in data[key].waves: w.kind=0
+			for w in data[key].waves: w.kind=w.get("kind",0) if data.get("enemy")=="machine" else 3
 	data.merge({"mode":mode,"index":n,"fast_speed":high,"review":0,"seed":1})
 	return data
 
@@ -109,7 +110,10 @@ func open_data(data,folder=""):
 		tools.append("운석")
 		if d.mode==2:
 			tools.append("균열")
-			if layout.has("waves"): tools.append("적 함선" if d.get("enemy")=="machine" else "포식자")
+			tools+=ENEMIES
+			# Older predator maps used kind 0 without a missile path.
+			for w in layout.get("waves",[]):
+				if not w.has("paths") and w.get("kind",0)==0: w.kind=3
 	rebuild()
 	note="도구를 고른 뒤 지도 클릭   ·   드래그로 이동   ·   우클릭 삭제   ·   Ctrl+Z 실행 취소"
 
@@ -141,6 +145,17 @@ func expand_waves():
 			copy.at=w.at+i*w.period
 			waves.append(copy)
 	waves.sort_custom(func(a,b):return a.at<b.at)
+	var ships=waves.any(func(w):return w.kind!=3)
+	var hunters=waves.any(func(w):return w.kind==3)
+	if d.has("extra"):
+		if d.get("enemy")=="machine": ships=true
+		else:
+			hunters=true
+			runtime.extra.kind=3
+	var varied=waves.any(func(w):return w.kind!=waves[0].kind)
+	if varied or (ships and hunters): runtime.enemy="mixed"
+	elif ships: runtime.enemy="machine"
+	else: runtime.erase("enemy")
 
 func make_model():
 	if d.mode!=0: return Motion.new(runtime,cfg.values,d.fast_speed)

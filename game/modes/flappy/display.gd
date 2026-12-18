@@ -149,12 +149,12 @@ func _draw():
 		else: ship(pos,2.95*97.2/m.size.y,0)
 	elif mode not in ["settings","stats","map","search","fleet"]:
 		if shooting: Visuals.sparks(self,m)
-		if stage.has("fleet"):
+		if stage.has("fleet") or stage.get("enemy")=="mixed":
 			for u in m.hunt.units: Visuals.draw_hunt(self,m,debug_mode>=2 or mode=="frame",u)
 		elif m.hunt: Visuals.draw_hunt(self,m,debug_mode>=2 or mode=="frame")
 		draw_field(shift)
 		if shooting: Visuals.fire_layer(self,m)
-		if stage.has("fleet"):
+		if stage.has("fleet") or stage.get("enemy")=="mixed":
 			for u in m.hunt.units: Visuals.draw_machine(self,m,debug_mode>=2 or mode=="frame",u)
 		elif m.machine: Visuals.draw_machine(self,m,debug_mode>=2 or mode=="frame")
 		for side in ([] if m.field.canyon else [0,1]):

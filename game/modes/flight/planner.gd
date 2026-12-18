@@ -17,7 +17,7 @@ static func plan(stage,settings,fast,variant=0):
 	var model=Motion.new(stage,settings,fast)
 	if stage.get("kind")=="shooting":
 		var layout=stage["fast" if fast else "normal"]
-		if layout.has("waves"):
+		if layout.has("waves") and layout.has("dodge"):
 			var path=firing_route(model,layout.aim if variant else layout.dodge)
 			var delay=int(layout.get("dodge_delay",0))
 			if variant==0 and delay>0:

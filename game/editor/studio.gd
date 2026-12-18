@@ -96,10 +96,23 @@ func box(rect,color,edge=EDGE):
 	style.set_corner_radius_all(10)
 	draw_style_box(style,rect)
 
+const EnemyArt=preload("res://modes/shooting/visuals.gd")
+const TYPE_COLORS=[Color("ffad62"),Color("59d9ff"),Color("ec88ff"),Color("ff747d")]
+
+func enemy_icon(at,kind,radius):
+	match int(kind):
+		0: EnemyArt.turret(self,at,radius,0,0)
+		3: EnemyArt.hunter(self,at,radius,0,0,0)
+		_: EnemyArt.drone(self,at,radius,int(kind))
+
 func btn(x,y,w,title,action,on=false):
 	var rect=Rect2(x,y,w,52)
 	box(rect,A if on else B,A if on else EDGE)
-	draw_string(font,Vector2(x,y+35),title,HORIZONTAL_ALIGNMENT_CENTER,w,23,B if on else W)
+	var inset=0
+	if title in ENEMIES:
+		inset=34
+		enemy_icon(Vector2(x+21,y+26),ENEMIES.find(title),16)
+	draw_string(font,Vector2(x+inset,y+35),title,HORIZONTAL_ALIGNMENT_CENTER,w-inset,23,B if on else W)
 	buttons.append([rect,action])
 
 func world(x:float,y:float,rect,all):
@@ -182,11 +195,14 @@ func paint(rect,all):
 	for m in markers:
 		var at=world(m[2],m[3],rect,all)
 		if not rect.has_point(at): continue
-		var color=Color("f690ef") if m[4]=="적" else O if m[4]=="암석" else W
+		var kind=int(m[0][m[1]].kind) if m[4]=="적" else -1
+		var color=TYPE_COLORS[kind] if kind>=0 else O if m[4]=="암석" else W
 		if mini and d.mode!=0 and m[4]!="적": continue
 		draw_circle(at,3 if mini else 10,color)
 		if not mini:
-			if m[4]=="적": txt(at.x-23,at.y-18,["M","H","T"][int(m[0][m[1]].kind)] if d.get("enemy")=="machine" else "P",21,color)
+			if kind>=0:
+				enemy_icon(at,kind,16)
+				txt(clampf(at.x-26,rect.position.x,rect.end.x-66),maxf(rect.position.y+23,at.y-23),ENEMIES[kind],20,color)
 			if is_same(m[0][m[1]],selected): draw_arc(at,20,0,TAU,36,A,4,true)
 	if not exporting and d.mode==0 and tools[tool]=="도약 보기" and jump_arc:
 		var sky=Color("76caff")
@@ -210,7 +226,7 @@ func _draw():
 	txt(490,77,("고속" if d.fast_speed else "일반")+"   ·   %d초"%d.duration+("   ·   미저장" if dirty else ""),19,S)
 	btn(882,112,136,"이름 변경","name")
 	for i in 5: btn(1044+i*169,22,156,["목록 / 열기","새 작업","복제","저장","PNG 출력"][i],["open","new","copy","save","png"][i],i==3)
-	var stride=138 if d.mode==0 else 168
+	var stride=119 if tools.size()==7 else 168
 	for i in tools.size(): btn(48+i*stride,112,stride-10,tools[i],"tool"+str(i),tool==i)
 	btn(1028,112,176,"실행 취소","undo")
 	btn(1220,112,188,"선택 삭제","delete")
@@ -220,7 +236,7 @@ func _draw():
 		for i in 5: btn(866+i*109,180,101,["↑","↓","확대","축소","맞춤"][i],"view"+str(i))
 		txt(48,712,"전체 고도   /   클릭으로 구간 이동     ·     Shift + 휠  위아래 이동     ·     Ctrl + 휠  높이 확대·축소",22,S)
 	else:
-		txt(676,217,"흰색  배치점      주황  지형·암석      보라  적      민트  검사 경로",21,S)
+		txt(676,217,"적 아이콘  등장 시점과 높이      주황  암석      민트  검사 경로" if d.mode==2 else "흰색  배치점      주황  지형·암석      민트  검사 경로",21,S)
 		txt(48,825,"전체 구간    /    클릭으로 이동   ·   휠로 앞뒤 이동",22,S)
 	paint(main_rect(),overview)
 	paint(mini_rect(),true)
@@ -238,7 +254,7 @@ func _draw():
 		var p=params[i]
 		var v=p[1].get(p[2],p[6] if p.size()==7 else 0) if p[1] is Dictionary else p[1][p[2]]
 		if p[0]=="파괴": v="가능" if v.begins_with("R") else "불가"
-		elif p[0]=="유형": v=["미사일","수평","타겟"][int(v)]
+		elif p[0]=="유형": v=ENEMIES[int(v)]
 		elif v is float: v=snappedf(v,0.01)
 		var y=191+i*65
 		txt(1468,y+34,p[0],22,S)
@@ -490,6 +506,7 @@ func act(cmd):
 		tool=int(cmd.substr(4))
 		selected=null
 		if tools[tool]=="높이 찍기": note="목표 높이에 클릭해 앞 지점과 연결   ·   흰 점 드래그로 위치와 높이 조정   ·   출발점 고정"
+		if tools[tool] in ENEMIES: note=tools[tool]+"   ·   "+["이동하며 미사일 발사","등장 높이를 유지하며 수평 이동","등장 순간의 플레이어 위치로 이동","붉게 빛난 뒤 돌진"][tool-3]+"   /   지도 클릭으로 배치"
 		if tools[tool]=="곡선": note="두 흰 점 사이에서 원하는 높이를 클릭하거나 위아래로 드래그하세요."
 		if tools[tool]=="도약 보기": note="지면을 클릭해 기본 속도에서 한 번 점프하는 경로를 확인하세요."
 		if tools[tool]=="별똥별":

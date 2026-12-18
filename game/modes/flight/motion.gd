@@ -54,8 +54,9 @@ func _init(stage:Dictionary,c:Dictionary,fast:bool):
 		combat = preload("res://modes/shooting/combat.gd").new(c,vx,x)
 		field.destroyed = combat.destroyed
 		var layout=stage["fast" if fast else "normal"]
-		machine=stage.get("enemy")=="machine"
-		if machine and stage.has("fleet"):
+		var mixed=stage.get("enemy")=="mixed"
+		machine=mixed or stage.get("enemy")=="machine"
+		if mixed or (machine and stage.has("fleet")):
 			hunt=preload("res://modes/shooting/fleet.gd").new(stage,fast,vx)
 			hunt.break_red=c.get("enemy_break",1)>0
 		elif machine:
@@ -63,7 +64,7 @@ func _init(stage:Dictionary,c:Dictionary,fast:bool):
 			hunt.break_red=c.get("enemy_break",1)>0
 		elif layout.has("waves"):
 			hunt=preload("res://modes/shooting/predators.gd").new(layout,vx,stage.get("seed",1))
-		if stage.has("extra") and not stage.has("fleet"):
+		if stage.has("extra") and not mixed and not stage.has("fleet"):
 			hunt.reinforcements=stage.extra
 			hunt.cooldown=stage.extra.interval
 	min_gap = minf(y,1080-y)-radius.y

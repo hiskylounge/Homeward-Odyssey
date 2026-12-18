@@ -21,6 +21,20 @@ var fatal_ids=[]
 var cause=""
 var ship_point=Vector2.ZERO
 var peak=0
+var support
+var extra_count=0
+
+class Hunter extends "res://modes/shooting/predators.gd":
+	var kind=3
+	var emitted=0
+	var broken=0
+	var missiles=[]
+	var cause="predator"
+	var fatal_ids=[]
+	func settle(m,t):
+		if not super.settle(m,t): return false
+		fatal_ids=[id]
+		return true
 
 static func defaults(stage):
 	return [stage.normal.waves.size(),0,0,1]
@@ -74,22 +88,39 @@ static func schedule(stage,fast,config,vx):
 
 func _init(stage,fast,vx):
 	seed_value=int(stage.get("seed",1))
-	waves=schedule(stage,fast,stage.fleet,vx)
+	if stage.get("enemy")=="mixed":
+		var layout=stage["fast" if fast else "normal"]
+		waves=layout.waves
+		counts.append(0)
+		if stage.has("extra"):
+			support=Hunter.new(layout,vx,seed_value)
+			support.reinforcements=stage.extra
+	else: waves=schedule(stage,fast,stage.fleet,vx)
 
 func boundary():
 	var t=waves[cursor].at if cursor<waves.size() else INF
+	if support: t=minf(t,support.extra_at)
 	for u in units: t=minf(t,u.boundary())
 	return t
 
 func spawn(m,t):
 	var w=waves[cursor]
 	cursor+=1
-	var u=Unit.new({"waves":[w],"interval":0},m.vx,seed_value+cursor*997)
-	u.break_red=break_red
-	u.kind=w.kind
-	u.prefix=w.id+"-"
+	spawn_wave(m,t,w)
+
+func spawn_wave(m,t,w):
+	var data={"waves":[w],"interval":0}
+	var seed_id=seed_value+cursor*997
+	var u
+	if w.kind==3: u=Hunter.new(data,m.vx,seed_id)
+	else:
+		u=Unit.new(data,m.vx,seed_id)
+		u.break_red=break_red
+		u.kind=int(w.kind)
+		u.prefix=w.id+"-"
 	u.spawn(m,t)
 	if u.spawned:
+		if support: support.previous=t
 		units.append(u)
 		spawned+=1
 		counts[w.kind]+=1
@@ -129,8 +160,22 @@ func settle(m,t):
 		emitted+=u.emitted-before[2]
 		broken+=u.broken-before[3]
 		blocked+=u.blocked-before[4]
+		if support and u.kills+u.blocked>before[0]+before[4]:
+			support.cursor=cursor
+			support.id=u.id
+			support.reserve_extra(m,t)
 		if u.phase=="" and u.missiles.is_empty() and (u.impacts.is_empty() or t-u.impacts.back()[0]>0.21):
 			inactive.append(u)
 	for u in inactive: units.erase(u)
 	if cursor<waves.size() and waves[cursor].at<=t+1e-9: spawn(m,t)
+	if support and support.extra_at<=t+1e-9:
+		support.extra_at=INF
+		var rule=support.reinforcements
+		if t-support.previous>=rule.interval-EPS and m.target-t>=1 and not units.any(func(u):return u.phase!=""):
+			var name="X%03d"%(extra_count+1)
+			var before=spawned
+			spawn_wave(m,t,{"id":name,"kind":rule.kind,"heights":rule.heights})
+			if spawned>before:
+				extra_count+=1
+				m.combat.events.append([t,"extra",name])
 	return not fatal_ids.is_empty()

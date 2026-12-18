@@ -33,7 +33,7 @@ func run():
 	await snap("enemy")
 	if DisplayServer.get_name()!="headless":
 		await ui.export_maps()
-		check(FileAccess.file_exists(ui.ROOT+"maps/"+ui.d.uid+"/12.png"),"export")
+		check(FileAccess.file_exists(ui.group+"/maps/normal/12.png"),"export")
 	ui.act("open")
 	await snap("library")
 	ui.act("close")
@@ -64,7 +64,7 @@ func run():
 						ui.move_to(ui.speed*4.1,510)
 				check(ui.save(),"save")
 				var uid=ui.d.uid
-				ui.open_data(ui.read(ui.ROOT+"drafts/"+uid+".json"))
+				ui.open_data(ui.read(ui.Catalog.variant(ui.group,ui.d.fast_speed)),ui.group)
 				check(ui.d.uid==uid,"read")
 				ui.list_objects()
 				ui.props()
@@ -119,6 +119,6 @@ func run():
 	ui.act("approve")
 	check(ui.d.review==4,"approved")
 	ui.remember()
-	check(ui.d.review==0 and ui.read(ui.ROOT+"approved/"+ui.d.uid+".json").review==4,"separate")
+	check(ui.d.review==0 and ui.read(ui.Catalog.variant(ui.group,false,true)).review==4,"separate")
 	print("WORKSHOP ERRORS ",errors)
 	quit(errors)

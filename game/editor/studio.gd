@@ -12,6 +12,14 @@ var settings={"show_fps":false}
 var buttons=[]
 var browser=false
 var page=0
+var tab=0
+var rows=[]
+var sort_id=0
+var search:LineEdit
+var name_box:LineEdit
+var dialog=""
+var target=""
+var message=""
 var playing
 var tick=0
 var freeze=0
@@ -25,10 +33,20 @@ var isolated=false
 func _ready():
 	Engine.max_fps=60
 	font.font_names=["Malgun Gothic","Arial"]
+	search=input_box()
+	search.position=Vector2(472,305)
+	search.size=Vector2(530,52)
+	search.placeholder_text="이름 또는 번호 검색"
+	search.text_changed.connect(func(_s):filter_rows())
+	name_box=input_box()
+	name_box.position=Vector2(545,463)
+	name_box.size=Vector2(826,72)
+	name_box.text_submitted.connect(func(_s):apply_dialog())
 	cfg.enable_shooting()
 	cfg.restore()
 	shapes=read("res://data/obstacles.json").types
 	open_data(template(2,7,false))
+	if Catalog.import_old()>0: note="일부 이전 파일을 가져오지 못했습니다. 기존 파일은 그대로 있습니다."
 	if "--studio-probe" in OS.get_cmdline_user_args():
 		for mode in 3:
 			for n in range(1,9 if mode==0 else 13):
@@ -128,8 +146,10 @@ func _draw():
 	list_objects()
 	props()
 	txt(48,62,"ODYSSEY    /    STAGE STUDIO",30,A)
-	txt(522,60,d.id+"    ·    "+("고속" if d.fast_speed else "일반")+"    /    "+str(int(d.duration))+" s"+("  *" if dirty else ""),26)
-	for i in 5: btn(1044+i*169,22,156,["불러오기","새 작업","복제","저장","PNG 출력"][i],["open","new","copy","save","png"][i],i==3)
+	txt(490,47,(group.get_file() if group!="" else d.id+"  /  "+proposed),22,W,525)
+	txt(490,77,("고속" if d.fast_speed else "일반")+"   ·   %d초"%d.duration+("   ·   미저장" if dirty else ""),19,S)
+	btn(842,112,164,"이름 변경","name")
+	for i in 5: btn(1044+i*169,22,156,["목록 / 열기","새 작업","복제","저장","PNG 출력"][i],["open","new","copy","save","png"][i],i==3)
 	for i in tools.size(): btn(48+i*168,112,156,tools[i],"tool"+str(i),tool==i)
 	btn(1028,112,176,"실행 취소","undo")
 	btn(1220,112,188,"선택 삭제","delete")
@@ -163,25 +183,191 @@ func _draw():
 	txt(48,1040,"빈 곳 클릭   선택 해제      /      ← →   구간 이동      /      F5   시험      /      Space   점프·상승      /      Esc   편집 복귀",22,S)
 	if browser: library_draw()
 
+	if dialog!="": draw_dialog()
+
+func input_box():
+	var field=LineEdit.new()
+	field.add_theme_font_override("font",font)
+	field.add_theme_font_size_override("font_size",25)
+	field.max_length=28
+	field.clear_button_enabled=true
+	field.hide()
+	add_child(field)
+	return field
+
+func refresh_library():
+	rows=Catalog.entries(tab)
+	filter_rows()
+
+func filter_rows():
+	var query=search.text.strip_edges().to_lower()
+	library=rows.duplicate() if query.is_empty() else rows.filter(func(row):return row.folder.get_file().to_lower().contains(query))
+	library.sort_custom(func(a,b):
+		if sort_id==1 and a.name!=b.name: return a.name.naturalnocasecmp_to(b.name)<0
+		if sort_id==2 and a.date!=b.date: return a.date>b.date
+		return a.number<b.number)
+	page=0
+	queue_redraw()
+
 func library_draw():
 	buttons=[]
-	draw_rect(Rect2(0,0,1920,1080),Color("030817e8"))
-	box(Rect2(210,90,1500,906),B)
-	txt(264,162,"스테이지 불러오기    /    원본은 작업용 사본으로 열립니다",32,A)
-	for i in 3:
-		txt(266,231+i*145,Modes[i],23,O)
-		for j in (8 if i==0 else 12):
-			for k in 2:
-				btn(427+j*102,190+i*145+k*58,95,"%02d %s"%[j+1,"일반" if k==0 else "고속"],"load%d"%[i*100+j*2+k])
-	txt(266,668,"저장된 작업본 및 승인본     "+str(page+1)+" / "+str(maxi(1,ceili(library.size()/6.0))),25,A)
-	for i in mini(6,library.size()-page*6):
-		var path=library[i+page*6]
-		btn(266+i%2*687,698+floori(i/2.0)*62,670,("승인    " if path.begins_with("approved") else "작업    ")+path.get_file().get_basename(),"file"+str(i+page*6))
-	btn(266,910,173,"이전","prev")
-	btn(455,910,173,"다음","next")
-	btn(1430,910,210,"닫기","close")
+	draw_rect(Rect2(0,0,1920,1080),Color("030817f8"))
+	box(Rect2(72,38,1776,1004),B)
+	txt(116,111,"스테이지 관리",38,A)
+	for i in 3: btn(478+i*200,70,190,Modes[i],"tab"+str(i),tab==i)
+	btn(1280,70,285,"저장 폴더 열기","root")
+	btn(1585,70,208,"닫기","close")
+	txt(116,193,"원본",25,O)
+	for k in 2:
+		txt(212,193+k*61,"고속" if k else "일반",22,S)
+		for j in (8 if tab==0 else 12):
+			btn(311+j*124,158+k*61,111,"%02d"%(j+1),"load%d"%(tab*100+j*2+k))
+	txt(116,341,"내 스테이지   ·   %d개"%library.size(),28,A)
+	btn(1030,304,282,"정렬   /   "+["번호순","이름순","최근 저장순"][sort_id],"sort")
+	btn(1352,304,105,"이전","prev")
+	txt(1490,340,"%d / %d"%[page+1,maxi(1,ceili(library.size()/7.0))],23)
+	btn(1680,304,112,"다음","next")
+	for x in [[115,"번호"],[237,"스테이지 이름"],[819,"일반  /  승인본"],[1149,"고속  /  승인본"],[1516,"묶음 관리"]]: txt(x[0],412,x[1],21,S)
+	for i in mini(7,library.size()-page*7):
+		var idx=i+page*7
+		var row=library[idx]
+		var y=434+76*i
+		var ref=":"+str(idx)
+		txt(116,y+35,"%03d"%row.number,25,O)
+		txt(237,y+35,row.name,24,A if row.folder==group else W,548)
+		for k in 2:
+			var lvl=row.levels[k]
+			var x=806+320*k
+			btn(x,y,199,status[lvl] if lvl>=0 else "+ 만들기","variant"+str(k)+ref,lvl==4)
+			if row.approved[k]: btn(x+207,y,90,"승인","approved"+str(k)+ref)
+		btn(1460,y,102,"이름","rename"+ref)
+		btn(1572,y,102,"폴더","dir"+ref)
+		btn(1684,y,106,"삭제","trash"+ref)
+	if not library: txt(528,644,"저장한 스테이지가 없거나 검색 결과가 없습니다.",31,S)
+	txt(116,1008,message if message!="" else "상태 버튼으로 열기   ·   + 만들기는 반대 속도의 배치를 복사합니다.   ·   승인 버튼은 별도 사본을 엽니다.",22,S)
+
+func prompt(kind,folder=""):
+	dialog=kind
+	target=folder
+	search.hide()
+	if kind!="trash":
+		name_box.text=Catalog.label(folder) if folder!="" else proposed
+		name_box.show()
+		name_box.grab_focus()
+		name_box.select_all()
+	queue_redraw()
+
+func draw_dialog():
+	buttons=[]
+	draw_rect(Rect2(0,0,1920,1080),Color("020815eb"))
+	box(Rect2(482,325,956,430),B)
+	txt(545,412,"스테이지 묶음 삭제" if dialog=="trash" else "스테이지 이름   /   최대 28자",34,A)
+	if dialog=="trash":
+		txt(545,505,target.get_file(),25,W,816)
+		txt(545,573,"일반·고속과 승인본을 함께 Workshop/Trash로 옮깁니다.",24,O)
+	else: txt(545,583,"일반·고속에 같은 이름을 사용합니다. 번호는 자동으로 붙습니다.",22,S)
+	btn(953,649,184,"취소","cancel")
+	btn(1156,649,205,"삭제 확인" if dialog=="trash" else "이름 적용","apply",true)
+
+func close_dialog():
+	dialog=""
+	name_box.hide()
+	search.visible=browser
+	queue_redraw()
+
+func apply_dialog():
+	var title=Catalog.clean(name_box.text)
+	if dialog=="trash":
+		if Catalog.discard(target):
+			if target==group: open_data(template(tab,1,false))
+			message="휴지통으로 이동했습니다."
+		else: message="이동 실패   ·   열려 있는 파일을 확인하세요."
+	elif title=="": return
+	elif target!="":
+		var renamed=Catalog.rename(target,title)
+		if renamed=="": message="이름 변경 실패   ·   파일 사용 여부를 확인하세요."
+		else:
+			if group==target: group=renamed
+			message="이름 변경 완료"
+	else:
+		proposed=title
+		edited=true
+		save()
+	note=message if target!="" else note
+	close_dialog()
+	if browser: refresh_library()
+
+func open_variant(row,k,approved):
+	var folder=row.folder
+	var path=Catalog.variant(folder,bool(k),approved)
+	var create=not FileAccess.file_exists(path)
+	if create:
+		path=Catalog.variant(folder,not bool(k))
+		if not FileAccess.file_exists(path): path=Catalog.variant(folder,not bool(k),true)
+		if not FileAccess.file_exists(path): path=Catalog.variant(folder,bool(k),true)
+	var data=Catalog.fetch(path)
+	if not data.has_all(["uid","index","mode","fast_speed","id","review"]) or int(data.mode)!=tab:
+		message="이 파일을 열 수 없습니다."
+		return
+	if create and FileAccess.file_exists(Catalog.variant(folder,bool(k),true)):
+		path=Catalog.variant(folder,bool(k),true)
+		data=Catalog.fetch(path)
+		create=false
+		approved=true
+	if create and data.fast_speed!=bool(k):
+		if data.mode!=0:
+			var old="fast" if data.fast_speed else "normal"
+			data["fast" if k else "normal"]=data[old]
+			data.erase(old)
+		data.fast_speed=bool(k)
+	open_data(data,folder)
+	if approved or create:
+		new_id()
+		if create: group=folder
+		else: proposed=Catalog.label(folder).left(24)+" 사본"
+		edited=true
+		note="배치를 그대로 복사했습니다. 속도에 맞게 위치와 간격을 조정하고 재검증하세요." if create else "승인본의 사본을 열었습니다."
+	act("close")
+
+func manage(cmd):
+	match cmd:
+		"apply": apply_dialog()
+		"cancel": close_dialog()
+		"name": prompt("rename",group)
+		"sort": sort_id=(sort_id+1)%3; filter_rows()
+		"root":
+			DirAccess.make_dir_recursive_absolute(Catalog.ROOT)
+			OS.shell_open(ProjectSettings.globalize_path(Catalog.ROOT))
+		"open":
+			if edited and not save(): return
+			tab=int(d.mode)
+			message=""
+			search.clear()
+			search.show()
+			browser=true
+			refresh_library()
+		"prev": page=maxi(0,page-1)
+		"next":
+			if (page+1)*7<library.size(): page+=1
+		"close": browser=false; search.hide()
+		_:
+			if cmd.begins_with("tab"):
+				tab=int(cmd.right(1))
+				message=""
+				search.clear()
+				refresh_library()
+			elif cmd.contains(":"):
+				var action=cmd.get_slice(":",0)
+				var row=library[int(cmd.get_slice(":",1))]
+				if action in ["rename","trash"]: prompt(action,row.folder)
+				elif action=="dir": OS.shell_open(ProjectSettings.globalize_path(row.folder))
+				else: open_variant(row,int(action.right(1)),action.begins_with("approved"))
+			else: return false
+	queue_redraw()
+	return true
 
 func act(cmd):
+	if manage(cmd): return
 	if cmd!="approve": confirm=false
 	drag=false
 	if cmd.begins_with("tool"):
@@ -200,35 +386,16 @@ func act(cmd):
 	elif cmd.begins_with("load"):
 		var n=int(cmd.substr(4))
 		open_data(template(floori(n/100.0),1+floori((n%100)/2.0),n%2==1))
-		browser=false
-	elif cmd.begins_with("file"):
-		var path=library[int(cmd.substr(4))]
-		var obj=read(ROOT+path)
-		if obj is Dictionary:
-			open_data(obj)
-			if path.begins_with("approved"): new_id()
-			browser=false
+		act("close")
 	else:
 		match cmd:
-			"open":
-				if edited and not save(): return
-				library=[]
-				for folder in ["drafts","approved"]:
-					if not DirAccess.dir_exists_absolute(ROOT+folder): continue
-					for file in DirAccess.get_files_at(ROOT+folder):
-						if file.ends_with(".json"): library.append(folder+"/"+file)
-				library.sort_custom(func(a,b):return FileAccess.get_modified_time(ROOT+a)>FileAccess.get_modified_time(ROOT+b))
-				page=0
-				browser=true
-			"prev": page=maxi(0,page-1)
-			"next":
-				if (page+1)*6<library.size(): page+=1
-			"close": browser=false
 			"save": save()
 			"new","copy":
 				if edited and not save(): return
+				var old_title=Catalog.label(group) if group!="" else proposed
 				open_data(d.duplicate(true))
 				new_id()
+				proposed=old_title.left(24)+" 사본" if cmd=="copy" else "새 스테이지"
 				if cmd=="new":
 					if d.mode==0:
 						d.strips=[[100000,0,0,0,0]]
@@ -244,13 +411,13 @@ func act(cmd):
 						if layout.has("waves"): layout.waves.clear()
 				rebuild()
 				edited=true
-				note="새 작업본   ·   "+d.uid
+				note="새 작업본   ·   "+proposed+"   /   이름 변경 후 저장하세요"
 			"undo":
 				if undo:
 					var history=undo.duplicate()
 					var prev=history.pop_back()
 					var pos=section
-					open_data(prev)
+					open_data(prev,group)
 					edited=true
 					undo=history
 					section=pos
@@ -284,7 +451,9 @@ func act(cmd):
 	queue_redraw()
 
 func export_maps():
-	var path=ROOT+"maps/"+d.uid+"/"
+	if group=="" and not save(): return
+	if not ensure_group(): note="저장 폴더를 다시 열어 주세요"; return
+	var path=group+"/maps/"+Catalog.SPEEDS[int(d.fast_speed)]+"/"
 	if DirAccess.make_dir_recursive_absolute(path)!=OK: note="출력 폴더 오류"; return
 	exporting=true
 	var pos=section
@@ -293,7 +462,7 @@ func export_maps():
 	for i in range(-1,ceili(d.duration/5.0)):
 		overview=i<0
 		section=maxi(i,0)
-		note="전체 지도   ·   "+d.uid if overview else "구간 %02d   ·   "%(section+1)+d.uid
+		note=("전체 지도   ·   " if overview else "구간 %02d   ·   "%(section+1))+group.get_file()
 		queue_redraw()
 		await RenderingServer.frame_post_draw
 		var img=get_viewport().get_texture().get_image()
@@ -426,6 +595,12 @@ func _notification(what):
 
 func _input(e):
 	if exporting: return
+	if dialog!="":
+		if e is InputEventKey and e.pressed and e.keycode==KEY_ESCAPE: close_dialog()
+		elif e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
+			for b in buttons:
+				if b[1] in ["apply","cancel"] and b[0].has_point(e.position): act(b[1]); return
+		return
 	if e is InputEventKey and e.pressed and not e.echo:
 		if playing:
 			if e.keycode==KEY_ESCAPE: back()

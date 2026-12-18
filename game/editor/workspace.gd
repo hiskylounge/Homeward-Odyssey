@@ -14,7 +14,14 @@ var selected
 var tool=0
 var tools=[]
 var note=""
+const Catalog=preload("res://editor/catalog.gd")
 var library=[]
+var group=""
+var proposed=""
+func ensure_group():
+	if group=="": group=Catalog.make(d.mode,proposed)
+	return group!="" and DirAccess.dir_exists_absolute(group)
+
 var undo=[]
 var model
 var speed
@@ -33,24 +40,19 @@ func read(path):
 	return JSON.parse_string(FileAccess.get_file_as_string(path))
 
 func save_copy(dir="drafts"):
-	var path=ROOT+dir+"/"+d.uid+".json"
-	if DirAccess.make_dir_recursive_absolute(ROOT+dir)!=OK: return false
-	var file=FileAccess.open(path+".tmp",FileAccess.WRITE)
-	if not file: return false
-	file.store_string(JSON.stringify(d,"  ",false,true))
-	file.flush()
-	var valid=file.get_error()==OK
-	file.close()
-	if not valid or DirAccess.rename_absolute(path+".tmp",path)!=OK: return false
+	if not ensure_group(): return false
+	var path=Catalog.variant(group,d.fast_speed,dir=="approved")
+	if FileAccess.file_exists(path) and Catalog.fetch(path).get("uid")!=d.uid: return false
+	if not Catalog.store(path,d): return false
 	if dir=="drafts":
 		dirty=false
 		edited=false
 	return true
 
 func save():
-	if save_copy(): note="작업본 저장 완료   ·   "+d.uid
-	else: note="저장 실패   ·   폴더와 여유 공간 확인"
-	return not dirty
+	var ok=save_copy()
+	note="저장 완료   ·   "+group.get_file() if ok else "저장 실패   ·   폴더와 여유 공간 확인"
+	return ok
 
 func template(mode,n,high):
 	var key="fast" if high else "normal"
@@ -86,7 +88,9 @@ func template(mode,n,high):
 	data.merge({"mode":mode,"index":n,"fast_speed":high,"review":0,"seed":1})
 	return data
 
-func open_data(data):
+func open_data(data,folder=""):
+	group=folder
+	proposed=data.get("title",data.id)
 	d=data
 	section=0
 	tool=0
@@ -110,6 +114,7 @@ func open_data(data):
 	note="도구를 고른 뒤 지도 클릭   ·   드래그로 이동   ·   우클릭 삭제   ·   Ctrl+Z 실행 취소"
 
 func new_id():
+	group=""
 	d.uid="%s%02d-%s-%x"%[Modes[d.mode],d.index,"F" if d.fast_speed else "N",int(Time.get_unix_time_from_system()*1000000)]
 	d.review=0
 	dirty=true

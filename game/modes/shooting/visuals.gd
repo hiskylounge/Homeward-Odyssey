@@ -108,7 +108,7 @@ static func draw_hunt(canvas,m,debug):
 			var ray=Vector2.from_angle(k*TAU/12)
 			var p=impact[1]+ray*(12+u*(55+12*(k%4)))
 			canvas.draw_line(p,p+ray*15,col,7*(1-u),true)
-	if h.phase=="": return
+	if h.phase=="" or m.machine: return
 	var p=h.pos(m.t)
 	var charge=0.0
 	var angle=0.0
@@ -120,3 +120,62 @@ static func draw_hunt(canvas,m,debug):
 	if debug:
 		canvas.draw_arc(p,h.R,0,TAU,72,Color.ORANGE,2,true)
 		canvas.draw_string(canvas.heavy,p+Vector2(-29,-74),h.id,HORIZONTAL_ALIGNMENT_LEFT,-1,22,Color.WHITE)
+
+static func turret(canvas,p,r,heat,burst):
+	canvas.draw_set_transform(p,0,Vector2.ONE*r/64.0)
+	var ink=Color("10172a")
+	var edge=Color("838fa8")
+	var copper=Color("e87932")
+	var zero=Vector2.ZERO
+	canvas.draw_circle(zero,64,ink,true,-1,true)
+	canvas.draw_arc(zero,62,0,TAU,96,edge,3,true)
+	for side in [-1,1]:
+		canvas.draw_set_transform(p,0,Vector2(1,side)*r/64.0)
+		canvas.draw_colored_polygon([Vector2(-55,18),Vector2(-39,44),Vector2(-12,59),Vector2(16,58),Vector2(46,38),Vector2(59,13),Vector2(30,13),Vector2(-14,24)],Color("a5b1c6") if side<0 else Color("52637f"))
+		canvas.draw_colored_polygon([Vector2(-36,44),Vector2(-12,59),Vector2(16,58),Vector2(31,47),Vector2(-10,51)],Color("d9e0ec") if side<0 else Color("34455f"))
+		canvas.draw_colored_polygon([Vector2(12,45),Vector2(34,23),Vector2(55,18),Vector2(44,36)],copper)
+		canvas.draw_line(Vector2(-48,22),Vector2(-34,37),ink,6,true)
+		for i in 3: canvas.draw_line(Vector2(-21+i*9,33),Vector2(-15+i*9,42),ink,4,true)
+	canvas.draw_set_transform(p,0,Vector2.ONE*r/64.0)
+	canvas.draw_line(Vector2(50,-9),Vector2(50,9),Color("ff9048"),5,true)
+	canvas.draw_rect(Rect2(-61,-13,61,26),Color("495971"))
+	canvas.draw_rect(Rect2(-61,-9,58,6),edge)
+	canvas.draw_rect(Rect2(-52,-14,7,28),ink)
+	canvas.draw_circle(Vector2(7,0),30,ink,true,-1,true)
+	canvas.draw_circle(Vector2(7,0),25,Color("445571"),true,-1,true)
+	canvas.draw_arc(Vector2(7,0),23,-2.5,1.4,44,edge,3,true)
+	canvas.draw_circle(Vector2(7,0),18,ink,true,-1,true)
+	canvas.draw_circle(Vector2(7,0),12,copper,true,-1,true)
+	canvas.draw_circle(Vector2(4,-2),7,Color("ffdf95"),true,-1,true)
+	var port=Vector2(-64,0)
+	canvas.draw_line(port+Vector2(2,-10),port+Vector2(2,10),Color("ff852c"),4,true)
+	if heat>0 or burst>0:
+		for i in 5:
+			canvas.draw_circle(port,(15+i*4)*heat+burst*22,Color(1,0.35,0.04,(heat+burst)*0.13))
+		canvas.draw_circle(port,12*heat+burst*17,Color("ff8424").lerp(Color("ffffca"),maxf(heat,burst)),true,-1,true)
+		if burst>0: canvas.draw_line(port,port-Vector2(51*burst,0),Color(1,0.9,0.5,burst),5,true)
+	canvas.draw_set_transform(Vector2.ZERO)
+
+static func draw_machine(canvas,m,debug):
+	var h=m.hunt
+	if h.phase!="":
+		var p=h.pos(m.t)
+		var heat=clampf(1-(h.until-m.t)/h.WINDUP,0,1) if h.charging() else 0.0
+		turret(canvas,p,h.R,heat,maxf(0,1-(m.t-h.flash)/0.09))
+		if debug:
+			canvas.draw_arc(p,h.R,0,TAU,72,Color.ORANGE,2,true)
+			canvas.draw_string(canvas.heavy,p+Vector2(-30,-74),h.id,HORIZONTAL_ALIGNMENT_LEFT,-1,22,Color.WHITE)
+	for b in h.missiles:
+		var tail=h.tail(b,m.t)
+		var r=h.SHOT_H/2
+		var a=tail-Vector2(r,0)
+		var end=tail-Vector2(h.SHOT_W-r,0)
+		canvas.draw_colored_polygon([tail-Vector2(3,r),tail+Vector2(24,0),tail+Vector2(-3,r)],Color("ff6d29be"))
+		for i in [1.9,1.0,0.45]:
+			var tint=Color("ff892b41") if i>1 else (Color("ff6e1c") if i==1 else Color("fff39d"))
+			canvas.draw_line(a,end,tint,h.SHOT_H*i,true)
+			canvas.draw_circle(a,r*i,tint,true,-1,true)
+			canvas.draw_circle(end,r*i,tint,true,-1,true)
+		if b.id in m.hit_ids or debug:
+			canvas.draw_arc((a+end)*0.5,34,0,TAU,46,Color("fff3a4"),3,true)
+			canvas.draw_string(canvas.heavy,end-Vector2(0,44),b.id,HORIZONTAL_ALIGNMENT_LEFT,-1,21,Color.WHITE)

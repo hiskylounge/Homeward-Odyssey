@@ -173,6 +173,7 @@ func scan(m,end):
 			if (part.red and not c.enabled) or c.destroyed.has(part.id) or not region.intersects(part.box,true): continue
 			var u=rock_entry(m.field,part,start,finish)
 			if u<=1 and consider(lerpf(t,end,u)): rock_hits.append(part)
+	if phase=="dash" or phase.begins_with("depart"):
 		var rel=a-Vector2(m.x,m.y)
 		var delta=b-Vector2(m.x,m.sample(end)[0])-rel
 		if absf(rel.x)<R+m.radius.x+absf(delta.x) and absf(rel.y)<R+m.radius.y+absf(delta.y):

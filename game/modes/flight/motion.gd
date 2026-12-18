@@ -28,6 +28,7 @@ var boost_until := -100.0
 var field
 var combat
 var hunt
+var machine=false
 var hit_ids=[]
 var min_gap := INF
 
@@ -53,7 +54,11 @@ func _init(stage:Dictionary,c:Dictionary,fast:bool):
 		combat = preload("res://modes/shooting/combat.gd").new(c,vx,x)
 		field.destroyed = combat.destroyed
 		var layout=stage["fast" if fast else "normal"]
-		if layout.has("waves"):
+		machine=stage.get("enemy")=="machine"
+		if machine:
+			hunt=preload("res://modes/shooting/machine.gd").new(layout,vx,stage.get("seed",1))
+			hunt.break_red=c.get("enemy_break",1)>0
+		elif layout.has("waves"):
 			hunt=preload("res://modes/shooting/predators.gd").new(layout,vx,stage.get("seed",1))
 	min_gap = minf(y,1080-y)-radius.y
 
@@ -142,8 +147,9 @@ func advance(dt:float):
 		if attack_hit:
 			if collision.is_empty():
 				when=stop
-				collision={"kind":"predator","point":hunt.ship_point+Vector2(stop*vx-x,0),"ids":[]}
-			collision.ids.append(hunt.id)
+				collision={"kind":hunt.cause if machine else "predator","point":hunt.ship_point+Vector2(stop*vx-x,0),"ids":[]}
+			if machine: collision.ids.append_array(hunt.fatal_ids)
+			else: collision.ids.append(hunt.id)
 		if when<target-contact_eps:
 			t=when
 			var actual=sample(t)

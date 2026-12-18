@@ -55,7 +55,10 @@ func _init(stage:Dictionary,c:Dictionary,fast:bool):
 		field.destroyed = combat.destroyed
 		var layout=stage["fast" if fast else "normal"]
 		machine=stage.get("enemy")=="machine"
-		if machine:
+		if machine and stage.has("fleet"):
+			hunt=preload("res://modes/shooting/fleet.gd").new(stage,fast,vx)
+			hunt.break_red=c.get("enemy_break",1)>0
+		elif machine:
 			hunt=preload("res://modes/shooting/machine.gd").new(layout,vx,stage.get("seed",1))
 			hunt.break_red=c.get("enemy_break",1)>0
 		elif layout.has("waves"):

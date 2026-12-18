@@ -96,8 +96,8 @@ static func hunter(canvas,center,radius,angle,charge,clock,dashing=false):
 	if charge>0: canvas.draw_circle(v,63,Color(1,0.04,0.03,charge*0.36))
 	canvas.draw_set_transform(Vector2.ZERO)
 
-static func draw_hunt(canvas,m,debug):
-	var h=m.hunt
+static func draw_hunt(canvas,m,debug,unit=null):
+	var h=m.hunt if unit==null else unit
 	for i in range(h.impacts.size()-1,-1,-1):
 		var impact=h.impacts[i]
 		var u=(m.t-impact[0])/0.2
@@ -156,12 +156,13 @@ static func turret(canvas,p,r,heat,burst):
 		if burst>0: canvas.draw_line(port,port-Vector2(51*burst,0),Color(1,0.9,0.5,burst),5,true)
 	canvas.draw_set_transform(Vector2.ZERO)
 
-static func draw_machine(canvas,m,debug):
-	var h=m.hunt
+static func draw_machine(canvas,m,debug,unit=null):
+	var h=m.hunt if unit==null else unit
 	if h.phase!="":
 		var p=h.pos(m.t)
 		var heat=clampf(1-(h.until-m.t)/h.WINDUP,0,1) if h.charging() else 0.0
-		turret(canvas,p,h.R,heat,maxf(0,1-(m.t-h.flash)/0.09))
+		if h.kind==0: turret(canvas,p,h.R,heat,maxf(0,1-(m.t-h.flash)/0.09))
+		else: drone(canvas,p,h.R,h.kind)
 		if debug:
 			canvas.draw_arc(p,h.R,0,TAU,72,Color.ORANGE,2,true)
 			canvas.draw_string(canvas.heavy,p+Vector2(-30,-74),h.id,HORIZONTAL_ALIGNMENT_LEFT,-1,22,Color.WHITE)
@@ -179,3 +180,25 @@ static func draw_machine(canvas,m,debug):
 		if b.id in m.hit_ids or debug:
 			canvas.draw_arc((a+end)*0.5,34,0,TAU,46,Color("fff3a4"),3,true)
 			canvas.draw_string(canvas.heavy,end-Vector2(0,44),b.id,HORIZONTAL_ALIGNMENT_LEFT,-1,21,Color.WHITE)
+
+static func drone(canvas,p,r,kind):
+	canvas.draw_set_transform(p,0,Vector2.ONE*r/64.0)
+	var ink=Color("10192c")
+	var light=Color("59d9ff") if kind==1 else Color("ec88ff")
+	for pair in [[64,ink],[60,Color("839ab5")],[55,Color("374966")],[46,ink],[39,light.darkened(0.78)]]:
+		canvas.draw_circle(Vector2.ZERO,pair[0],pair[1],true,-1,true)
+	for side in [-1,1]:
+		var a=side*PI/2
+		canvas.draw_arc(Vector2.ZERO,54,a-0.59,a+0.59,30,light,7,true)
+		canvas.draw_arc(Vector2.ZERO,59,a-0.36,a+0.36,20,Color.WHITE,2,true)
+	if kind==1:
+		for x in [-22,3]:
+			canvas.draw_polyline([Vector2(x+18,-25),Vector2(x-5,0),Vector2(x+18,25)],light,9,true)
+	else:
+		canvas.draw_arc(Vector2.ZERO,24,0,TAU,48,light,4,true)
+		for i in 4:
+			var axis=Vector2.RIGHT.rotated(i*PI/2)
+			canvas.draw_line(axis*17,axis*36,light,5,true)
+		canvas.draw_circle(Vector2.ZERO,11,light)
+		canvas.draw_circle(Vector2(-3,-3),5,Color.WHITE)
+	canvas.draw_set_transform(Vector2.ZERO)

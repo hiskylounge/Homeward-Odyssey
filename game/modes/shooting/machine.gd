@@ -9,6 +9,10 @@ const RELOAD=0.75
 const SHOT_H=14.58
 const SHOT_W=43.74
 const SHOT_V=960.0
+var kind=0
+var prefix=""
+var wall_at=INF
+var wall_id=""
 var missiles=[]
 var emitted=0
 var break_red=true
@@ -61,6 +65,9 @@ func safe_route(m,t,path):
 func spawn(m,t):
 	var wave=waves[cursor]
 	cursor+=1
+	if kind!=0:
+		spawn_unarmed(m,t,wave)
+		return
 	var options=[]
 	if phase=="" and t>=m.safety-EPS and t-previous>=cooldown-EPS and m.target-t>=1:
 		for path in wave.paths:
@@ -91,7 +98,7 @@ func launch(m,t):
 	var nozzle=pos(t)-Vector2(R,0)
 	emitted+=1
 	volley+=1
-	var bullet={"id":"E%03d"%emitted,"x":nozzle.x,"y":nozzle.y,"start":t}
+	var bullet={"id":prefix+"E%03d"%emitted,"x":nozzle.x,"y":nozzle.y,"start":t}
 	missiles.append(bullet)
 	m.combat.events.append([t,"enemy_fire",id,bullet.id,nozzle.x,nozzle.y])
 	flash=t
@@ -202,8 +209,47 @@ func ship_entry(m,b,end):
 		if u>1: break
 	return INF
 
+func spawn_unarmed(m,t,wave):
+	var options=[]
+	var duration=(1920+2*R)/approach
+	for y in wave.heights:
+		if clear_leg(m,t,Vector2(1920+R,y),duration,Vector2(-R,y)): options.append(y)
+	if options.is_empty():
+		m.combat.events.append([t,"skip",wave.id,"blocked"])
+		return
+	var rng=RandomNumberGenerator.new()
+	rng.seed=int(seed_value)+137
+	var y=options[rng.randi_range(0,options.size()-1)]
+	id=wave.id
+	spawned=1
+	choices.append(y)
+	origin=Vector2(1920+R,y)
+	velocity=Vector2(-approach,0)
+	since=t
+	until=t+duration
+	phase="depart_plain"
+	m.combat.events.append([t,"spawn",id,y])
+
+func steer(m,end):
+	origin=pos(m.t)
+	since=m.t
+	var aim=clampf(m.y,108,972)
+	velocity.y=clampf((aim-origin.y)*2.1,-190,190) if origin.x>m.x else 0.0
+	var a=origin+Vector2(m.t*m.vx-m.x,0)
+	var b=pos(end)+Vector2(end*m.vx-m.x,0)
+	var bounds=Rect2(a,Vector2.ZERO).expand(b).grow(R)
+	for part in m.field.pieces:
+		if part.box.position.x>bounds.end.x: break
+		if not bounds.intersects(part.box) or m.combat.destroyed.has(part.id): continue
+		var u=rock_entry(m.field,part,a,b)
+		if u<=1 and lerpf(m.t,end,u)<wall_at:
+			wall_at=lerpf(m.t,end,u)
+			wall_id=part.id
+
 func scan(m,end):
-	var stop=super.scan(m,end)
+	wall_at=INF
+	if kind==2 and phase!="": steer(m,end)
+	var stop=minf(wall_at,super.scan(m,end))
 	impacts_now.clear()
 	shot_at=INF
 	for b in missiles:
@@ -223,6 +269,13 @@ func settle(m,t):
 	# A volley already charged fires even when the gun is hit at release.
 	if next_hit<=t+EPS and not shot_hits.is_empty() and charging() and absf(until-t)<=EPS:
 		launch(m,t)
+	if wall_at<=t+EPS and shot_hits.is_empty():
+		blocked+=1
+		impacts.append([t,pos(t)])
+		c.events.append([t,"block",id,wall_id])
+		phase=""
+		until=INF
+		ship_touch=false
 	if super.settle(m,t):
 		cause="machine"
 		fatal_ids.append(id)

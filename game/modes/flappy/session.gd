@@ -6,6 +6,8 @@ const Defaults = preload("res://data/flight.tres")
 var CONFIG = "user://flight.json"
 var LAST = "user://flight_last.json"
 var STATS = "user://flight_stats.json"
+const FLEETS="user://shooting_fleets.json"
+var fleet_saved={}
 var settings = preload("res://core/settings.gd").new()
 const Planner=preload("res://modes/flight/planner.gd")
 var live_stage={}
@@ -52,7 +54,8 @@ func _ready():
 		CONFIG="user://shooting.json"
 		LAST="user://shooting_last.json"
 		STATS="user://shooting_stats.json"
-	stage = read_json(stage_path(7 if shooting else 9))
+	fleet_saved=read_json(FLEETS)
+	stage = load_stage(7 if shooting else 9)
 	tuning = Defaults.duplicate(true)
 	if shooting: tuning.enable_shooting()
 	tuning.restore(load_settings())
@@ -61,7 +64,7 @@ func _ready():
 	setup_art()
 	fast = "--fast" in args
 	for i in range(1,10 if shooting else 13):
-		if "--stage%d"%i in args: stage=read_json(stage_path(i))
+		if "--stage%d"%i in args: stage=load_stage(i)
 	reset()
 	if not get_tree().has_meta("flight_boot"):
 		get_tree().set_meta("flight_boot",true)
@@ -78,6 +81,47 @@ func _ready():
 			presses=Planner.plan(stage,tuning.values,fast,int(m.combat.enabled))
 			return
 		presses=Planner.plan(stage,tuning.values,fast,0 if "--upper" in args else (2 if "--alternate" in args else 1))
+
+func load_stage(n):
+	var data=read_json(stage_path(n))
+	if data.get("enemy")=="machine" and fleet_saved.has(data.id) and "--shoot-test" not in OS.get_cmdline_user_args():
+		var counts=fleet_saved[data.id]
+		if counts is Array and counts.size()==4 and counts.all(func(v):return (v is float or v is int) and v>=0 and v<=30) and counts[3]>=1 and counts[3]<=6:
+			data.fleet=counts.map(func(x):return int(x))
+	return data
+
+func fleet_input(key,ok,back,direction):
+	if back or key==KEY_C:
+		menu()
+		return
+	fleet_row=posmod(fleet_row+int(key==KEY_DOWN)-int(key==KEY_UP),4)
+	if direction:
+		var min_value=1 if fleet_row==3 else 0
+		var max_value=6 if fleet_row==3 else 30
+		fleet_edit[fleet_row]=clampi(fleet_edit[fleet_row]+direction,min_value,max_value)
+		fleet_original=false
+	if key==KEY_D:
+		fleet_edit=Fleet.defaults(stage)
+		fleet_original=true
+	if key in [KEY_1,KEY_2,KEY_3,KEY_4]:
+		fleet_edit=[[6,0,0,1],[0,8,0,1],[0,0,8,1],[3,4,3,2]][key-KEY_1].duplicate()
+		fleet_original=false
+	if not ok: return
+	if not fleet_original and not fits_fleet():
+		notify("등장 수를 줄이거나 동시 상한을 높여 주세요")
+		return
+	var updated=fleet_saved.duplicate(true)
+	if fleet_original: updated.erase(stage.id)
+	else: updated[stage.id]=fleet_edit.duplicate()
+	if not save_json(FLEETS,updated):
+		notify("저장 실패")
+		return
+	fleet_saved=updated
+	stage=load_stage(int(stage.id.right(2)))
+	demo={}
+	routes.clear()
+	menu()
+	notify("함선 설정 저장 완료")
 
 func stage_path(n):
 	return ("res://data/shooting%02d.json" if shooting else "res://data/flappy%02d.json")%n
@@ -131,6 +175,7 @@ func record()->Dictionary:
 	"elapsed":m.t,"progress":m.t/m.target,"outcome":m.outcome,"position":[m.x+m.vx*m.t,m.y],
 	"contact":[m.contact.x,m.contact.y],"velocity":m.vy,"bins":bins.duplicate(),"min_gap":m.min_gap,"hits":m.hit_ids,"closest_x":m.field.closest_x}
 	if shooting:
+		if stage.has("fleet"): data.spawned=m.hunt.counts.duplicate()
 		if m.machine:
 			data.machines={"kills":m.hunt.kills,"fired":m.hunt.emitted,"escaped":m.hunt.escaped,"paths":m.hunt.choices,"broken":m.hunt.broken}
 		elif m.hunt:
@@ -148,7 +193,7 @@ func finish():
 		get_tree().quit(0 if m.outcome=="success" else 1)
 		return
 	last = record()
-	var key = stage.id+" · "+speed_name()+" · "+str(JSON.stringify(tuning.values).md5_text()).left(6)
+	var key = stage.id+(" "+str(stage.fleet) if stage.has("fleet") else "")+" · "+speed_name()+" · "+str(JSON.stringify(tuning.values).md5_text()).left(6)
 	var row = stats.get(key,{"config":tuning.values.duplicate(),"runs":0,"success":0,"top":0,"bottom":0,"gate":0,"meteor":0,"ceiling":0,"floor":0,"hits":{},"seconds":0.0,"progress":0.0,"inputs":0,"bins":[0,0,0],"failures":[0,0,0,0,0,0]})
 	for id in m.hit_ids: row.hits[id]=row.hits.get(id,0)+1
 	row.runs+=1
@@ -307,6 +352,9 @@ func _input(e):
 		if ok or cmd=="pause": mode="play"
 		elif back: menu()
 		return
+	if mode=="fleet":
+		fleet_input(key,ok,back,direction)
+		return
 	if mode=="settings":
 		var fields=tuning.fields
 		selection=posmod(selection+int(key==KEY_DOWN)-int(key==KEY_UP),fields.size())
@@ -314,6 +362,12 @@ func _input(e):
 		if key==KEY_D: tuning.restore()
 		if key==KEY_L: tuning.restore(load_settings())
 		if ok:
+			if shooting:
+				for n in [7,8,9]:
+					var data=load_stage(n)
+					if data.has("fleet") and not fits_fleet(data,data.fleet):
+						notify("%02d 함선 설정과 맞지 않습니다. 이동 시간을 줄여 주세요."%n)
+						return
 			if save_json(CONFIG,tuning.values):
 				demo={}
 				menu()
@@ -389,11 +443,16 @@ func _input(e):
 			fast=selected_fast
 			start()
 	elif mode=="menu":
-		if key==KEY_V:
+		if m.machine and (key==KEY_C or (e is InputEventJoypadButton and e.button_index==JOY_BUTTON_X)):
+			fleet_edit=stage.get("fleet",Fleet.defaults(stage)).duplicate()
+			fleet_original=not stage.has("fleet")
+			fleet_row=0
+			mode="fleet"
+		elif key==KEY_V:
 			validate_route()
 		elif key in [KEY_UP,KEY_DOWN]:
 			var n=1+posmod(int(stage.id.right(2))-1+(1 if key==KEY_DOWN else -1),9 if shooting else 12)
-			stage=read_json(stage_path(n))
+			stage=load_stage(n)
 			demo={}
 			reset()
 		elif direction:
@@ -409,7 +468,7 @@ func open_map():
 	section=0
 	if replay: playback("지도")
 	elif not demo.is_empty(): playback("지도",-1,demo)
-	elif not last.is_empty() and last.stage.id==stage.id and last.fast==fast: playback("지도",-1,last)
+	elif not last.is_empty() and last.stage.id==stage.id and last.fast==fast and last.stage.get("fleet",[])==stage.get("fleet",[]): playback("지도",-1,last)
 	else: playback("지도",-1,{"stage":stage,"config":tuning.values.duplicate(),"inputs":[],"elapsed":0,"fast":fast})
 	m.field.analyze(m.vx,fast)
 	map_presses=presses

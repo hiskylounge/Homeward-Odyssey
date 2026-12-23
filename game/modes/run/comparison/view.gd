@@ -4,7 +4,7 @@ const HOT=Color("ff8066")
 const AMBER=Color("ffc277")
 const TINT=[TEAL,AMBER,HOT]
 func title(i):
-	return "중력  %d   ×%.2f"%[i+1,board.env_panel.values[i]]
+	return "%d    %s"%[i+1,Route.LABELS[i]]
 const WEATHER=["운석 없음","구간형","상시형"]
 var settings_rect=Rect2(1110,107,334,84)
 var air_rect=Rect2(1460,107,352,84)
@@ -100,15 +100,15 @@ func menu_draw():
 	ridge(0,950,330,120,.12,Color("494267"))
 	ridge(1,1060,245,82,.3,Color("252743"))
 	draw_rect(Rect2(0,0,1920,1080),Color("06112298"))
-	caption(108,85,"ODYSSEY   /   RUN 60   ·   CRUST",30,TEAL)
-	caption(108,177,"귀환 경로   /   균열 지대",45)
+	caption(108,85,"ODYSSEY   /   RUN 60   ·   LAVA",30,TEAL)
+	caption(108,177,"귀환 경로   /   용암 상승",45)
 	settings_button()
 	for i in 3:
 		var r=ice_button(i)
 		draw_rect(r,Color("23516a") if r.has_point(get_local_mouse_position()) else INK)
 		draw_rect(r,FROST,false,2)
 		caption(r.position.x+24,160,["C   "+Route.CRUST[board.crust],"−","+"][i],29,FROST)
-	caption(670,85,"붕괴까지 %.2f초   − / +     G  %s ×%.2f  (, .)     I  %s %.1f초  [ ]"%[sim.delay,Route.VENT_MODES[board.geyser],sim.boost,Route.FLOORS[board.surface],sim.glide_seconds],24,FROST)
+	caption(670,85,"상승 속도  %d px/s  (− / +)     최고 수위  +%d px  U / O     T  %s"%[board.rate,board.cap,["지각 변동 없음","접근 융기","탑승 융기","침하"][board.tectonic]],24,FROST)
 	for i in 3:
 		var r=card(i)
 		var col=TINT[i]
@@ -116,11 +116,13 @@ func menu_draw():
 		draw_rect(r,col if board.mode==i+1 else Color("466079"),false,3)
 		var a=r.position.x+34
 		caption(a,303,title(i),38,col)
-		caption(a,359,"%.0f px   ·   %.1f초   ·   %.0f px 이동"%[270/board.env_panel.values[i],1.2/board.env_panel.values[i],720/board.env_panel.values[i]],24)
+		caption(a,359,["기존 지형 그대로 달리기","진입 후 최고 수위까지 상승하고 유지","더 높은 곳에서 시작해 상승·하강 반복"][i],24)
 		draw_line(Vector2(a,382),Vector2(a+480,382),Color("34465b"),2)
 		caption(a,421,board.records[i] if board.records[i] else "처음부터 시작   →",21,col)
 	caption(108,522,"구간 연습    /    "+title(board.mode-1),30,TINT[board.mode-1])
-	caption(684,522,"위 수치는 무풍 평지 최고 속도에서 한 번 점프했을 때의 높이, 체공 시간, 전진 거리입니다.",24)
+	caption(684,522,"C   균열 %.2f초  J / K     G   %s ×%.2f  (, .)     I   %s  %.1f초  [ ]"%[sim.delay,Route.VENT_MODES[board.geyser],sim.boost,Route.FLOORS[board.surface],sim.glide_seconds],23)
+	for band in sim.bands:
+		draw_rect(Rect2(108+1704*band[0]/Route.LENGTH,540,1704*(band[1]-band[0])/Route.LENGTH,71),Color(TINT[band[2]],.4))
 	for i in ([2,5] if board.weather==2 else []):
 		var a=108+1704*Route.STARTS[i]/Route.LENGTH
 		var b=108+1704*Route.STARTS[i+1]/Route.LENGTH
@@ -142,6 +144,11 @@ func menu_draw():
 	for p in sim.patches:
 		var point=Vector2(108+1704*p.a/Route.LENGTH,587-p.strip.start*.078)
 		draw_line(point,point+Vector2(1704*(p.b-p.a)/Route.LENGTH,0),HOT,9)
+	for p in sim.pools:
+		var left=108+1704*p.a/Route.LENGTH
+		var width=1704*(p.b-p.a)/Route.LENGTH
+		draw_rect(Rect2(left,540,width,70),Color("ff672832"))
+		draw_line(Vector2(left,601),Vector2(left+width,601),HOT,6)
 	for i in 7:
 		var col=TINT[board.mode-1]
 		var r=slot(i)
@@ -154,11 +161,86 @@ func menu_draw():
 	if board.result:
 		center(795,"%s    ·    %s    /    %s    ·    %.1f초    ·    운석 %d개    점프 %d회    이단 %d회"%["전체" if board.entry<0 else "F%d 연습"%(board.entry+1),board.result,Route.NAMES[sim.zone()],sim.now,sim.skyfall.total if sim.skyfall else 0,sim.counts[0],sim.counts[1]],31,TINT[board.mode-1])
 	else:
-		center(795,"붉은 지면은 밟으면 무너집니다. 점프로 피하거나 단단한 땅으로 이동하세요.    /    F3   연속 균열    /    패턴 #%d"%board.pattern,26,AMBER)
+		center(795,"F3   하강 평원에서 두 웅덩이를 연속으로 통과하세요.    /    점선은 최고 수위입니다.    /    #%d"%board.pattern,26,AMBER)
 	var env=board.env_panel.values
-	center(856,"W   바람 [ %s ]   ·   %d px/s   ·   강풍 %.1f초 / 무풍 %.1f초       M   운석 [ %s ]       Tab   중력 전환"%[Route.WINDS[env[6]],env[3],env[4],env[5],WEATHER[board.weather-1]],26,AMBER)
+	center(856,"W   바람 [ %s ]   ·   %d px/s   ·   강풍 %.1f초 / 무풍 %.1f초       M   운석 [ %s ]       Tab   유형 전환"%[Route.WINDS[env[6]],env[3],env[4],env[5],WEATHER[board.weather-1]],26,AMBER)
 	center(927,"A · D  또는  ← →    이동        Space    점프 · 이단 점프        P    일시정지        Esc    종료",27)
 	center(990,"1 · 2 · 3   전체 코스     /     F1 ~ F7   구간 연습     /     R   같은 패턴 재시작     /     N   새 패턴",25,TEAL)
+
+func draw_lava():
+	for p in sim.pools:
+		var l=maxf(-10,world(p.a,0).x)
+		var r=minf(1930,world(p.b,0).x)
+		if r<=l: continue
+		var top=world(0,p.level).y
+		var limit=world(0,p.floor+sim.lava_cap).y
+		var center_x=(l+r)*.5
+		draw_dashed_line(Vector2(l,limit),Vector2(r,limit),Color("ff9769cc"),3,14)
+		if top<1080:
+			draw_rect(Rect2(l,top,r-l,1080-top),Color("931d2bec"))
+			for j in 6:
+				var h=12+j*15
+				draw_rect(Rect2(l,top,r-l,h),Color("ff521a32"))
+			for j in 4:
+				draw_rect(Rect2(l,top-6*j,r-l,6*j+4),Color("ff7d2238"))
+			draw_line(Vector2(l,top),Vector2(r,top),Color("ffac32"),10)
+			draw_line(Vector2(l,top),Vector2(r,top),Color("fff39a"),4)
+			for j in 56:
+				var u=p.a+fposmod(j*151.27+sim.now*28,p.b-p.a)
+				var xx=world(u,0).x
+				var phase=fposmod(sim.now*(.5+.1*(j%4))+j*.618,1)
+				if j%3==0:
+					draw_circle(Vector2(xx,top-phase*85),3*(1-phase),Color(AMBER,1-phase))
+				else:
+					var yy=top+10+(j*17)%135
+					draw_line(Vector2(xx,yy),Vector2(xx+11+14*phase,yy),Color("ffb23688"),3)
+		if sim.x>=p.a and sim.x<p.b:
+			draw_rect(Rect2(760,175,545,55),Color("361c29ef"))
+			caption(780,213,"용암  %s    /    발과 거리 %d px"%[p.phase,ceili(sim.y-p.level)],28,AMBER)
+		elif r-l>190 and top<1100:
+			caption(center_x-51,limit-15,"용암  "+p.phase,22,HOT)
+
+func draw_plates():
+	if not board.tectonic: return
+	var ink=TINT[board.tectonic-1]
+	var dir=1 if board.tectonic==3 else -1
+	for p in sim.plates:
+		var s=p.s
+		var a=world(s.left,s.start)
+		var b=world(s.right,s.end)
+		if b.x<0 or a.x>1920: continue
+		var w=b.x-a.x
+		var dy=dir*sim.amplitude/sim.zoom_out
+		var orig=world(s.left,p.base)
+		var target=orig+Vector2(0,dy)
+		if not p.done:
+			draw_rect(Rect2(orig.x,minf(orig.y,target.y),w,absf(dy)),Color(ink,.12))
+			draw_dashed_line(target,target+Vector2(w,0),ink,3,13)
+		draw_rect(Rect2(a,Vector2(w,40)),Color("26364b"))
+		draw_line(a,b,ink,6)
+		for j in 4:
+			var c=a.lerp(b,(j+.5)/4)+Vector2(0,21)
+			draw_polyline(PackedVector2Array([c+Vector2(-12,-dir*5),c+Vector2(0,dir*6),c+Vector2(12,-dir*5)]),ink,4)
+		if not p.done:
+			var anchor=a.lerp(b,.5)+Vector2(0,-58)
+			if p.at>=0: anchor.y=minf(a.y,target.y)-155
+			var label=["접근","탑승","침하"][board.tectonic-1] if p.at<0 else "%.1f초"%maxf(0,p.at+sim.seconds-sim.now)
+			draw_rect(Rect2(anchor-Vector2(50,25),Vector2(100,44)),INK)
+			caption(anchor.x-32,anchor.y+6,label,23,ink)
+
+func draw_bands():
+	for band in sim.bands:
+		var a=world(band[0],0).x
+		var b=world(band[1],0).x
+		if b<0 or a>1920: continue
+		var col=TINT[band[2]]
+		draw_rect(Rect2(a,280,b-a,800),Color(col,.11))
+		for edge in [a,b]:
+			draw_dashed_line(Vector2(edge,280),Vector2(edge,1080),Color(col,.82),3,17)
+		var tag=clampf((a+b)*.5,maxf(a+86,96),minf(b-86,1824))
+		if b>170 and a<1750:
+			draw_rect(Rect2(tag-80,280,160,52),INK)
+			caption(tag-58,317,"×%.2f"%sim.settings[band[2]],30,col)
 
 func draw_wind():
 	var env=sim.settings
@@ -183,9 +265,12 @@ func _draw():
 		menu_draw()
 		return
 	terrain()
+	draw_bands()
 	draw_ice()
+	draw_plates()
 	draw_crust()
 	draw_vents()
+	draw_lava()
 	if sim.skyfall:
 		SkyView.paint(self,sim,false)
 		if sim.skyfall.active or sim.skyfall.due:
@@ -201,10 +286,10 @@ func _draw():
 			draw_dashed_line(hit,world(b.x+b.vx*(sim.now-b.at),b.y+b.vy*(sim.now-b.at)),Color(ink,.68),2,12)
 	particles()
 	draw_wind()
-	caption(48,240,"C   %s   %.2f초  (− / +)    ·    G   %s    /    I   %s"%[Route.CRUST[board.crust],sim.delay,Route.VENT_MODES[board.geyser],Route.FLOORS[sim.surface]],22,AMBER)
-	var tint=TINT[board.mode-1]
-	caption(48,70,"%s    /    %02d   %s"%[title(board.mode-1),sim.zone()+1,Route.NAMES[sim.zone()]],32,tint)
-	caption(48,113,"M    "+WEATHER[board.weather-1]+"      /      Tab    중력 전환",22,tint)
+	caption(48,240,"%s   %d px/s  − / +    ·    최고 +%d px  U / O    ·    T  %s"%[Route.LABELS[board.mode-1],board.rate,board.cap,["변동 없음","접근 융기","탑승 융기","침하"][board.tectonic]],21,TINT[board.mode-1])
+	var tint=TINT[sim.gravity_slot]
+	caption(48,70,"%s    /    %02d   %s"%["중력 ×%.2f"%sim.settings[sim.gravity_slot],sim.zone()+1,Route.NAMES[sim.zone()]],32,tint)
+	caption(48,113,"M    "+WEATHER[board.weather-1]+"      /      Tab    유형 전환",22,tint)
 	if sim.last_jump: caption(48,155,sim.last_jump,23)
 	var progress=sim.x/sim.finish_x
 	draw_rect(Rect2(652,48,580,12),Color("45536a"))
@@ -222,6 +307,6 @@ func _draw():
 		center(484,"일시정지",55)
 		center(568,"P   계속하기     /     R   재시작     /     Esc   코스 선택",29,TEAL)
 	elif sim.clock.elapsed<0:
-		center(321,title(board.mode-1)+"     ·     Tab  중력 전환",41,tint)
+		center(400,title(board.mode-1)+"     ·     Tab  유형 전환",41,tint)
 		center(495,str(ceili(-sim.clock.elapsed/1e6)),130)
 		center(575,"A · D  또는  ← →   이동      Space   점프 · 이단 점프      Esc   코스 선택",28)

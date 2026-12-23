@@ -102,9 +102,10 @@ const PATCHES=[[80,560],[4760,5170],[5520,6100],[6300,6840],[6970,7590],[8780,92
 var patches=[]
 var delay:=.85
 
-func prepare_crust(kind:int):
+func prepare_crust(kind:int,tectonic:=false):
 	if not kind: return
 	for pair in PATCHES:
+		if tectonic and PLATES.any(func(span): return span[0]<pair[1] and span[1]>pair[0]): continue
 		var stop=pair[1]
 		var a=maxi(pair[0],stop-330) if kind==1 else pair[0]
 		var i=track.index(stop)
@@ -140,9 +141,159 @@ func check_crust():
 			p.strip.gap=p.b-p.a
 			track.hazards.append(p.strip.id)
 
+# The second gravity slot is the baseline. Bands use world X in both directions.
+const BANDS=[[750,2200,0],[2950,4160,2],[11100,12400,0],[12400,13800,2],[14900,16450,0],[21050,22250,2],[22250,23900,0],[25500,26200,2],[26400,27700,0],[31500,32500,0],[32500,33300,2]]
+const LABELS=["용암 없음","지속 상승","주기적 상승"]
+# Start, end and low point in world space. Basin clocks are independent of camera and direction.
+const POOLS=[[1950,4220,3270],[11200,12900,12000],[13100,14900,14000],[22750,24500,24000],[31750,33680,33100]]
+var lava_kind:=1
+var lava_speed:=100
+var lava_cap:=90
+var pools=[]
+
+func setup_lava(kind:int):
+	lava_kind=kind
+	pools.clear()
+	if kind==1: return
+	for span in POOLS:
+		var floor_y=track.parts[track.index(span[2])].height(span[2])
+		pools.append({"a":span[0],"b":span[1],"floor":floor_y,"start":-1.0,"level":floor_y-(200 if kind==2 else 100),"phase":"대기"})
+
+func update_lava():
+	for p in pools:
+		var inside=x>=p.a and x<p.b
+		if p.start<0:
+			if not inside: continue
+			p.start=now
+		var age=now-p.start
+		var h=-200.0+age*lava_speed
+		p.phase="상승"
+		if lava_kind==3:
+			var rise=(lava_cap+100.0)/lava_speed
+			var t=fposmod(age,2*rise+1.6)
+			if t<rise: h=-100+t*lava_speed
+			elif t<rise+.6:
+				h=lava_cap
+				p.phase="최고 수위"
+			elif t<2*rise+.6:
+				h=lava_cap-(t-rise-.6)*lava_speed
+				p.phase="하강"
+			else:
+				h=-100
+				p.phase="저수위"
+		elif h>=lava_cap:
+			h=lava_cap
+			p.phase="최고 수위"
+		p.level=p.floor+h
+		if inside and y<=p.level:
+			fail="LAVA"
+			return
+
+const PLATES=[[6360,6800],[12080,12880],[13550,14350],[24050,24650],[25450,26250]]
+const Geo=preload("res://modes/run/meteor_geometry.gd")
+var plates=[]
+var motion:=0
+var amplitude:=200
+var seconds:=.70
+
+func split_flat(at:float):
+	var i=track.index(at)
+	var s=track.parts[i]
+	assert(s.change==0 and s.grade==0 and s.left<at and at<s.right)
+	var tail=Track.Strip.new()
+	tail.left=at
+	tail.right=s.right
+	tail.start=s.start
+	tail.end=s.end
+	tail.rise=s.rise
+	tail.gap=s.gap
+	s.rise=0
+	s.gap=0
+	s.right=at
+	track.parts.insert(i+1,tail)
+	return tail
+
+func prepare_plates(which:int):
+	motion=which
+	for span in PLATES:
+		var strip=split_flat(span[0])
+		split_flat(span[1])
+		plates.append({"s":strip,"base":strip.start,"at":-1.0,"done":false})
+	track.hazards.clear()
+	for i in track.parts.size():
+		var s=track.parts[i]
+		s.id=i
+		if s.gap or s.rise: track.hazards.append(i)
+	part=track.index(x)
+
+func move_plates(dt:float):
+	var changed=false
+	for p in plates:
+		if p.done: continue
+		var s=p.s
+		var aboard=not air and part==s.id
+		if p.at<0:
+			if motion==1:
+				if x<s.left-700 or x>s.right+700: continue
+			elif not aboard: continue
+			p.at=now
+		var t=(now+dt-p.at)/seconds
+		var d=amplitude*smoothstep(0,1,t)*(-1 if motion==3 else 1)
+		s.start=p.base+d
+		s.end=s.start
+		track.parts[s.id-1].rise=d
+		s.rise=-d
+		if aboard: y=s.start
+		changed=true
+		p.done=t>=1
+	if changed and skyfall:
+		for b in skyfall.active:
+			if b.stop<=now: continue
+			var ray=b.duplicate()
+			ray.x+=b.vx*(now-b.at)
+			ray.y+=b.vy*(now-b.at)
+			ray.at=now
+			Geo.environment(self,ray)
+			b.stop=ray.stop
+			b.surface=ray.surface
+
+const PRESET=[.4,1.0,1.8,270,3.0,3.0,0]
+var layout_id:=0
+var gravity_slot:=-1
+var bands=[]
+
+func configure_bands(layout:int):
+	layout_id=layout
+	bands.clear()
+	for band in BANDS:
+		if layout==3 or (layout==2 and band[2]==0): bands.append(band)
+	update_gravity()
+
+func slot_at(at:float) -> int:
+	for band in bands:
+		if at<band[0]: break
+		if at<band[1]: return band[2]
+	return 1
+
+func update_gravity():
+	var slot=slot_at(x)
+	if slot==gravity_slot: return
+	gravity_slot=slot
+	# Anchor the next arc at the crossing, without spending a jump or resetting the trail.
+	if air:
+		launch_y=y
+		initial_v=vy
+		flight_start=now
+		launch_us=roundi(now*1e6)
+	course.jump_height=DATA.jump_height/settings[slot]
+	course.apex_seconds=DATA.apex_seconds/settings[slot]
+
 func move_interval(dt:float):
 	check_crust()
+	if motion: move_plates(dt)
 	super.move_interval(dt)
+	if not fail and lava_kind>1: update_lava()
+	if layout_id: update_gravity()
 	if absf(vx)<.0001 and absf(momentum)>absf(wind_velocity()): momentum=0
 	if measuring:
 		highest=maxf(highest,y)
@@ -173,7 +324,7 @@ func wind_velocity() -> float:
 	var t=wind_age()
 	return wind_sign()*settings[3]*smoothstep(0,.4,t)*smoothstep(0,.4,settings[4]-t)
 
-static func create(mode:int,pattern_id:=1001,entry:=-1,gravity_id:=2,config=DEFAULT_AIR,kind:=0):
+static func create(mode:int,pattern_id:=1001,entry:=-1,gravity_id:=2,config=DEFAULT_AIR,kind:=0,which:=0):
 	var data={"id":"D","seconds":60,"strips":[],"items":[],"groups":[{"id":"D","kind":"single"}]}
 	var left=0
 	for row in PROFILE:
@@ -205,7 +356,8 @@ static func create(mode:int,pattern_id:=1001,entry:=-1,gravity_id:=2,config=DEFA
 		if mode==2: m.skyfall.pin_cursor=Cross.TRIGGERS.bsearch(m.x)
 		m.clock.safety=0
 		m.clock.elapsed=-800000
-	m.prepare_crust(kind)
+	m.prepare_crust(kind,which!=0)
+	if which: m.prepare_plates(which)
 	m.steer(0)
 	return m
 

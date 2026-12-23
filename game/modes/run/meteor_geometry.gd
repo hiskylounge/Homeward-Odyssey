@@ -25,10 +25,11 @@ static func edge(x:float,y:float,vx:float,vy:float,r:float,dx:float,dy:float) ->
 static func environment(m,b:Dictionary):
 	var until:float=m.clock.target/1e6-b.at
 	var name:=""
-	var left:float=b.x+b.vx*until-b.r
+	var left:float=minf(b.x,b.x+b.vx*until)-b.r
+	var right:float=maxf(b.x,b.x+b.vx*until)+b.r
 	for s in m.track.parts:
 		if s.right<left: continue
-		if s.left>b.x+b.r: break
+		if s.left>right: break
 		var count:=maxi(1,ceili((s.right-s.left)/8)) if s.change!=0 else 1
 		var x:float=s.left
 		var y:float=s.start
@@ -48,8 +49,8 @@ static func environment(m,b:Dictionary):
 				name="T%02d"%(s.id+1)
 	if m.obstacles:
 		for o in m.obstacles.items:
-			if o.left>b.x+b.r: break
-			if o.right<b.x+b.vx*until-b.r: continue
+			if o.left>right: break
+			if o.right<left: continue
 			for j in o.points.size():
 				var a:Vector2=o.points[j-1]
 				var d:Vector2=o.points[j]-a

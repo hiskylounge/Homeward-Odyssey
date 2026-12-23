@@ -1,11 +1,22 @@
 extends "res://modes/run/free_run.gd"
-## Identical FREE course in all three trials. Distance, not a timer, ends the run.
+## Identical FREE course in all trials. Distance, not a timer, ends the run.
 const DATA=preload("res://data/run_01.tres")
 const LENGTH=34200.0
 const STARTS=[0,4000,7850,12300,16300,20700,24900,31300]
 const NAMES=["착륙 평원","계단 암반","단층 협곡","하강 능선","파손된 도크","깊은 균열","기지 외벽","귀환 지점"]
 const ROCKS={2600:"S02",6350:"M01",11300:"S01",15300:"M01",19500:"S02",23800:"M01",26900:"S02",30500:"M01",33300:"S01"}
 const PINS=[3650,7460,12250,14200,20500,24800,27900,32000]
+# Add in waves across the entire course so raising the count preserves
+# the existing impacts for a given seed. Keep targets on solid ground.
+const EXTRA=[5220,10650,16000,17300,22100,25800,29400,33790,
+	3000,6800,13050,18900,23380,27400,31000,32700,
+	4400,8470,11750,14700,19950,25300,28670,31510]
+const MAX_COUNT=32
+const MIN_RATE=1
+const MAX_RATE=900
+var slow_rate:=520
+var fast_rate:=635
+
 # Each row ends at an absolute X, followed by the gap and step to the next
 # solid surface. The optional pair gives the tangent angles of a curved ramp.
 const PROFILE=[
@@ -23,7 +34,11 @@ const RATE=510.0
 var front:=-1350.0
 var trial:=1
 
-static func create(mode:int):
+var chase:=false
+var pursuit_speed:=RATE
+var pattern:=0
+
+static func create(mode:int,pattern_id:=0,count:=8,low:=520,high:=635):
 	var data={"id":"D","seconds":60,"strips":[],"items":[],"groups":[]}
 	var left=0
 	for row in PROFILE:
@@ -36,10 +51,23 @@ static func create(mode:int):
 		data.weather=JSON.parse_string(FileAccess.get_file_as_string("res://data/meteors.json")).rules
 		data.weather.global_enabled=false
 		data.weather.pins=PINS
+		if mode>=5:
+			data.weather.drop_count=clampi(count,0,MAX_COUNT)
+			data.weather.pins=(PINS+EXTRA).slice(0,maxi(8,data.weather.drop_count))
 	var field=Track.new(data)
 	field.shapes=JSON.parse_string(FileAccess.get_file_as_string("res://data/obstacles.json")).types
 	var m=load("res://modes/run/comparison/route.gd").new(DATA,false,field)
 	m.trial=mode
+	m.chase=mode in [3,4,6]
+	if mode in [4,6]:
+		m.front=-780.0
+		if mode==6:
+			m.slow_rate=clampi(low,MIN_RATE,MAX_RATE)
+			m.fast_rate=clampi(high,m.slow_rate,MAX_RATE)
+		m.pursuit_speed=m.fast_rate
+	if mode>=5:
+		m.pattern=pattern_id if pattern_id else randi_range(1000,9999)
+		m.skyfall=preload("res://modes/run/comparison/shower.gd").new(data.weather,m.pattern)
 	m.finish_x=LENGTH
 	m.steer(0)
 	return m
@@ -49,7 +77,12 @@ func zone() -> int:
 
 func move_interval(dt:float):
 	super.move_interval(dt)
-	if trial==3 and not forecast and not fail:
+	if not chase or forecast or fail: return
+	if trial==3:
 		# Cap the lead, so the crumbling ground remains relevant after a long sprint.
 		front=maxf(front+RATE*dt,x-1600.0)
-		if x<=front: fail="COLLAPSE"
+	else:
+		# Catch the runner on long straights. Reward recovery after a short stop.
+		pursuit_speed=lerpf(slow_rate,fast_rate,smoothstep(460,680,x-front))
+		front+=pursuit_speed*dt
+	if x<=front: fail="COLLAPSE"

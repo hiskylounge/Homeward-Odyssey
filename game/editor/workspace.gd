@@ -1,4 +1,5 @@
 extends Node2D
+const PlanetRun=preload("res://editor/planet_run.gd")
 const Sim=preload("res://modes/run/simulation.gd")
 const Course=preload("res://data/run_01.tres")
 const Planner=preload("res://modes/flight/planner.gd")
@@ -305,7 +306,10 @@ func audit():
 			if item.x>s.right or item.x<3*speed: errors.append("암석 위치 "+item.id)
 		for x in d.get("weather",{}).get("pins",[]):
 			if x<total and pin_error(x)!="": errors.append("별똥별 X %d   ·   "%x+pin_error(x))
-		if not run_path(): errors.append("자동 점프 미완주")
+		if d.has("planet"):
+			var issue=PlanetRun.validate(self)
+			if issue: errors.append(issue)
+		elif not run_path(): errors.append("자동 점프 미완주")
 	else:
 		errors.append_array(model.field.issues)
 		if layout is Dictionary and layout.rocks.any(func(r):return r[0]>total+1920): errors.append("목표 거리 밖의 운석")
@@ -338,6 +342,7 @@ func audit():
 	if errors.is_empty():
 		d.review=maxi(2,d.review)
 		note="전 구간 통과   ·   "+("자동 점프" if d.mode==0 else "회피 + 사격" if d.mode==2 else "회피")+"   /   현재 시드만 검사 · 다른 입력과 난이도 미검증"
+		if d.mode==0 and d.has("planet"): note="환경 배치 검사 완료   ·   AUTO로 처음부터 직접 완주해 주세요"
 	else:
 		d.review=1
 		note="전 구간 검사   ·   "+str(errors[0])+"   /   자동 경로 실패는 통과 불가 판정이 아닙니다"

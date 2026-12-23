@@ -514,6 +514,7 @@ func panel(done:bool):
 		draw_string(board.font,Vector2(647,662+i*90),t,HORIZONTAL_ALIGNMENT_CENTER,626,30,INK if selected==i else MILK)
 	center(838,"↑ ↓   선택      Enter / A   확인      F5   기록 저장      F6   최근 5초",22)
 
+var auto_distance=false
 func _draw():
 	if sim==null:
 		return
@@ -524,7 +525,7 @@ func _draw():
 	var a := runner.position
 	var manual:=sim.finish_x>0
 	if studio:
-		caption(48,62,("FREE   /   직접 이동" if manual else "AUTO   /   자동 전진"),26,TEAL)
+		caption(48,62,("FREE   /   직접 이동" if manual and not auto_distance else "AUTO   /   자동 전진"),26,TEAL)
 	if manual:
 		var goal:=world(sim.finish_x,0).x
 		if goal<1920:
@@ -540,11 +541,11 @@ func _draw():
 		if t<.4:
 			center(450,"GO!",110,Color(TEAL,clampf((.4-t)/.15,0,1)))
 	else:
-		center(258,"FREE    /    맵 끝까지 이동" if manual else "%s     /     %d s" % [sim.clock.stage_id,sim.clock.target/1e6],36,TEAL)
+		center(258,("AUTO" if auto_distance else "FREE")+"    /    맵 끝까지 이동" if manual else "%s     /     %d s" % [sim.clock.stage_id,sim.clock.target/1e6],36,TEAL)
 		var age := t-floorf(t)
 		center(456,str(ceili(-t)),160+roundi(32*maxf(0,1-age/.15)),Color(MILK,clampf((1-age)/.15,0,1)))
 		if studio:
-			center(548,"A · D 또는 ← →   이동     /     키를 놓으면 정지" if manual else "자동 전진    /    지정 시간 생존",29)
+			center(548,"A · D 또는 ← →   이동     /     키를 놓으면 정지" if manual and not auto_distance else "자동 전진    /    "+("끝까지 이동" if manual else "지정 시간 생존"),29)
 			center(601,"Space   점프·이단 점프     /     Esc   편집 복귀",25)
 		else:
 			center(548,"Space / A   점프와 이단 점프     ·     Esc / +   일시정지",29)

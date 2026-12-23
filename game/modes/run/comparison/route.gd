@@ -72,6 +72,8 @@ const CANYON=[17870,28340,33740]
 const MIXED=[1250,3650,5220,11850,13700,17870,22500,24500,28340,31650,33740]
 const WIDTH=110
 var vents=[]
+var vent_specs={}
+var ice_ranges=ICE
 var boost:=1.65
 var used={}
 var last_vent:=-1
@@ -81,13 +83,13 @@ func vent_check():
 	if air or fail or not vents: return
 	for start in vents:
 		if x<start: break
-		if x>=start+WIDTH or used.has(start): continue
+		if x>=start+vent_specs.get(start,{}).get("width",WIDTH) or used.has(start): continue
 		used[start]=true
 		last_vent=start
 		burst_time=now
 		frozen_jump=icy(x)
 		jumps=1
-		begin_flight(course.launch_speed()*boost)
+		begin_flight(course.launch_speed()*vent_specs.get(start,{}).get("boost",boost))
 		mark("jump")
 		measuring=true
 		lift=Vector2(x,y)
@@ -134,7 +136,7 @@ func check_crust():
 	for p in patches:
 		if p.gone: continue
 		if p.at<0:
-			if not air and x>=p.a and x<p.b: p.at=now+delay
+			if not air and x>=p.a and x<p.b: p.at=now+p.get("delay",delay)
 		elif now>=p.at:
 			p.gone=true
 			p.strip.right=p.a
@@ -166,23 +168,25 @@ func update_lava():
 			if not inside: continue
 			p.start=now
 		var age=now-p.start
-		var h=-200.0+age*lava_speed
+		var rate=p.get("rate",lava_speed)
+		var cap=p.get("cap",lava_cap)
+		var h=-200.0+age*rate
 		p.phase="상승"
-		if lava_kind==3:
-			var rise=(lava_cap+100.0)/lava_speed
+		if p.get("kind",lava_kind)==3:
+			var rise=(cap+100.0)/rate
 			var t=fposmod(age,2*rise+1.6)
-			if t<rise: h=-100+t*lava_speed
+			if t<rise: h=-100+t*rate
 			elif t<rise+.6:
-				h=lava_cap
+				h=cap
 				p.phase="최고 수위"
 			elif t<2*rise+.6:
-				h=lava_cap-(t-rise-.6)*lava_speed
+				h=cap-(t-rise-.6)*rate
 				p.phase="하강"
 			else:
 				h=-100
 				p.phase="저수위"
-		elif h>=lava_cap:
-			h=lava_cap
+		elif h>=cap:
+			h=cap
 			p.phase="최고 수위"
 		p.level=p.floor+h
 		if inside and y<=p.level:
@@ -233,12 +237,12 @@ func move_plates(dt:float):
 		var s=p.s
 		var aboard=not air and part==s.id
 		if p.at<0:
-			if motion==1:
+			if p.get("motion",motion)==1:
 				if x<s.left-700 or x>s.right+700: continue
 			elif not aboard: continue
 			p.at=now
-		var t=(now+dt-p.at)/seconds
-		var d=amplitude*smoothstep(0,1,t)*(-1 if motion==3 else 1)
+		var t=(now+dt-p.at)/p.get("seconds",seconds)
+		var d=p.get("amp",amplitude)*smoothstep(0,1,t)*(-1 if p.get("motion",motion)==3 else 1)
 		s.start=p.base+d
 		s.end=s.start
 		track.parts[s.id-1].rise=d

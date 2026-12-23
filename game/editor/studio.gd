@@ -20,6 +20,7 @@ var name_box:LineEdit
 var dialog=""
 var target=""
 var message=""
+var planet=preload("res://editor/planet_panel.gd").new()
 var free_preview=false
 var playing
 var tick=0
@@ -38,6 +39,7 @@ var invalid=false
 var bend_x=0.0
 
 func open_data(data,folder=""):
+	planet.active=false
 	view_section=-1
 	zone_drag=false
 	pin_drag=false
@@ -77,7 +79,7 @@ func _ready():
 	cfg.enable_shooting()
 	cfg.restore()
 	shapes=read("res://data/obstacles.json").types
-	open_data(template(2,7,false))
+	open_data(template(0,1,false))
 	if Catalog.import_old()>0: note="일부 이전 파일을 가져오지 못했습니다. 기존 파일은 그대로 있습니다."
 	if "--studio-probe" in OS.get_cmdline_user_args():
 		for mode in 3:
@@ -218,6 +220,12 @@ func paint(rect,all):
 			if rect.has_point(screen): draw_circle(screen,4 if mini else 9,sky)
 	else: lines(trace,A,rect,2 if mini else 3)
 	if d.mode==0: sky_overlay(rect,all,mini)
+	if mini and d.has("planet"):
+		for z in d.planet.zones:
+			if z.a>=d.duration: continue
+			var left=rect.position.x+z.a*rect.size.x/d.duration
+			var width=(minf(z.b,d.duration)-z.a)*rect.size.x/d.duration
+			draw_rect(Rect2(left,rect.position.y+3+z.kind*4,width,3),Color(planet.COLORS[int(z.kind)]))
 	if mini and not overview:
 		draw_rect(Rect2(rect.position+Vector2(section*rect.size.x/n,0),Vector2(rect.size.x/n,rect.size.y)),A,false,3)
 	draw_rect(rect,EDGE,false,2)
@@ -349,6 +357,10 @@ func _draw():
 	if playing: return
 	draw_rect(Rect2(0,0,1920,1080),Color("091222"))
 	list_objects()
+	if planet.active:
+		planet.paint(self)
+		if dialog!="": draw_dialog()
+		return
 	props()
 	txt(48,62,"ODYSSEY    /    STAGE STUDIO",30,A)
 	txt(490,47,(group.get_file() if group!="" else d.id+"  /  "+proposed),22,W,525)
@@ -361,7 +373,8 @@ func _draw():
 	btn(1220,112,188,"선택 삭제","delete")
 	txt(48,218,"전체 지도" if overview else "구간  %02d / %02d       %d – %d초"%[section+1,ceili(d.duration/5.0),section*5,section*5+5],29,W)
 	if d.mode==0:
-		txt(538,217,"높이  %d ~ %d"%[view_bottom,view_top],21,S)
+		btn(677,180,176,"행성 환경","planet",d.has("planet"))
+		txt(435,217,"높이  %d ~ %d"%[view_bottom,view_top],21,S)
 		for i in 5: btn(866+i*109,180,101,["↑","↓","확대","축소","맞춤"][i],"view"+str(i))
 		txt(48,712,"구간 드래그 선택    ·    보라  랜덤 낙하    /    회색  꺼짐    /    분홍  위치 지정" if sky_edit() and sky_tab==1 else "전체 고도   /   클릭으로 구간 이동     ·     Shift + 휠  위아래 이동     ·     Ctrl + 휠  높이 확대·축소",22,S)
 	else:
@@ -550,6 +563,9 @@ func apply_dialog():
 			name_box.select_all()
 			queue_redraw()
 			return
+		if planet.active:
+			planet.apply(self,snappedf(val,.001))
+			return
 		if resizing:
 			if val!=d.duration:
 				resize_run(int(val))
@@ -648,6 +664,9 @@ func manage(cmd):
 	return true
 
 func act(cmd):
+	if cmd=="planet":
+		planet.enter(self)
+		return
 	if sky_edit() and (cmd.begins_with("sky") or cmd=="delete" and sky_tab==2):
 		sky_action("sky_delete" if cmd=="delete" else cmd)
 		return
@@ -732,6 +751,7 @@ func act(cmd):
 						d.items.clear()
 						d.groups.clear()
 						d.erase("weather")
+						d.erase("planet")
 					elif layout is Array:
 						layout.clear()
 						if d.kind=="canyon": layout.append_array([[-640,184,896,0],[2000,184,896,0]])
@@ -779,7 +799,7 @@ func act(cmd):
 					else: d.review=3; note="승인본 저장 실패"
 			"run_auto","run_free":
 				free_preview=cmd=="run_free"
-				note="FREE   ·   직접 이동으로 맵 끝까지 도달   /   검수 기록 제외" if free_preview else "AUTO   ·   자동 전진으로 지정 시간 생존"
+				note="FREE   ·   직접 이동으로 맵 끝까지 도달   /   검수 기록 제외" if free_preview else ("AUTO   ·   자동 전진으로 맵 끝까지 도달" if d.has("planet") else "AUTO   ·   자동 전진으로 지정 시간 생존")
 			"play","part": launch(cmd=="play")
 			"png": export_maps()
 	queue_redraw()
@@ -851,19 +871,26 @@ func local_start():
 	tick=section*300
 
 func launch(from_start):
+	var environment=d.mode==0 and d.has("planet")
+	if environment:
+		var problem=PlanetRun.validate(self)
+		if problem:
+			note=problem
+			queue_redraw()
+			return
 	isolated=false
 	full=from_start
 	model=make_model()
 	tick=0
 	pending=0
 	freeze=0
-	if d.mode==0 and free_preview:
+	if d.mode==0 and (free_preview or environment):
 		if not full and section>0:
 			local_start()
 			freeze=90
-		var manual=preload("res://modes/run/free_run.gd").new(Course,d.fast_speed,model.track,2.5,int(d.seed))
+		var manual=PlanetRun.new(Course.duplicate(),d.fast_speed,model.track,2.5,int(d.seed)) if environment else preload("res://modes/run/free_run.gd").new(Course,d.fast_speed,model.track,2.5,int(d.seed))
 		manual.finish_x=total
-		manual.steer(0)
+		manual.steer(0 if free_preview else 1)
 		if isolated:
 			manual.x=model.x
 			manual.y=model.y
@@ -872,6 +899,7 @@ func launch(from_start):
 			manual.clock.elapsed=model.clock.elapsed
 			manual.now=model.now
 			if manual.skyfall: manual.skyfall.next_cycle=model.skyfall.next_cycle
+		if environment: manual.configure(PlanetRun.visible_env(self))
 		model=manual
 	elif not full and section>0:
 		if not check_path:
@@ -889,7 +917,8 @@ func launch(from_start):
 			advance()
 		freeze=90
 	if d.mode==0:
-		playing=preload("res://modes/run/lab.gd").new()
+		playing=preload("res://modes/run/comparison/view.gd").new() if environment else preload("res://modes/run/lab.gd").new()
+		playing.auto_distance=environment and not free_preview
 		playing.studio=true
 		playing.sim=model
 		playing.stage=d.index-1
@@ -963,6 +992,9 @@ func _input(e):
 		elif e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
 			for b in buttons:
 				if (b[1] in ["apply","cancel"] or b[1].begins_with("time")) and b[0].has_point(e.position): act(b[1]); return
+		return
+	if planet.active and not playing:
+		planet.handle(self,e)
 		return
 	if e is InputEventKey and e.pressed and not e.echo:
 		if playing:

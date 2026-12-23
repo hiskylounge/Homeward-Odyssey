@@ -29,7 +29,7 @@ func ice_button(i):
 
 func draw_ice():
 	if not sim.surface: return
-	for strip in (Route.ICE if sim.surface==1 else [[0,Route.LENGTH]]):
+	for strip in (sim.ice_ranges if sim.surface==1 else [[0,Route.LENGTH]]):
 		for s in sim.track.parts:
 			var a=maxf(s.left,strip[0])
 			var b=minf(s.right,strip[1])
@@ -69,7 +69,7 @@ func draw_crust():
 			draw_polyline(PackedVector2Array([v,v+Vector2(-10,14),v+Vector2(7,20),v+Vector2(-6,43)]),ink,3)
 		if active:
 			var left=maxf(0,p.at-sim.now)
-			draw_line(a+Vector2(0,49),a.lerp(b,clampf(left/sim.delay,0,1))+Vector2(0,49),ink,6)
+			draw_line(a+Vector2(0,49),a.lerp(b,clampf(left/p.get("delay",sim.delay),0,1))+Vector2(0,49),ink,6)
 			draw_rect(Rect2(mid+Vector2(-58,-168),Vector2(116,48)),INK)
 			caption(mid.x-45,mid.y-134,"%.2f초"%left,26,ink)
 
@@ -77,8 +77,9 @@ func draw_vents():
 	for start in sim.vents:
 		var s=sim.track.parts[sim.track.index(start)]
 		var a=world(start,s.height(start))
-		if a.x< -280 or a.x>2100: continue
-		var b=world(start+Route.WIDTH,s.height(start+Route.WIDTH))
+		var width=sim.vent_specs.get(start,{}).get("width",Route.WIDTH)
+		if world(start+width,0).x< -280 or a.x>2100: continue
+		var b=world(start+width,s.height(start+width))
 		var spent=sim.used.has(start)
 		var age=sim.now-sim.burst_time
 		var burst=start==sim.last_vent and age<.75
@@ -173,7 +174,7 @@ func draw_lava():
 		var r=minf(1930,world(p.b,0).x)
 		if r<=l: continue
 		var top=world(0,p.level).y
-		var limit=world(0,p.floor+sim.lava_cap).y
+		var limit=world(0,p.floor+p.get("cap",sim.lava_cap)).y
 		var center_x=(l+r)*.5
 		draw_dashed_line(Vector2(l,limit),Vector2(r,limit),Color("ff9769cc"),3,14)
 		if top<1080:
@@ -201,16 +202,16 @@ func draw_lava():
 			caption(center_x-51,limit-15,"용암  "+p.phase,22,HOT)
 
 func draw_plates():
-	if not board.tectonic: return
-	var ink=TINT[board.tectonic-1]
-	var dir=1 if board.tectonic==3 else -1
 	for p in sim.plates:
+		var kind=p.get("motion",sim.motion)
+		var ink=TINT[kind-1]
+		var dir=1 if kind==3 else -1
 		var s=p.s
 		var a=world(s.left,s.start)
 		var b=world(s.right,s.end)
 		if b.x<0 or a.x>1920: continue
 		var w=b.x-a.x
-		var dy=dir*sim.amplitude/sim.zoom_out
+		var dy=dir*p.get("amp",sim.amplitude)/sim.zoom_out
 		var orig=world(s.left,p.base)
 		var target=orig+Vector2(0,dy)
 		if not p.done:
@@ -224,7 +225,7 @@ func draw_plates():
 		if not p.done:
 			var anchor=a.lerp(b,.5)+Vector2(0,-58)
 			if p.at>=0: anchor.y=minf(a.y,target.y)-155
-			var label=["접근","탑승","침하"][board.tectonic-1] if p.at<0 else "%.1f초"%maxf(0,p.at+sim.seconds-sim.now)
+			var label=["접근","탑승","침하"][kind-1] if p.at<0 else "%.1f초"%maxf(0,p.at+p.get("seconds",sim.seconds)-sim.now)
 			draw_rect(Rect2(anchor-Vector2(50,25),Vector2(100,44)),INK)
 			caption(anchor.x-32,anchor.y+6,label,23,ink)
 
@@ -233,7 +234,7 @@ func draw_bands():
 		var a=world(band[0],0).x
 		var b=world(band[1],0).x
 		if b<0 or a>1920: continue
-		var col=TINT[band[2]]
+		var col=TINT[band[2]] if not studio else TINT[0 if sim.settings[band[2]]<sim.settings[1] else 2]
 		draw_rect(Rect2(a,280,b-a,800),Color(col,.11))
 		for edge in [a,b]:
 			draw_dashed_line(Vector2(edge,280),Vector2(edge,1080),Color(col,.82),3,17)
@@ -257,9 +258,24 @@ func draw_wind():
 		for i in 32:
 			var p=Vector2(fposmod(739*i+sim.now*sign_now*env[3]*2,2090)-85,247+(i*137)%746)
 			draw_line(p,p+Vector2(v*.25,0),Color(TEAL,absf(v)*.00065),2)
-	caption(48,198,text+"     /     F9   설정",23,TEAL)
+	caption(48,198,text.trim_prefix("W   ") if studio else text+"     /     F9   설정",23,TEAL)
+
+func terrain():
+	super.terrain()
+	if studio:
+		draw_bands()
+		draw_ice()
+		draw_plates()
+		draw_crust()
+		draw_vents()
+		draw_lava()
+		draw_wind()
+		caption(48,148,"중력  ×%.2f"%sim.settings[sim.gravity_slot],23,TEAL)
 
 func _draw():
+	if studio:
+		super._draw()
+		return
 	if not sim: return
 	if board.menu:
 		menu_draw()

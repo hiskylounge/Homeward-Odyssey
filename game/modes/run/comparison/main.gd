@@ -3,7 +3,7 @@ const Route=preload("res://modes/run/comparison/route.gd")
 var font=SystemFont.new()
 var view=preload("res://modes/run/comparison/view.gd").new()
 var menu=true
-var mode=1
+var mode=2
 var records=["",""]
 var pattern=Route.SEEDS.pick_random()
 var pending=0
@@ -12,7 +12,7 @@ var paused=false
 var entry=-1
 func _ready():
 	font.font_names=["Malgun Gothic","Arial"]
-	DisplayServer.window_set_title("ODYSSEY   /   RUN   ·   WEATHER   /   구간형과 상시형")
+	DisplayServer.window_set_title("ODYSSEY   /   RUN   ·   WEATHER 2   /   구간형과 상시형")
 	add_child(view)
 	view.sim=Route.create(mode,pattern)
 	view.refresh()
@@ -91,6 +91,6 @@ func _physics_process(_dt):
 		var why={"":"완주","OBSTACLE":"암석 충돌","CLIFF_FALL":"추락","METEOR":"별똥별 피격"}
 		result=why.get(m.fail,m.fail)
 		if entry<0:
-			records[mode-1]="#%d    %s    %.1f초    %d%%"%[pattern,result,m.now,floori(100*m.x/m.finish_x)]
+			records[mode-1]="#%d    %s    %.1f초    %d%%    ·    운석 %d개"%[pattern,result,m.now,floori(100*m.x/m.finish_x),m.skyfall.total]
 		home()
 	else: view.refresh()

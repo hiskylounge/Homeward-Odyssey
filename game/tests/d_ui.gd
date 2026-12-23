@@ -11,7 +11,7 @@ func snap(label):
 	await process_frame
 	await RenderingServer.frame_post_draw
 	var path=OS.get_environment("FLIGHT_SHOTS")
-	if path: root.get_texture().get_image().save_png(path+"/Weather_"+label+".png")
+	if path: root.get_texture().get_image().save_png(path+"/Weather2_"+label+".png")
 func check(ok):
 	if not ok:
 		errors+=1
@@ -32,17 +32,19 @@ func run():
 	var same=app.view.sim.skyfall.waves
 	var seed_id=app.pattern
 	key(KEY_TAB)
-	check(app.mode==2 and app.entry==0 and app.pattern==seed_id and app.view.sim.skyfall.waves==same)
+	check(app.mode==2 and app.entry==0 and app.pattern==seed_id and app.view.sim.skyfall.waves!=same)
 	key(KEY_P)
 	for i in 140: app._physics_process(0)
 	check(app.view.sim.now==0)
 	key(KEY_P)
 	for i in 660:
 		app._physics_process(0)
-		if app.view.sim.skyfall.active.size()==3: break
-	check(app.view.sim.skyfall.pin_cursor==2)
+		if app.view.sim.skyfall.active.size()==2: break
+	check(app.view.sim.skyfall.pin_cursor==1)
 	await snap("play")
-	for i in 130: app._physics_process(0)
+	for i in 1800:
+		if app.menu: break
+		app._physics_process(0)
 	check(app.menu and app.view.sim.fail=="METEOR")
 	key(KEY_R)
 	check(app.mode==2 and app.pattern==seed_id)

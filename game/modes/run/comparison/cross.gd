@@ -12,8 +12,9 @@ const SETS=[
 	[[0,290,1.17,-445,705],[.1,690,1.24,350,790],[.42,965,1.86,0,595]]
 ]
 const SIZES=[1,3,2,1,3,2,3]
-const INTERVALS=[7.3,9.8,14.2,9.0,6.1,9.3,7.2]
-var next_at=4.5
+var next_at=0.0
+var until_break=0
+var total=0
 var timed=false
 var types=[]
 var waves=[]
@@ -24,6 +25,11 @@ var burst_size=0
 func _init(settings:Dictionary,seed_id:int,mode:int):
 	super(settings,seed_id)
 	timed=mode==2
+	if timed:
+		rng.seed=seed_id*104729+19
+		next_at=rng.randf_range(0.7,1.35)
+		until_break=rng.randi_range(3,5)
+		return
 	types=range(SETS.size())
 	for j in range(types.size()-1,0,-1):
 		var k=rng.randi_range(0,j)
@@ -42,18 +48,42 @@ func _init(settings:Dictionary,seed_id:int,mode:int):
 		rows.sort_custom(func(a,b):return a[0]<b[0])
 		waves.append(rows)
 
+# Positions and launch order are locked at the beginning of each rain burst.
+func rain(m):
+	var count=rng.randi_range(1,3)
+	if pin_cursor==0: count=2
+	var wind=rng.randf_range(190,465)*(1 if rng.randf()<.5 else -1)
+	var near=0 if rng.randf()<.48 else rng.randi_range(-360,280)
+	var bins=[rng.randi_range(655,960),near,rng.randi_range(325,525)]
+	if count==1 and rng.randf()<.35: bins[0]=near
+	for j in count:
+		var lag=0.0 if j==0 else rng.randf_range(.05,.42)*j
+		var vx=wind if j==0 else (-wind*rng.randf_range(.55,1.15) if j==1 else rng.randf_range(-130,130))
+		var time=rng.randf_range(1.16,1.69)
+		var fall_speed=rng.randf_range(735,1030)
+		due.append([lag,m.x+bins[j],time+lag,vx,fall_speed,m.y])
+	due.sort_custom(func(a,b):return a[0]<b[0])
+	until_break-=1
+	if until_break<=0:
+		next_at+=rng.randf_range(5.0,6.3)
+		until_break=rng.randi_range(3,5)
+	else: next_at+=rng.randf_range(2.35,3.65)
+
 func drop_pins(m):
-	var index=pin_cursor%waves.size()
-	var origin=CENTERS[index]-810
-	var ready=m.now>=next_at if timed else pin_cursor<waves.size() and m.x>=origin
-	if ready:
-		started=m.now
-		burst_size=SIZES[index]
-		due=waves[index].slice(0,burst_size).duplicate(true)
-		# Freeze every target at the start of the shower, including delayed shots.
-		for shot in due: shot[1]+=m.x if timed else origin
-		next_at+=INTERVALS[index]
-		pin_cursor+=1
+	if timed and m.now>=next_at:
+		rain(m)
+	elif not timed and pin_cursor<waves.size() and m.x>=CENTERS[pin_cursor]-810:
+		due=waves[pin_cursor].slice(0,SIZES[pin_cursor]).duplicate(true)
+		for shot in due: shot[1]+=CENTERS[pin_cursor]-810
+	else:
+		release_due(m)
+		return
+	started=m.now
+	burst_size=due.size()
+	pin_cursor+=1
+	release_due(m)
+
+func release_due(m):
 	while due and m.now-started>=due.front()[0]:
 		var row=due.pop_front()
 		var x=clampf(row[1],0,m.finish_x)
@@ -68,6 +98,11 @@ func drop_pins(m):
 		var b={"id":"%d-%d"%[pin_cursor,burst_size-due.size()],"kind":"normal","at":m.now,
 			"x":x-row[3]*flight,"y":s.height(x)+r+row[4]*flight,
 			"vx":row[3],"vy":-row[4],"r":r,"aim":0.0,"jump_tick":-1,"double_tick":-1,"fixed":true}
+		if timed:
+			# Leave a visible approach even over deep drops.
+			b.vy=-maxf(row[4],(row[5]+800-s.height(x))/flight)
+			b.y=s.height(x)+r-b.vy*flight
 		Geo.environment(m,b)
+		total+=1
 		active.append(b)
 		logbook.append({"event":"spawn","time":m.now,"body":b})

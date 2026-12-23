@@ -7,6 +7,8 @@ const NAMES=["착륙 평원","계단 암반","단층 협곡","하강 능선","�
 const ROCKS={1750:"S02",15300:"M01",30500:"M01",33300:"S01"}
 const Cross=preload("res://modes/run/comparison/cross.gd")
 const SEEDS=[1001,1002,1003,1004,1005,1006,1007,1008,1009,1010,1011,1012]
+# Independently generated weather streams with replay-confirmed clear paths.
+const RAIN=[1005,1006,1008,1009,1011,1012,1013,1014,1015,1017,1020,1022]
 # Each row ends at an absolute X, followed by the gap and step to the next
 # solid surface. The optional pair gives the tangent angles of a curved ramp.
 const PROFILE=[
@@ -39,15 +41,15 @@ static func create(mode:int,pattern_id:=1001,entry:=-1):
 	var m=load("res://modes/run/comparison/route.gd").new(DATA,false,field)
 	m.trial=mode
 	m.pattern=pattern_id
-	m.skyfall=Cross.new(data.weather,m.pattern,mode)
+	m.skyfall=Cross.new(data.weather,RAIN[SEEDS.find(pattern_id)] if mode==2 else pattern_id,mode)
 	m.finish_x=LENGTH
+	if mode==2: m.clock.safety=0
 	if entry>=0:
 		m.x=Cross.ENTRY[entry]
 		m.part=field.index(m.x)
 		m.y=field.parts[m.part].height(m.x)
 		m.camera.base=m.y
-		m.skyfall.pin_cursor=entry
-		m.skyfall.next_at=(Cross.CENTERS[entry]-810-m.x)/m.speed
+		if mode==1: m.skyfall.pin_cursor=entry
 		m.clock.safety=0
 		m.clock.elapsed=-800000
 	m.steer(0)

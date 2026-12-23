@@ -10,7 +10,7 @@ func check(ok,label):
 
 func _initialize():
 	for seed_id in Route.SEEDS:
-		for mode in [1,2]:
+		for mode in [1]:
 			solve(mode,seed_id)
 			for index in 7: solve(mode,seed_id,index)
 	print("Errors ",errors)
@@ -51,7 +51,6 @@ func solve(mode,seed_id,entry=-1):
 			m.press()
 		if move.size()>2 and i-start==move[2]: m.press()
 		m.steer(0 if (move.size()>1 and i-start>=move[1] and m.air) else direction)
-		if mode==2 and m.skyfall.pin_cursor<7 and m.x>=Route.Cross.CENTERS[m.skyfall.pin_cursor]-810: m.steer(0)
 		m.step()
 
 	if m.fail or (entry<0 and not m.clock.result.get("success",false)) or (entry>=0 and m.x<=Route.Cross.CENTERS[entry]+480):

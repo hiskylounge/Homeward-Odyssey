@@ -4,7 +4,7 @@ const HOT=Color("ff8066")
 const AMBER=Color("ffc277")
 const TINT=[TEAL,AMBER,HOT]
 const TITLE=["A   구간형","B   상시형"]
-const DESC=["지정 지점을 통과할 때 한 번씩  ·  총 7회","시간에 따라 반복  ·  정지하거나 후퇴해도 계속"]
+const DESC=["지정 지점마다 한 번씩   ·   7회에 걸쳐 총 15개","불규칙한 운석비   ·   1~3개씩   ·   정지 중에도 계속"]
 
 func card(i:int):
 	return Rect2(108+i*864,240,840,208)
@@ -16,9 +16,9 @@ func menu_draw():
 	ridge(0,950,330,120,.12,Color("494267"))
 	ridge(1,1060,245,82,.3,Color("252743"))
 	draw_rect(Rect2(0,0,1920,1080),Color("06112298"))
-	caption(108,85,"ODYSSEY    /    RUN      +      WEATHER",30,TEAL)
+	caption(108,85,"ODYSSEY    /    RUN      +      WEATHER  02",30,TEAL)
 	caption(108,177,"기지 접근로   /   운석 비교",56)
-	caption(1210,170,"패턴  #%d      ·      34,200 px      ·      약 60초"%board.pattern,27)
+	caption(1210,170,"번호  #%d      ·      34,200 px      ·      자유 진행"%board.pattern,27)
 	for i in 2:
 		var r=card(i)
 		var col=TINT[i]
@@ -40,16 +40,16 @@ func menu_draw():
 	for i in 7:
 		var col=TINT[board.mode-1]
 		var r=slot(i)
-		var x=Route.Cross.CENTERS[i]
+		var x=Route.Cross.ENTRY[i]
 		var s=sim.track.parts[sim.track.index(x)]
 		draw_circle(Vector2(108+1704*x/Route.LENGTH,594-s.height(x)*.09),8,col)
 		draw_rect(r,Color("304661") if r.has_point(get_local_mouse_position()) else INK)
 		draw_rect(r,col if i==board.entry else Color("3c5470"),false,2)
 		caption(r.position.x+28,671,"F%d   %s"%[i+1,Route.NAMES[Route.STARTS.bsearch(x,false)-1]],24,col)
 	if board.result:
-		center(795,"%s    ·    %s    /    %s    ·    %.1f초    ·    점프 %d회    이단 %d회"%["전체" if board.entry<0 else "F%d 연습"%(board.entry+1),board.result,Route.NAMES[sim.zone()],sim.now,sim.counts[0],sim.counts[1]],31,TINT[board.mode-1])
+		center(795,"%s    ·    %s    /    %s    ·    %.1f초    ·    운석 %d개    점프 %d회    이단 %d회"%["전체" if board.entry<0 else "F%d 연습"%(board.entry+1),board.result,Route.NAMES[sim.zone()],sim.now,sim.skyfall.total,sim.counts[0],sim.counts[1]],31,TINT[board.mode-1])
 	else:
-		center(795,"같은 지형과 운석 순서   ·   1 → 3 → 2 → 1 → 3 → 2 → 3개   ·   점선은 예상 궤적",28,AMBER)
+		center(795,"B   첫 운석비는 출발 약 1초 뒤   ·   이후 2~4초 간격   ·   가끔 5~6초 휴식",28,AMBER)
 	center(856,"Tab    같은 출발점에서 A ↔ B 전환     /     R    같은 패턴 재시작",26,AMBER)
 	center(927,"A · D  또는  ← →    이동        Space    점프 · 이단 점프        P    일시정지        Esc    종료",27)
 	center(990,"1 · 2   전체 코스     /     F1 ~ F7   구간 연습     /     R   같은 패턴 재시작     /     N   새 패턴",25,TEAL)
@@ -66,7 +66,7 @@ func _draw():
 			center(135,"%d차    /    운석 %d개"%[sim.skyfall.pin_cursor,sim.skyfall.burst_size],27,TINT[sim.skyfall.burst_size-1])
 		var count=sim.skyfall.pin_cursor
 		var status="%d / 7회"%count if board.mode==1 else "%d회"%count
-		caption(1440,110,"패턴 %04d    ·    발생 %s"%[sim.pattern,status],22,TEAL)
+		caption(1440,110,"패턴 %04d    ·    %s    ·    %d개"%[sim.pattern,status,sim.skyfall.total],22,TEAL)
 		for b in sim.skyfall.active:
 			var t=b.stop-b.at
 			var hit=world(b.x+b.vx*t,b.y+b.vy*t-b.r)

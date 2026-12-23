@@ -1,59 +1,38 @@
 extends "res://modes/run/free_run.gd"
-## Identical FREE course in all trials. Distance, not a timer, ends the run.
 const DATA=preload("res://data/run_01.tres")
-const LENGTH=34200.0
-const STARTS=[0,4000,7850,12300,16300,20700,24900,31300]
-const NAMES=["착륙 평원","계단 암반","단층 협곡","하강 능선","파손된 도크","깊은 균열","기지 외벽","귀환 지점"]
-const ROCKS={1750:"S02",15300:"M01",30500:"M01",33300:"S01"}
-const Cross=preload("res://modes/run/comparison/cross.gd")
-const SEEDS=[1001,1002,1003,1004,1005,1006,1007,1008,1009,1010,1011,1012]
-# Independent weather streams for B.
-const RAIN=[1005,1006,1008,1009,1011,1012,1013,1014,1015,1017,1020,1022]
-# Each row ends at an absolute X, followed by the gap and step to the next
-# solid surface. The optional pair gives the tangent angles of a curved ramp.
-const PROFILE=[
-	[800,0,0,0,13],[1600,0,0,13,0],[4000,0,155],
-	[4800,0,180],[5660,0,-130],[7850,340,0],
-	[8800,255,130],[9360,1080,0],[12300,0,0],
-	[13200,0,0,0,-25],[14100,0,0,-25,0],[16300,0,145],
-	[17020,0,170],[17800,290,-280],[18420,0,145],[20700,1070,-50],
-	[22700,490,90],[24900,0,0],
-	[25700,0,0,0,18],[26500,0,0,18,0],[28400,260,0],
-	[28980,1040,0],[29800,0,155],[31300,0,-180],
-	[32000,0,0,0,-14],[32700,0,0,-14,0],[34200,0,0]
+const LENGTH=8400.0
+const NAMES=["물결 능선","층계 절벽","갈라진 분지"]
+const NOTES=["끊김 없는 오르막과 내리막","높이가 다른 암반과 짧은 틈","비탈을 지나 넓은 균열과 연속 착지"]
+const ENTRY=[[0,2840,5560],[0,2880,5650],[0,2780,5740]]
+# End x, gap, height delta, optional incoming and outgoing slope.
+const PROFILES=[
+	[[470,0,0],[990,0,0,0,28],[1550,0,0,28,0],[2230,0,0,0,-31],[2840,0,0,-31,0],
+	[3410,0,0,0,17],[3790,0,0,17,0],[4100,0,0,0,-21],[4480,0,0,-21,0],
+	[4880,0,0,0,32],[5560,0,0,32,0],[6450,0,0,0,-34],[7290,0,0,-34,0],
+	[7690,0,0,0,23],[8100,0,0,23,0],[8400,0,0]],
+	[[930,0,145],[1650,0,190],[2310,0,-240],[3430,290,90],[4240,240,135],
+	[4930,0,-295],[6060,330,70],[6710,250,90],[7410,340,-155],[8400,0,0]],
+	[[450,0,0],[880,0,0,0,22],[1360,490,-100,22,0],[2260,0,0,0,-26],[2780,0,0,-26,0],
+	[3340,0,0,0,19],[3710,1030,-80,19,0],[5120,0,0,0,-18],[5610,0,0,-18,0],
+	[6150,435,85],[6970,970,-90],[8400,0,0]]
 ]
-var trial:=1
-var pattern:=0
-
-static func create(mode:int,pattern_id:=1001,entry:=-1):
-	var data={"id":"D","seconds":60,"strips":[],"items":[],"groups":[{"id":"D","kind":"single"}]}
+static func field(mode:int):
+	var data={"id":"Terrain","seconds":60,"strips":[]}
 	var left=0
-	for row in PROFILE:
+	for row in PROFILES[mode-1]:
 		data.strips.append([row[0]-left,row[3] if row.size()>3 else 0,row[4] if row.size()>3 else 0,row[1],row[2]])
 		left=row[0]+row[1]
-	for at in ROCKS:
-		data.items.append({"id":"R%d"%at,"group":"D","type":ROCKS[at],"x":at})
-	data.weather=JSON.parse_string(FileAccess.get_file_as_string("res://data/meteors.json")).rules
-	data.weather.global_enabled=false
-	data.weather.pins=Cross.CENTERS
-	var field=Track.new(data)
-	field.shapes=JSON.parse_string(FileAccess.get_file_as_string("res://data/obstacles.json")).types
-	var m=load("res://modes/run/comparison/route.gd").new(DATA,false,field)
-	m.trial=mode
-	m.pattern=pattern_id
-	m.skyfall=Cross.new(data.weather,RAIN[SEEDS.find(pattern_id)] if mode==2 else pattern_id,mode)
+	return Track.new(data)
+
+static func create(mode:int,entry:=0):
+	var track_data=field(mode)
+	var m=load("res://modes/run/comparison/route.gd").new(DATA,false,track_data)
 	m.finish_x=LENGTH
-	if mode==2: m.clock.safety=0
-	if entry>=0:
-		m.x=Cross.ENTRY[entry]
-		m.part=field.index(m.x)
-		m.y=field.parts[m.part].height(m.x)
-		m.camera.base=m.y
-		if mode==1: m.skyfall.pin_cursor=entry
-		m.clock.safety=0
-		m.clock.elapsed=-800000
+	m.x=ENTRY[mode-1][entry]
+	m.part=track_data.index(m.x)
+	m.y=track_data.parts[m.part].height(m.x)
+	m.angle=track_data.parts[m.part].angle(m.x)
+	m.camera.base=m.y
+	m.clock.elapsed=-550000
 	m.steer(0)
 	return m
-
-func zone() -> int:
-	return STARTS.bsearch(x,false)-1

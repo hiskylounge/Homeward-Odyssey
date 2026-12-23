@@ -24,25 +24,35 @@ func solve(mode,seed_id,entry=-1):
 	while actions and actions[0][0]<m.x: actions.pop_front()
 	var start=-1000
 	var move=[]
-	var wait=0
-	var pins=Route.Cross.CENTERS.slice(maxi(entry,0))
-	var peak=0
-	for i in 4800:
+	var seen=0
+	var t=-1
+	var kind=-1
+	for i in 5100:
 		if m.clock.result: break
 		if entry>=0 and m.x>Route.Cross.CENTERS[entry]+480: break
-		if pins and m.x>=pins[0]-(540 if mode>1 and pins[0] in [12310,27800] else 320):
-			wait=(55 if pins[0]==27800 else 44) if mode>1 and pins[0] in [12310,27800] else 23
-			pins.pop_front()
+		if m.skyfall.pin_cursor>seen and m.skyfall.pin_cursor>entry:
+			seen=m.skyfall.pin_cursor
+			kind=m.skyfall.types[seen-1]
+			t=0
+		var direction=1
+		match kind:
+			1: if t>=20 and t<66: direction=0
+			2: if t>=52 and t<91: direction=0
+			3:
+				if t>=16 and t<49: direction=-1
+				elif t>=49 and t<64: direction=0
+			4: if t==32: m.press()
+			5: if t>=28 and t<73: direction=0
+			6: if t>=9 and t<64: direction=0
+		t+=1
 		if actions and m.x>=actions[0][0] and not m.air:
 			move=actions.pop_front()
 			start=i
 			m.press()
 		if move.size()>2 and i-start==move[2]: m.press()
-		m.steer(0 if wait>0 or (move.size()>1 and i-start>=move[1] and m.air) else 1)
-		wait-=1
+		m.steer(0 if (move.size()>1 and i-start>=move[1] and m.air) else direction)
 		m.step()
-		peak=maxi(peak,m.skyfall.active.size())
+
 	if m.fail or (entry<0 and not m.clock.result.get("success",false)) or (entry>=0 and m.x<=Route.Cross.CENTERS[entry]+480):
-		print("FAIL ",mode," ",seed_id," ",entry," ",m.x," ",m.fail," ",m.skyfall.victim.get("id",""))
+		print("FAIL kind ",kind," t ",t," M ",mode," ",seed_id," ",entry," ",m.x," ",m.fail," ",m.skyfall.victim.get("id",""))
 		errors+=1
-	elif entry<0: print("OK ",mode," ",seed_id," ",entry," ",m.now," ",peak)

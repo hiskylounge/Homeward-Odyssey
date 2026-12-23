@@ -11,15 +11,16 @@ func snap(label):
 	await process_frame
 	await RenderingServer.frame_post_draw
 	var path=OS.get_environment("FLIGHT_SHOTS")
-	if path: root.get_texture().get_image().save_png(path+"/RunD_"+label+".png")
+	if path: root.get_texture().get_image().save_png(path+"/RunOrbit_"+label+".png")
 func check(ok):
 	if not ok:
 		errors+=1
-		print(get_stack(),app.edited,app.tuning,app.mode,app.menu,app.field.text)
+		print(get_stack(),app.mode,app.menu)
 func run():
 	app=load("res://modes/run/comparison/main.tscn").instantiate()
 	root.add_child(app)
 	app.set_physics_process(false)
+	app.pattern=1004
 	await snap("menu")
 	var click=InputEventMouseButton.new()
 	click.pressed=true
@@ -39,7 +40,7 @@ func run():
 	for i in 350:
 		var m=app.view.sim
 		m.steer(1)
-		if m.x>=23465 and m.counts[0]==0: m.press()
+
 		m.step()
 		if m.skyfall.active.size()==3:
 			for j in 16: m.step()
@@ -54,5 +55,17 @@ func run():
 	for i in 350: app._physics_process(0)
 	check(app.menu and app.view.sim.fail=="COLLAPSE")
 	await snap("finish")
+	key(KEY_TAB)
+	check(app.quick and app.pattern==1001)
+	for i in 260:
+		if app.menu: break
+		app.view.sim.steer(1)
+		app.view.sim.step()
+		if app.view.sim.clock.result: app._physics_process(0)
+	check(app.menu and app.result=="통과")
+	key(KEY_TAB)
+	check(app.quick and app.pattern==1008)
+	key(KEY_R)
+	check(app.quick and app.pattern==1008)
 	print("UI errors ",errors)
 	quit(errors)

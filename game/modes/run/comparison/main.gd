@@ -10,16 +10,20 @@ var pending=0
 var result=""
 var paused=false
 var entry=-1
+const QUICK=[1001,1008,1002,1006,1011]
+var quick_index=-1
+var quick=false
 
 func _ready():
 	font.font_names=["Malgun Gothic","Arial"]
-	DisplayServer.window_set_title("ODYSSEY   /   RUN   ·   CROSS   /   교차 낙하")
+	DisplayServer.window_set_title("ODYSSEY   /   RUN   ·   ORBIT   /   궤적 읽기")
 	add_child(view)
 	view.sim=Route.create(mode,pattern)
 	view.refresh()
 	view.runner.hide()
 
-func launch(number:int,from_wave:=-1):
+func launch(number:int,from_wave:=-1,short_run:=false):
+	quick=short_run
 	mode=number
 	entry=from_wave
 	pending=0
@@ -27,6 +31,7 @@ func launch(number:int,from_wave:=-1):
 	paused=false
 	result=""
 	view.sim=Route.create(mode,pattern,entry)
+	if quick: view.sim.finish_x=25200.0
 	view.terrain_start=-INF
 	view.seen_events=0
 	view.fx.clear()
@@ -61,11 +66,16 @@ func _input(e):
 		return
 	match e.keycode:
 		KEY_1,KEY_2,KEY_3: launch(e.keycode-KEY_0)
-		KEY_R,KEY_ENTER: launch(mode,entry)
+		KEY_TAB:
+			quick_index=(quick_index+1)%QUICK.size()
+			pattern=QUICK[quick_index]
+			launch(2,4,true)
+		KEY_R,KEY_ENTER: launch(mode,entry,quick)
 		KEY_N:
+			if mode==1: mode=2
 			var old=pattern
 			while pattern==old: pattern=Route.SEEDS.pick_random()
-			launch(mode,entry)
+			launch(mode,entry,quick)
 		KEY_ESCAPE:
 			if menu: get_tree().quit()
 			else: home()
@@ -90,6 +100,7 @@ func _physics_process(_dt):
 	if m.clock.result:
 		var why={"":"완주","OBSTACLE":"암석 충돌","CLIFF_FALL":"추락","METEOR":"별똥별 피격","COLLAPSE":"붕괴에 휩쓸림"}
 		result=why.get(m.fail,m.fail)
+		if quick and not m.fail: result="통과"
 		if entry<0:
 			records[mode-1]="#%d    %s    %.1f초    %d%%"%[pattern,result,m.now,floori(100*m.x/m.finish_x)]
 		home()

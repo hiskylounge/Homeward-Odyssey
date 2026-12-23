@@ -4,7 +4,7 @@ const DATA=preload("res://data/run_01.tres")
 const LENGTH=34200.0
 const STARTS=[0,4000,7850,12300,16300,20700,24900,31300]
 const NAMES=["착륙 평원","계단 암반","단층 협곡","하강 능선","파손된 도크","깊은 균열","기지 외벽","귀환 지점"]
-const ROCKS={2600:"S02",6350:"M01",11300:"S01",15300:"M01",19500:"S02",23800:"M01",26900:"S02",30500:"M01",33300:"S01"}
+const ROCKS={1750:"S02",15300:"M01",30500:"M01",33300:"S01"}
 const Cross=preload("res://modes/run/comparison/cross.gd")
 const SEEDS=[1001,1002,1003,1004,1005,1006,1007,1008,1009,1010,1011,1012]
 # Each row ends at an absolute X, followed by the gap and step to the next
@@ -43,7 +43,7 @@ static func create(mode:int,pattern_id:=1001,entry:=-1):
 	m.trial=mode
 	m.chase=mode==3
 	m.pattern=pattern_id
-	m.skyfall=Cross.new(data.weather,m.pattern)
+	m.skyfall=Cross.new(data.weather,m.pattern,mode)
 	m.finish_x=LENGTH
 	if entry>=0:
 		m.x=Cross.ENTRY[entry]
@@ -53,6 +53,7 @@ static func create(mode:int,pattern_id:=1001,entry:=-1):
 		m.camera.base=m.y
 		m.skyfall.pin_cursor=entry
 		m.clock.safety=0
+		m.clock.elapsed=-800000
 	m.steer(0)
 	return m
 
@@ -62,6 +63,6 @@ func zone() -> int:
 func move_interval(dt:float):
 	super.move_interval(dt)
 	if not chase or forecast or fail: return
-	pursuit_speed=lerpf(520,635,smoothstep(460,680,x-front))
+	pursuit_speed=lerpf(385,635,smoothstep(680,930,x-front))
 	front+=pursuit_speed*dt
 	if x<=front: fail="COLLAPSE"

@@ -1,6 +1,6 @@
 extends ColorRect
 const Cross=preload("res://modes/run/comparison/cross.gd")
-const FILE="user://run60_weather.cfg"
+const FILE="user://gravity_weather.cfg"
 const FIELDS=[
 	["최소 간격  (초)",0.5,15,.1],["최대 간격  (초)",0.5,15,.1],
 	["최소 개수",1,6,1],["최대 개수",1,6,1],
@@ -44,7 +44,7 @@ func button(txt,x,y,w,cb):
 	b.add_theme_stylebox_override("pressed",box(Color("216758")))
 	return place(b,x,y,w,66)
 
-func _ready():
+func build_panel(title,subtitle,specs):
 	board=get_parent()
 	size=Vector2(1920,1080)
 	color=Color("040b19ed")
@@ -54,10 +54,10 @@ func _ready():
 	var bg=ColorRect.new()
 	bg.color=INK
 	place(bg,315,82,1290,916)
-	label_at("C    /    상시형 운석 설정",380,126,900,41,GREEN)
-	label_at("간격은 묶음의 시작 시점 기준입니다. 최소와 최대를 같게 설정하면 고정됩니다.",380,201,1150,25)
+	label_at(title,380,126,900,41,GREEN)
+	label_at(subtitle,380,201,1150,25)
 	for i in 6:
-		var f=FIELDS[i]
+		var f=specs[i]
 		var x=380+(i%2)*600
 		var y=280+floori(i/2.0)*101
 		label_at(f[0],x,y+9,225)
@@ -71,13 +71,16 @@ func _ready():
 		fields.append(spin)
 		button("−",x+223,y,62,adjust.bind(i,-1))
 		button("+",x+459,y,62,adjust.bind(i,1))
+
+func _ready():
+	build_panel("환경    /    상시형 운석 설정","간격은 묶음의 시작 시점 기준입니다. 최소와 최대를 같게 설정하면 고정됩니다.",FIELDS)
 	label_at("한 묶음 안에서",380,602,240)
 	for i in 3: buttons.append(button(Cross.STYLES[i],603+i*314,592,289,choose.bind(i)))
 	label_at("혼합은 2개 이상일 때 동시와 시차를 번갈아 적용합니다. 속도 100%가 이전 기준입니다.",380,682,1160,24)
 	note=label_at("",380,749,1160,25,Color("ffbf77"))
 	button("기본값",380,859,220,fill.bind(Cross.DEFAULTS))
 	button("취소   Esc",626,859,250,hide)
-	var b=button("적용 후 C 재시작",905,859,595,apply_settings)
+	var b=button("상시형으로 재시작",905,859,595,apply_settings)
 	b.add_theme_stylebox_override("normal",box(Color("13796f")))
 	var cfg=ConfigFile.new()
 	if cfg.load(FILE)==OK:
@@ -139,8 +142,9 @@ func apply_settings():
 	cfg.set_value("B","values",values)
 	if cfg.save(FILE)!=OK: push_warning("운석 설정 저장 실패")
 	hide()
-	board.records[2]=""
-	board.launch(3,board.entry)
+	board.records.fill("")
+	board.weather=3
+	board.launch(board.mode,board.entry)
 
 func summary():
 	return "%.1f~%.1f초   ·   %d~%d개   ·   %d%%   ·   %s"%[values[0],values[1],values[2],values[3],values[4],Cross.STYLES[values[6]]]

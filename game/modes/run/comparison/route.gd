@@ -21,10 +21,159 @@ const PROFILE=[
 	[30150,350,75],[31200,0,0],
 	[32100,0,0,0,-26],[33100,0,0,-26,0],[33450,0,0,0,21],[33900,965,-55,21,0],[35500,0,0]
 ]
+const GRAVITY=[0.6,1.0,1.2]
+var last_jump=""
+var measuring=false
+var lift=Vector2.ZERO
+var lift_time=0.0
+var highest=0.0
+
+func press() -> bool:
+	if not air: frozen_jump=icy(x)
+	var ok=super.press()
+	if ok and (jumps==1 or not measuring):
+		measuring=true
+		lift=Vector2(x,y)
+		lift_time=now
+		highest=y
+		last_jump=""
+	return ok
+
+const FLOORS=["일반 지면","구간 빙판","전체 빙판"]
+const ICE=[[550,2850],[5000,6890],[7200,8480],[11100,14200],[15200,17150],[17400,19800],[22000,24000],[25900,27600],[28100,30150],[32000,33900]]
+var surface:=0
+var glide_seconds:=1.2
+var momentum:=0.0
+var frozen_jump:=false
+
+func icy(at:float) -> bool:
+	if surface==2: return true
+	if surface==1:
+		for strip in ICE:
+			if at<strip[0]: return false
+			if at<strip[1]: return true
+	return false
+
+func drive_velocity(dt:float) -> float:
+	if not air: frozen_jump=icy(x)
+	var goal:=speed*direction
+	if not frozen_jump:
+		momentum=goal
+	else:
+		# Counter-steering brakes more strongly than coasting.
+		var rate:=speed/glide_seconds
+		if direction: rate*=2.5 if momentum*goal<0 else 2.0
+		if air: rate*=0.65
+		momentum=move_toward(momentum,goal,rate*dt)
+	return momentum
+
+const VENT_MODES=["분출 없음","협곡 분출","혼합 분출"]
+const CANYON=[17870,28340,33740]
+const MIXED=[1250,3650,5220,11850,13700,17870,22500,24500,28340,31650,33740]
+const WIDTH=110
+var vents=[]
+var boost:=1.65
+var used={}
+var last_vent:=-1
+var burst_time:=-10.0
+
+func vent_check():
+	if air or fail or not vents: return
+	for start in vents:
+		if x<start: break
+		if x>=start+WIDTH or used.has(start): continue
+		used[start]=true
+		last_vent=start
+		burst_time=now
+		frozen_jump=icy(x)
+		jumps=1
+		begin_flight(course.launch_speed()*boost)
+		mark("jump")
+		measuring=true
+		lift=Vector2(x,y)
+		lift_time=now
+		highest=y
+		last_jump=""
+		break
+
+const CRUST=["일반 지면","짧은 균열","긴 균열"]
+# Each patch ends inside a flat strip, leaving both original lips intact.
+const PATCHES=[[80,560],[4760,5170],[5520,6100],[6300,6840],[6970,7590],[8780,9210],[12080,12780],[13250,13640],[13900,14600],[19080,19750],[24040,24450],[25500,26200],[29510,30100],[30600,31150],[34950,35400]]
+var patches=[]
+var delay:=.85
+
+func prepare_crust(kind:int):
+	if not kind: return
+	for pair in PATCHES:
+		var stop=pair[1]
+		var a=maxi(pair[0],stop-330) if kind==1 else pair[0]
+		var i=track.index(stop)
+		var s=track.parts[i]
+		assert(s.change==0 and s.grade==0 and a>s.left and stop<s.right,str(pair))
+		var tail=Track.Strip.new()
+		tail.left=stop
+		tail.right=s.right
+		tail.start=s.start
+		tail.end=s.end
+		tail.gap=s.gap
+		tail.rise=s.rise
+		s.right=stop
+		s.gap=0
+		s.rise=0
+		track.parts.insert(i+1,tail)
+		patches.append({"a":a,"b":stop,"strip":s,"at":-1.0,"gone":false})
+	track.hazards.clear()
+	for i in track.parts.size():
+		var s=track.parts[i]
+		s.id=i
+		if s.gap or s.rise: track.hazards.append(i)
+	part=track.index(x)
+
+func check_crust():
+	for p in patches:
+		if p.gone: continue
+		if p.at<0:
+			if not air and x>=p.a and x<p.b: p.at=now+delay
+		elif now>=p.at:
+			p.gone=true
+			p.strip.right=p.a
+			p.strip.gap=p.b-p.a
+			track.hazards.append(p.strip.id)
+
+func move_interval(dt:float):
+	check_crust()
+	super.move_interval(dt)
+	if absf(vx)<.0001 and absf(momentum)>absf(wind_velocity()): momentum=0
+	if measuring:
+		highest=maxf(highest,y)
+		if not air:
+			last_jump="높이 %.0f px    ·    %.2f초    ·    거리 %.0f px"%[highest-lift.y,now-lift_time,absf(x-lift.x)]
+			measuring=false
+	vent_check()
+
 var trial:=1
 var pattern:=0
 
-static func create(mode:int,pattern_id:=1001,entry:=-1):
+const DEFAULT_AIR=[GRAVITY[0],GRAVITY[1],GRAVITY[2],270,3.0,3.0,0]
+const WINDS=["무풍","순풍","역풍","교대풍"]
+var settings=DEFAULT_AIR
+
+func wind_age() -> float:
+	return fposmod(now,settings[4]+settings[5])
+
+func wind_sign() -> int:
+	match int(settings[6]):
+		1: return 1
+		2: return -1
+		3: return 1 if floori(now/(settings[4]+settings[5]))%2==0 else -1
+	return 0
+
+func wind_velocity() -> float:
+	if not settings[6]: return 0.0
+	var t=wind_age()
+	return wind_sign()*settings[3]*smoothstep(0,.4,t)*smoothstep(0,.4,settings[4]-t)
+
+static func create(mode:int,pattern_id:=1001,entry:=-1,gravity_id:=2,config=DEFAULT_AIR,kind:=0):
 	var data={"id":"D","seconds":60,"strips":[],"items":[],"groups":[{"id":"D","kind":"single"}]}
 	var left=0
 	for row in PROFILE:
@@ -35,7 +184,12 @@ static func create(mode:int,pattern_id:=1001,entry:=-1):
 	data.weather.pins=Cross.TRIGGERS
 	var field=Track.new(data)
 	field.shapes=JSON.parse_string(FileAccess.get_file_as_string("res://data/obstacles.json")).types
-	var m=load("res://modes/run/comparison/route.gd").new(DATA,false,field)
+	var physics=DATA.duplicate()
+	# Derive both values from the same ratio to preserve takeoff velocity.
+	physics.jump_height/=config[gravity_id-1]
+	physics.apex_seconds/=config[gravity_id-1]
+	var m=load("res://modes/run/comparison/route.gd").new(physics,false,field)
+	m.settings=config.duplicate()
 	m.trial=mode
 	m.pattern=pattern_id
 	m.skyfall=null
@@ -51,6 +205,7 @@ static func create(mode:int,pattern_id:=1001,entry:=-1):
 		if mode==2: m.skyfall.pin_cursor=Cross.TRIGGERS.bsearch(m.x)
 		m.clock.safety=0
 		m.clock.elapsed=-800000
+	m.prepare_crust(kind)
 	m.steer(0)
 	return m
 

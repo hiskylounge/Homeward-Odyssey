@@ -7,7 +7,7 @@ const NAMES=["착륙 평원","계단 암반","단층 협곡","하강 능선","�
 const ROCKS={1750:"S02",15300:"M01",30500:"M01",33300:"S01"}
 const Cross=preload("res://modes/run/comparison/cross.gd")
 const SEEDS=[1001,1002,1003,1004,1005,1006,1007,1008,1009,1010,1011,1012]
-# Independently generated weather streams with replay-confirmed clear paths.
+# Independent weather streams for B.
 const RAIN=[1005,1006,1008,1009,1011,1012,1013,1014,1015,1017,1020,1022]
 # Each row ends at an absolute X, followed by the gap and step to the next
 # solid surface. The optional pair gives the tangent angles of a curved ramp.

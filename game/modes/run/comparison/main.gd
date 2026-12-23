@@ -2,6 +2,7 @@ extends Node2D
 const Route=preload("res://modes/run/comparison/route.gd")
 var font=SystemFont.new()
 var view=preload("res://modes/run/comparison/view.gd").new()
+var panel=preload("res://modes/run/comparison/panel.gd").new()
 var menu=true
 var mode=2
 var records=["",""]
@@ -12,8 +13,9 @@ var paused=false
 var entry=-1
 func _ready():
 	font.font_names=["Malgun Gothic","Arial"]
-	DisplayServer.window_set_title("ODYSSEY   /   RUN   ·   WEATHER 2   /   구간형과 상시형")
+	DisplayServer.window_set_title("ODYSSEY   /   RUN   ·   WEATHER 3   /   구간형과 상시형")
 	add_child(view)
+	add_child(panel)
 	view.sim=Route.create(mode,pattern)
 	view.refresh()
 	view.runner.hide()
@@ -26,6 +28,7 @@ func launch(number:int,from_wave:=-1):
 	paused=false
 	result=""
 	view.sim=Route.create(mode,pattern,entry)
+	view.sim.skyfall.tuning=panel.values.duplicate()
 	view.terrain_start=-INF
 	view.seen_events=0
 	view.fx.clear()
@@ -43,6 +46,18 @@ func _notification(what):
 		view.queue_redraw()
 
 func _input(e):
+	if panel.visible:
+		if e is InputEventKey and e.pressed and e.keycode in [KEY_ESCAPE,KEY_F8]:
+			panel.hide()
+			get_viewport().set_input_as_handled()
+		return
+	if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_F8:
+		panel.open()
+		return
+	if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT and (menu or paused) and view.settings_rect.has_point(e.position):
+		panel.open()
+		get_viewport().set_input_as_handled()
+		return
 	if e is InputEventMouseMotion and menu:
 		view.queue_redraw()
 	if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT and e.pressed and menu:
@@ -78,7 +93,7 @@ func _input(e):
 			if not menu and not paused and view.sim.clock.elapsed>=0: pending+=1
 
 func _physics_process(_dt):
-	if menu or paused: return
+	if menu or paused or panel.visible: return
 	var m=view.sim
 	var left=Input.is_key_pressed(KEY_LEFT) or Input.is_physical_key_pressed(KEY_A)
 	var right=Input.is_key_pressed(KEY_RIGHT) or Input.is_physical_key_pressed(KEY_D)

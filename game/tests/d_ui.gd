@@ -11,7 +11,7 @@ func snap(label):
 	await process_frame
 	await RenderingServer.frame_post_draw
 	var path=OS.get_environment("FLIGHT_SHOTS")
-	if path: root.get_texture().get_image().save_png(path+"/Weather2_"+label+".png")
+	if path: root.get_texture().get_image().save_png(path+"/Weather3_"+label+".png")
 func check(ok):
 	if not ok:
 		errors+=1
@@ -22,6 +22,21 @@ func run():
 	app.set_physics_process(false)
 	app.pattern=1004
 	await snap("menu")
+	key(KEY_F8)
+	var panel=app.panel
+	check(panel.visible)
+	await snap("panel")
+	panel.fill([6,3,2,2,75,.35,0])
+	panel.apply_settings()
+	check(panel.visible)
+	panel.fill([3,3,2,2,75,.35,1])
+	await process_frame
+	var edit=panel.fields[1].get_line_edit()
+	edit.grab_focus()
+	edit.text="4.5"
+	panel.apply_settings()
+	check(not panel.visible and app.view.sim.skyfall.tuning[2]==2 and app.view.sim.skyfall.tuning[1]==4.5)
+	key(KEY_ESCAPE)
 	var click=InputEventMouseButton.new()
 	click.pressed=true
 	click.button_index=MOUSE_BUTTON_LEFT
@@ -33,10 +48,10 @@ func run():
 	var seed_id=app.pattern
 	key(KEY_TAB)
 	check(app.mode==2 and app.entry==0 and app.pattern==seed_id and app.view.sim.skyfall.waves!=same)
-	key(KEY_P)
+	key(KEY_F8)
 	for i in 140: app._physics_process(0)
 	check(app.view.sim.now==0)
-	key(KEY_P)
+	key(KEY_ESCAPE)
 	for i in 660:
 		app._physics_process(0)
 		if app.view.sim.skyfall.active.size()==2: break

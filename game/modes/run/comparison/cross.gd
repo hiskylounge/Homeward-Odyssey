@@ -11,6 +11,10 @@ const SETS=[
 	[[0,90,1.34,-390,600],[.28,505,1.07,290,910],[.12,817,1.53,0,655]],
 	[[0,290,1.17,-445,705],[.1,690,1.24,350,790],[.42,965,1.86,0,595]]
 ]
+const SIZES=[1,3,2,1,3,2,3]
+const INTERVALS=[7.3,9.8,14.2,9.0,6.1,9.3,7.2]
+var next_at=4.5
+var timed=false
 var types=[]
 var waves=[]
 var due=[]
@@ -19,6 +23,7 @@ var burst_size=0
 
 func _init(settings:Dictionary,seed_id:int,mode:int):
 	super(settings,seed_id)
+	timed=mode==2
 	types=range(SETS.size())
 	for j in range(types.size()-1,0,-1):
 		var k=rng.randi_range(0,j)
@@ -26,29 +31,39 @@ func _init(settings:Dictionary,seed_id:int,mode:int):
 		types[j]=types[k]
 		types[k]=tmp
 	for i in CENTERS.size():
-		if mode==1: types[i]=1
 		var rows=SETS[types[i]].duplicate(true)
+		if i in [1,4,6]:
+			rows[0][1]=0
 		for row in rows:
-			row[1]+=CENTERS[i]-810
-			if mode!=1:
-				row[1]+=rng.randi_range(-18,18)
-				row[2]+=rng.randf_range(-.025,.025)
-				row[3]*=rng.randf_range(.92,1.08)
-				row[4]*=rng.randf_range(.94,1.06)
+			row[1]+=rng.randi_range(-18,18)
+			row[2]+=rng.randf_range(-.025,.025)
+			row[3]*=rng.randf_range(.92,1.08)
+			row[4]*=rng.randf_range(.94,1.06)
 		rows.sort_custom(func(a,b):return a[0]<b[0])
 		waves.append(rows)
 
 func drop_pins(m):
-	if pin_cursor<waves.size() and m.x>=CENTERS[pin_cursor]-810:
+	var index=pin_cursor%waves.size()
+	var origin=CENTERS[index]-810
+	var ready=m.now>=next_at if timed else pin_cursor<waves.size() and m.x>=origin
+	if ready:
 		started=m.now
-		burst_size=3
-		due=waves[pin_cursor].slice(0,burst_size)
+		burst_size=SIZES[index]
+		due=waves[index].slice(0,burst_size).duplicate(true)
+		# Freeze every target at the start of the shower, including delayed shots.
+		for shot in due: shot[1]+=m.x if timed else origin
+		next_at+=INTERVALS[index]
 		pin_cursor+=1
 	while due and m.now-started>=due.front()[0]:
 		var row=due.pop_front()
-		var x=row[1]
+		var x=clampf(row[1],0,m.finish_x)
 		var flight=row[2]-(m.now-started)
-		var s=m.track.parts[m.track.index(x)]
+		var k=m.track.index(x)
+		var s=m.track.parts[k]
+		if x>s.right and k+1<m.track.parts.size():
+			var right=m.track.parts[k+1]
+			if right.left-x<x-s.right: s=right
+			x=clampf(x,s.left,s.right)
 		var r=cfg.radius.normal
 		var b={"id":"%d-%d"%[pin_cursor,burst_size-due.size()],"kind":"normal","at":m.now,
 			"x":x-row[3]*flight,"y":s.height(x)+r+row[4]*flight,

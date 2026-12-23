@@ -11,7 +11,7 @@ func snap(label):
 	await process_frame
 	await RenderingServer.frame_post_draw
 	var path=OS.get_environment("FLIGHT_SHOTS")
-	if path: root.get_texture().get_image().save_png(path+"/RunOrbit_"+label+".png")
+	if path: root.get_texture().get_image().save_png(path+"/Weather_"+label+".png")
 func check(ok):
 	if not ok:
 		errors+=1
@@ -28,44 +28,30 @@ func run():
 	click.position=app.view.card(0).get_center()
 	app._input(click)
 	check(not app.menu and app.mode==1)
-	key(KEY_2)
+	key(KEY_F1)
 	var same=app.view.sim.skyfall.waves
-	key(KEY_3)
-	check(app.view.sim.skyfall.waves==same and app.view.sim.chase)
-	key(KEY_F5)
-	check(app.entry==4 and app.mode==3)
+	var seed_id=app.pattern
+	key(KEY_TAB)
+	check(app.mode==2 and app.entry==0 and app.pattern==seed_id and app.view.sim.skyfall.waves==same)
 	key(KEY_P)
-	check(app.paused)
+	for i in 140: app._physics_process(0)
+	check(app.view.sim.now==0)
 	key(KEY_P)
-	for i in 350:
-		var m=app.view.sim
-		m.steer(1)
-
-		m.step()
-		if m.skyfall.active.size()==3:
-			for j in 16: m.step()
-			break
-	check(app.view.sim.skyfall.active.size()==3)
-	app.view.refresh()
-	await snap("cross")
+	for i in 660:
+		app._physics_process(0)
+		if app.view.sim.skyfall.active.size()==3: break
+	check(app.view.sim.skyfall.pin_cursor==2)
+	await snap("play")
+	for i in 130: app._physics_process(0)
+	check(app.menu and app.view.sim.fail=="METEOR")
 	key(KEY_R)
-	check(app.entry==4 and app.view.sim.skyfall.waves==same)
+	check(app.mode==2 and app.pattern==seed_id)
+	key(KEY_TAB)
+	for i in 800: app._physics_process(0)
+	check(not app.menu and app.view.sim.skyfall.pin_cursor==0)
 	key(KEY_N)
-	check(app.view.sim.skyfall.waves!=same)
-	for i in 350: app._physics_process(0)
-	check(app.menu and app.view.sim.fail=="COLLAPSE")
-	await snap("finish")
-	key(KEY_TAB)
-	check(app.quick and app.pattern==1001)
-	for i in 260:
-		if app.menu: break
-		app.view.sim.steer(1)
-		app.view.sim.step()
-		if app.view.sim.clock.result: app._physics_process(0)
-	check(app.menu and app.result=="통과")
-	key(KEY_TAB)
-	check(app.quick and app.pattern==1008)
-	key(KEY_R)
-	check(app.quick and app.pattern==1008)
+	check(app.mode==1 and app.pattern!=seed_id)
+	key(KEY_2)
+	check(app.entry==-1 and app.mode==2)
 	print("UI errors ",errors)
 	quit(errors)

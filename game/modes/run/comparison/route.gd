@@ -20,10 +20,7 @@ const PROFILE=[
 	[28980,1040,0],[29800,0,155],[31300,0,-180],
 	[32000,0,0,0,-14],[32700,0,0,-14,0],[34200,0,0]
 ]
-var front:=-780.0
 var trial:=1
-var chase:=false
-var pursuit_speed:=635.0
 var pattern:=0
 
 static func create(mode:int,pattern_id:=1001,entry:=-1):
@@ -41,17 +38,16 @@ static func create(mode:int,pattern_id:=1001,entry:=-1):
 	field.shapes=JSON.parse_string(FileAccess.get_file_as_string("res://data/obstacles.json")).types
 	var m=load("res://modes/run/comparison/route.gd").new(DATA,false,field)
 	m.trial=mode
-	m.chase=mode==3
 	m.pattern=pattern_id
 	m.skyfall=Cross.new(data.weather,m.pattern,mode)
 	m.finish_x=LENGTH
 	if entry>=0:
 		m.x=Cross.ENTRY[entry]
-		m.front=m.x-780
 		m.part=field.index(m.x)
 		m.y=field.parts[m.part].height(m.x)
 		m.camera.base=m.y
 		m.skyfall.pin_cursor=entry
+		m.skyfall.next_at=(Cross.CENTERS[entry]-810-m.x)/m.speed
 		m.clock.safety=0
 		m.clock.elapsed=-800000
 	m.steer(0)
@@ -59,10 +55,3 @@ static func create(mode:int,pattern_id:=1001,entry:=-1):
 
 func zone() -> int:
 	return STARTS.bsearch(x,false)-1
-
-func move_interval(dt:float):
-	super.move_interval(dt)
-	if not chase or forecast or fail: return
-	pursuit_speed=lerpf(385,635,smoothstep(680,930,x-front))
-	front+=pursuit_speed*dt
-	if x<=front: fail="COLLAPSE"

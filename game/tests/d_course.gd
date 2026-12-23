@@ -10,7 +10,7 @@ func check(ok,label):
 
 func _initialize():
 	for seed_id in Route.SEEDS:
-		for mode in [1,2,3]:
+		for mode in [1,2]:
 			solve(mode,seed_id)
 			for index in 7: solve(mode,seed_id,index)
 	print("Errors ",errors)
@@ -32,7 +32,7 @@ func solve(mode,seed_id,entry=-1):
 		if entry>=0 and m.x>Route.Cross.CENTERS[entry]+480: break
 		if m.skyfall.pin_cursor>seen and m.skyfall.pin_cursor>entry:
 			seen=m.skyfall.pin_cursor
-			kind=m.skyfall.types[seen-1]
+			kind=m.skyfall.types[(seen-1)%7]
 			t=0
 		var direction=1
 		match kind:
@@ -43,7 +43,7 @@ func solve(mode,seed_id,entry=-1):
 				elif t>=49 and t<64: direction=0
 			4: if t==32: m.press()
 			5: if t>=28 and t<73: direction=0
-			6: if t>=9 and t<64: direction=0
+			6: if t>=(26 if m.skyfall.burst_size==3 else 9) and t<64: direction=0
 		t+=1
 		if actions and m.x>=actions[0][0] and not m.air:
 			move=actions.pop_front()
@@ -51,6 +51,7 @@ func solve(mode,seed_id,entry=-1):
 			m.press()
 		if move.size()>2 and i-start==move[2]: m.press()
 		m.steer(0 if (move.size()>1 and i-start>=move[1] and m.air) else direction)
+		if mode==2 and m.skyfall.pin_cursor<7 and m.x>=Route.Cross.CENTERS[m.skyfall.pin_cursor]-810: m.steer(0)
 		m.step()
 
 	if m.fail or (entry<0 and not m.clock.result.get("success",false)) or (entry>=0 and m.x<=Route.Cross.CENTERS[entry]+480):

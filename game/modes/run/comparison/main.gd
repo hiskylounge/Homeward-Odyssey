@@ -3,27 +3,22 @@ const Route=preload("res://modes/run/comparison/route.gd")
 var font=SystemFont.new()
 var view=preload("res://modes/run/comparison/view.gd").new()
 var menu=true
-var mode=2
-var records=["","",""]
+var mode=1
+var records=["",""]
 var pattern=Route.SEEDS.pick_random()
 var pending=0
 var result=""
 var paused=false
 var entry=-1
-const QUICK=[1001,1008,1002,1006,1011]
-var quick_index=-1
-var quick=false
-
 func _ready():
 	font.font_names=["Malgun Gothic","Arial"]
-	DisplayServer.window_set_title("ODYSSEY   /   RUN   ·   ORBIT   /   궤적 읽기")
+	DisplayServer.window_set_title("ODYSSEY   /   RUN   ·   WEATHER   /   구간형과 상시형")
 	add_child(view)
 	view.sim=Route.create(mode,pattern)
 	view.refresh()
 	view.runner.hide()
 
-func launch(number:int,from_wave:=-1,short_run:=false):
-	quick=short_run
+func launch(number:int,from_wave:=-1):
 	mode=number
 	entry=from_wave
 	pending=0
@@ -31,7 +26,6 @@ func launch(number:int,from_wave:=-1,short_run:=false):
 	paused=false
 	result=""
 	view.sim=Route.create(mode,pattern,entry)
-	if quick: view.sim.finish_x=25200.0
 	view.terrain_start=-INF
 	view.seen_events=0
 	view.fx.clear()
@@ -56,7 +50,7 @@ func _input(e):
 			if view.slot(i).has_point(e.position):
 				launch(mode,i)
 				return
-		for i in 3:
+		for i in 2:
 			if view.card(i).has_point(e.position):
 				launch(i+1)
 				return
@@ -65,17 +59,13 @@ func _input(e):
 		launch(mode,e.keycode-KEY_F1)
 		return
 	match e.keycode:
-		KEY_1,KEY_2,KEY_3: launch(e.keycode-KEY_0)
-		KEY_TAB:
-			quick_index=(quick_index+1)%QUICK.size()
-			pattern=QUICK[quick_index]
-			launch(2,4,true)
-		KEY_R,KEY_ENTER: launch(mode,entry,quick)
+		KEY_1,KEY_2: launch(e.keycode-KEY_0)
+		KEY_TAB: launch(3-mode,entry)
+		KEY_R,KEY_ENTER: launch(mode,entry)
 		KEY_N:
-			if mode==1: mode=2
 			var old=pattern
 			while pattern==old: pattern=Route.SEEDS.pick_random()
-			launch(mode,entry,quick)
+			launch(mode,entry)
 		KEY_ESCAPE:
 			if menu: get_tree().quit()
 			else: home()
@@ -98,9 +88,8 @@ func _physics_process(_dt):
 		pending-=1
 	m.step()
 	if m.clock.result:
-		var why={"":"완주","OBSTACLE":"암석 충돌","CLIFF_FALL":"추락","METEOR":"별똥별 피격","COLLAPSE":"붕괴에 휩쓸림"}
+		var why={"":"완주","OBSTACLE":"암석 충돌","CLIFF_FALL":"추락","METEOR":"별똥별 피격"}
 		result=why.get(m.fail,m.fail)
-		if quick and not m.fail: result="통과"
 		if entry<0:
 			records[mode-1]="#%d    %s    %.1f초    %d%%"%[pattern,result,m.now,floori(100*m.x/m.finish_x)]
 		home()

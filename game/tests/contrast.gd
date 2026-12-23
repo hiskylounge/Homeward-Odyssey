@@ -2,21 +2,24 @@ extends SceneTree
 const Route=preload("res://modes/run/comparison/route.gd")
 func _initialize():
 	for id in Route.SEEDS:
-		var row=[id]
-		for style in 5:
-			var m=Route.create(2,id,4)
-			var n=-1
-			for i in 400:
-				if m.skyfall.pin_cursor==5: n+=1
-				if style==1 and n==32: m.press()
-				var d=1
-				if style==2 and n>=20 and n<66: d=0
-				if style==3 and n>=52 and n<91: d=0
-				if style==4 and n>=16 and n<64: d=-1 if n<49 else 0
-				m.steer(d)
+		var a=Route.create(1,id,0)
+		var b=Route.create(2,id,0)
+		assert(a.skyfall.waves==b.skyfall.waves)
+		for m in [a,b]:
+			for i in 840:
+				m.steer(1 if m.x<2260 and m.skyfall.pin_cursor==0 and m.now<0.4 else 0)
 				m.step()
-				if m.fail or m.x>25200: break
-			if style==0: row.append(m.skyfall.types[4])
-			row.append(int(m.fail=="" and m.x>25200))
-		print(row)
+				if m.fail: break
+		assert(a.skyfall.pin_cursor==0 and not a.fail)
+		print(id," ",b.skyfall.pin_cursor," ",b.fail," ",b.x," ",b.now)
+		assert(b.skyfall.pin_cursor>=1 and b.fail=="METEOR")
+		var sky=b.skyfall
+		for j in range(sky.pin_cursor,16):
+			b.now=sky.next_at
+			sky.drop_pins(b)
+			assert(sky.pin_cursor==j+1)
+			b.now+=0.5
+			sky.drop_pins(b)
+			assert(sky.due.is_empty())
+	print("PASS 12 pairs, schedule through wave 16")
 	quit()

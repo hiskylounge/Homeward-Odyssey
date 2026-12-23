@@ -61,7 +61,7 @@ func distance(m,o:Dictionary,dx:float,t:float,flying:bool) -> float:
 func entry(m,o:Dictionary,dx:float,dt:float,flying:bool) -> float:
 	var d:=distance(m,o,dx,0,flying)
 	if d<=0: return 0
-	var reach:=Vector2(dx,maxf(absf(m.vy),dx)+m.course.gravity()*dt).length()*dt
+	var reach:=Vector2(dx,maxf(absf(m.vy),absf(dx))+m.course.gravity()*dt).length()*dt
 	if d>reach+.05: return INF
 	var hi:=dt
 	if distance(m,o,dx,hi,flying)>0:
@@ -82,14 +82,17 @@ func entry(m,o:Dictionary,dx:float,dt:float,flying:bool) -> float:
 	return hi
 
 func sweep(m,dt:float,dx:float,flying:bool) -> bool:
-	while first<items.size() and items[first].right+radius<m.x: first+=1
+	var low:float=m.x+minf(0,dt*dx)
+	var high:float=m.x+maxf(0,dt*dx)
+	if dx<0: first=0
+	while first<items.size() and items[first].right+radius<low: first+=1
 	var earliest:=INF
 	var hits:={}
 	var ids:=[]
 	for i in range(first,items.size()):
 		var o:=items[i]
-		if o.left-radius>m.x+dt*dx: break
-		if o.right+radius<m.x: continue
+		if o.left-radius>high: break
+		if o.right+radius<low: continue
 		if m.forecast:
 			# Conservative bounds for proposal checks only. The live path
 			# always resolves the true polygon and the exact contact time.

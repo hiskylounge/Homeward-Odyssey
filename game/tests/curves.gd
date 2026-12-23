@@ -35,7 +35,7 @@ func run():
 	root.add_child(ui)
 	for fast in [false,true]:
 		ui.open_data(ui.template(0,1,fast))
-		ui.d.strips=[[100000,0,0,0,0]]
+		ui.d.strips=[[ui.total,0,0,0,0]]
 		ui.d.items.clear()
 		ui.rebuild()
 		ui.act("tool1")

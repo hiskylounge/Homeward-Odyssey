@@ -27,10 +27,10 @@ var gap := 0.0
 
 func pose(sim, debug:bool):
 	position = Vector2(576-sim.pushed,972-(sim.y-sim.camera.base)/sim.zoom_out)
-	scale = Vector2.ONE/sim.zoom_out
+	scale = Vector2(sim.facing,1)/sim.zoom_out
 	var cadence:float = sim.course.fast_cycles_per_second if sim.is_fast else sim.course.normal_cycles_per_second
 	phase = sim.clock.elapsed/1e6 * cadence * TAU
-	active = sim.clock.elapsed >= 0
+	active = sim.clock.elapsed >= 0 and (sim.finish_x==0 or sim.air or sim.vx!=0)
 	airborne = (3 if sim.auto else maxi(1,sim.jumps)) if sim.air else 0
 	# Account for the clock rounding physics timestamps to integer microseconds.
 	var frame := floori((sim.clock.elapsed+0.5)*cadence*STRIDES.size()/1e6)

@@ -11,6 +11,7 @@ const SkyView=preload("res://modes/run/meteor_view.gd")
 const Archive=preload("res://modes/run/run_archive.gd")
 var saved:Dictionary={}
 var blurred:ImageTexture
+var studio := false
 var stage := 0
 var limit_index := 0
 var limits := [2.5,3.0,3.5]
@@ -385,8 +386,10 @@ func terrain():
 func world(at:float,height:float) -> Vector2:
 	return Vector2(576+(at-sim.view_x())/sim.zoom_out,972-(height-sim.camera.base)/sim.zoom_out)
 
+var terrain_start := -INF
+
 func surface():
-	var low := sim.view_x()-600*sim.zoom_out
+	var low := maxf(terrain_start,sim.view_x()-600*sim.zoom_out)
 	var high := sim.view_x()+1380*sim.zoom_out
 	for i in range(sim.track.index(low),sim.track.parts.size()):
 		var s := sim.track.parts[i]
@@ -519,19 +522,33 @@ func _draw():
 	if not live: particles()
 	var t := sim.clock.elapsed/1e6
 	var a := runner.position
+	var manual:=sim.finish_x>0
+	if studio:
+		caption(48,62,("FREE   /   직접 이동" if manual else "AUTO   /   자동 전진"),26,TEAL)
+	if manual:
+		var goal:=world(sim.finish_x,0).x
+		if goal<1920:
+			draw_dashed_line(Vector2(goal,130),Vector2(goal,1080),TEAL,4,16)
+			caption(goal-42,114,"도착",24,TEAL)
+		caption(1350,62,"%.0f / %.0f px    %.1f초"%[sim.x,sim.finish_x,maxf(0,t)],24)
 	if t>=0:
+		var progress:=sim.x/sim.finish_x if manual else sim.clock.progress()
 		draw_rect(Rect2(747,42,360,12),Color("819aba69"))
-		draw_rect(Rect2(747,42,360*sim.clock.progress(),12),TEAL)
-		caption(1124,59,"%d%%" % floori(sim.clock.progress()*100),28)
+		draw_rect(Rect2(747,42,360*progress,12),TEAL)
+		caption(1124,59,"%d%%" % floori(progress*100),28)
 		if icons and sim.air: icons_at(a)
 		if t<.4:
 			center(450,"GO!",110,Color(TEAL,clampf((.4-t)/.15,0,1)))
 	else:
-		center(258,"%s     /     %d s" % [sim.clock.stage_id,sim.clock.target/1e6],36,TEAL)
+		center(258,"FREE    /    맵 끝까지 이동" if manual else "%s     /     %d s" % [sim.clock.stage_id,sim.clock.target/1e6],36,TEAL)
 		var age := t-floorf(t)
 		center(456,str(ceili(-t)),160+roundi(32*maxf(0,1-age/.15)),Color(MILK,clampf((1-age)/.15,0,1)))
-		center(548,"Space / A   점프와 이단 점프     ·     Esc / +   일시정지",29)
-		center(601,"F3   궤적과 판정 표시     ·     F5   기록 저장",25)
+		if studio:
+			center(548,"A · D 또는 ← →   이동     /     키를 놓으면 정지" if manual else "자동 전진    /    지정 시간 생존",29)
+			center(601,"Space   점프·이단 점프     /     Esc   편집 복귀",25)
+		else:
+			center(548,"Space / A   점프와 이단 점프     ·     Esc / +   일시정지",29)
+			center(601,"F3   궤적과 판정 표시     ·     F5   기록 저장",25)
 	if inspect:
 		diagnostics()
 	if live and sim.skyfall and cursor==live.history.size()-1 and live.fail=="METEOR":
@@ -544,7 +561,7 @@ func _draw():
 	elif sim.clock.paused or not sim.clock.result.is_empty():
 		if blurred: draw_texture_rect(blurred,Rect2(0,0,1920,1080),false)
 		panel(not sim.clock.result.is_empty())
-	if sim.track and t<0: center(657,"F8   지형 지도     ·     F10   지도 저장",24,TEAL)
+	if not studio and sim.track and t<0: center(657,"F8   지형 지도     ·     F10   지도 저장",24,TEAL)
 	if sim.archive and sim.track and t<0: center(722,"F4   저장 기록 재생     ·     F9   누적 실패 분포",24,TEAL)
 	if saved: center(95,"저장 기록 재생 중",22,TEAL)
 	if replay: center(132,"입력 재현 중      F7 / Esc   복귀",25,TEAL)

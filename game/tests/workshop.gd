@@ -53,6 +53,7 @@ func run():
 					else: check(false,"launch")
 				if fast: continue
 				ui.act("new")
+				if mode==0: ui.act("time60")
 				for i in range(1,ui.tools.size()):
 					ui.act("tool"+str(i))
 					if ui.tool: ui.add_at(ui.speed*4,580)

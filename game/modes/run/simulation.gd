@@ -41,6 +41,8 @@ var coyote_end := -1.0
 var part := 0
 var now := 0.0
 # Screen-space loss persists across zoom changes and subsequent steps.
+var finish_x := 0.0 # Positive only in a FREE preview.
+var facing := 1
 var pushed := 0.0
 var step_speed := 0.0
 
@@ -164,7 +166,7 @@ func press() -> bool:
 	if clock.elapsed < 0 or left==0:
 		mark("countdown_ignored" if clock.elapsed < 0 else "spent")
 		return false
-	if left==2 and wall_speed==0 and step_speed==0:
+	if finish_x==0 and left==2 and wall_speed==0 and step_speed==0:
 		var adjust := -course.slope_adjust*clampf(rad_to_deg(angle)/course.slope_limit,-1,1)
 		vx = speed*clampf(1.0+extra+adjust,.90,1.50)
 	jumps = 3-left
@@ -410,6 +412,8 @@ func step():
 	var hz := Engine.physics_ticks_per_second
 	var dt := roundi((tick+1)*1e6/hz)-roundi(tick*1e6/hz)
 	tick+=1
+	# Keep a finite forecast horizon for meteor trajectories while waiting.
+	if finish_x>0: clock.target=clock.elapsed+120*Clock.SECOND
 	var stop := mini(clock.elapsed+dt,clock.target)/1e6
 	var iterations := 0
 	while now<stop-1e-11 and fail.is_empty():
@@ -434,6 +438,7 @@ func step():
 		hit=maxi(clock.elapsed,floori(now*1e6+1e-6))
 		if hit>=clock.target: fail=""
 		if fail: mark(fail)
+	if finish_x>0 and x>=finish_x and not fail: clock.target=clock.elapsed+dt
 	clock.advance(dt,hit,fail)
 	if track and clock.elapsed>=0 and clock.result.is_empty():
 		camera.update(self,dt/1e6)

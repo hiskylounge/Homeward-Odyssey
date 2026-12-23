@@ -30,7 +30,6 @@ func frame_run():
 	view_top=mid+radius
 	view_section=section
 
-# Move the shared vertex, preserving the gap, step and far endpoints.
 # Equal and opposite grade offsets preserve total rise.
 func set_grades(row,mean,bend):
 	var limit=maxf(0,1-absf(mean))
@@ -107,6 +106,7 @@ func preview_jump(x):
 	elif not sim.air: note+="   ·   착지 X %d"%roundi(sim.x)
 	queue_redraw()
 
+# Move the shared vertex, preserving the gap, step and far endpoints.
 func set_vertex(i,x,y):
 	if i==0:
 		note="출발점 높이는 0으로 고정됩니다."
@@ -118,22 +118,19 @@ func set_vertex(i,x,y):
 	var lo=prev.left+prev.gap+60
 	var hi=following.right-60
 	if lo>hi: return
-	x=clampf(round(x),lo,hi)
+	x=clampf(x,lo,hi)
 	var base=prev.start+prev.rise
 	var length=x-prev.gap-prev.left
 	var floor_y=base-length
 	var ceil_y=base+length
-	var fixed_end=i+1<d.strips.size()
-	if fixed_end:
-		floor_y=maxf(floor_y,following.end-(following.right-x))
-		ceil_y=minf(ceil_y,following.end+(following.right-x))
+	floor_y=maxf(floor_y,following.end-(following.right-x))
+	ceil_y=minf(ceil_y,following.end+(following.right-x))
 	if floor_y>ceil_y: return
-	var height=clampf(round(y),floor_y,ceil_y)
+	var height=clampf(y,floor_y,ceil_y)
 	left[0]=length
 	set_grades(left,(height-base)/length,-prev.change*(prev.right-prev.left)*0.5)
 	right[0]=following.right-x
-	if fixed_end:
-		set_grades(right,(following.end-height)/right[0],-following.change*(following.right-following.left)*0.5)
+	set_grades(right,(following.end-height)/right[0],-following.change*(following.right-following.left)*0.5)
 	note="지형점   X %d    높이 %d    경사 %.1f°"%[x,height,left[1]]
 	if absf(height-y)>1: note+="    ·    최대 경사 45° 적용"
 
@@ -181,19 +178,40 @@ func current() -> Variant:
 		if is_same(m[0][m[1]],selected): return m
 	return null
 
+func merge_vertex(i):
+	var a=model.track.parts[i-1]
+	var b=model.track.parts[i]
+	var length=b.right-a.left
+	var row=[length,0,0,b.gap,b.rise]
+	# A split on an existing quadratic is reversible. For a moved point
+	# reconnect the surviving anchors, keeping the open tail flat.
+	if a.gap==0 and a.rise==0 and is_equal_approx(a.angle(a.right),b.angle(b.left)) and absf(a.change-b.change)*length<0.000001:
+		row[1]=d.strips[i-1][1]
+		row[2]=d.strips[i][2]
+	else:
+		var rise=b.end-a.start
+		var slope=clampf(rise/length,-1,1)
+		set_grades(row,slope,0)
+		if absf(rise)>length: row[4]+=rise-slope*length
+	d.strips[i-1]=row
+	d.strips.remove_at(i)
+
 func remove_item():
 	var m=current()
 	if not m: return
-	if m[4]=="지형" and d.strips.size()==1: return
+	if m[4]=="지형" and m[1]==0:
+		note="출발점은 삭제할 수 없습니다."
+		return
 	if d.get("kind")=="canyon" and (m[1]==0 or layout.size()<3): return
 	remember()
-	m[0].remove_at(m[1])
+	if m[4]=="지형": merge_vertex(m[1])
+	else: m[0].remove_at(m[1])
 	selected=null
 	rebuild()
 
 func add_at(x,y):
 	var action=tools[tool]
-	if tool==0: return
+	if tool==0 or action=="별똥별": return
 	if action=="도약 보기":
 		preview_jump(x)
 		return
@@ -206,6 +224,7 @@ func add_at(x,y):
 		bend_at(x,y)
 		return
 	if action in ["지형 분할","높이 찍기"]:
+		x=round(x)
 		var strip=model.track.parts[model.track.index(x)]
 		if strip.id>=d.strips.size() or x-strip.left<60 or strip.right-x<60:
 			note="기존 지형점에서 가로로 60px 이상 떨어진 지면에 찍어 주세요."
@@ -219,7 +238,6 @@ func add_at(x,y):
 		"지형 분할","높이 찍기":
 			var i=model.track.index(x)
 			var s=model.track.parts[i]
-			if x-s.left<60 or s.right-x<60: return
 			selected=d.strips[i].duplicate()
 			selected[0]=s.right-x
 			selected[1]=rad_to_deg(s.angle(x))
@@ -227,7 +245,7 @@ func add_at(x,y):
 			d.strips.insert(i+1,selected)
 			if action=="높이 찍기":
 				rebuild()
-				set_vertex(i+1,x,y)
+				set_vertex(i+1,x,round(y))
 		"암석":
 			d.groups.append({"id":uid,"kind":"single"})
 			selected={"x":x,"id":uid,"group":uid,"type":"S01"}
@@ -269,7 +287,7 @@ func move_to(x,y):
 	x=clampi(roundi(x),0,int(total)-1)
 	if d.mode!=0: y=clampi(roundi(y),108,972)
 	match m[4]:
-		"지형": set_vertex(m[1],x,y)
+		"지형": set_vertex(m[1],x,round(y))
 		"암석": selected.x=x
 		"적":
 			selected.at=x/speed
@@ -286,16 +304,61 @@ func move_to(x,y):
 	order()
 	list_objects()
 
+var sky_tab=0
+var zone_first=-1
+var zone_last=-1
+var zone_drag=false
+var zone_values={}
+var pin_idx=-1
+var pin_drag=false
+var pin_origin=0.0
+
+func sky_edit():
+	return d.mode==0 and tools[tool]=="별똥별"
+
+func pick_zone(index):
+	zone_first=index
+	zone_last=index
+	zone_values=d.weather.get("zones",{}).get(str(index),{
+		"period":d.weather.period,"caps":{"normal":1,"path":0,"target":0},"total":0
+	}).duplicate(true)
+
+func apply_zone(clear=false):
+	if not d.weather.has("zones"): d.weather.zones={}
+	for idx in range(mini(zone_first,zone_last),maxi(zone_first,zone_last)+1):
+		if clear: d.weather.zones.erase(str(idx))
+		else: d.weather.zones[str(idx)]=zone_values.duplicate(true)
+	if d.weather.zones.is_empty(): d.weather.erase("zones")
+	note="구간 설정 해제   ·   전체 설정을 따릅니다." if clear else "선택한 구간에 별똥별 설정을 적용했습니다."
+
+func delete_pin():
+	if pin_idx<0: return
+	remember()
+	d.weather.pins.remove_at(pin_idx)
+	pin_idx=-1
+	pin_drag=false
+	rebuild()
+
+func weather_props():
+	if sky_tab==2: return
+	if sky_tab==1 and section!=zone_last: pick_zone(section)
+	var rules=d.weather if sky_tab==0 else zone_values
+	var caps=d.caps if sky_tab==0 else zone_values.caps
+	params.append(["주기 (초)",rules,"period",0.5,1,15])
+	for k in ["normal","path","target"]:
+		params.append([{"normal":"일반","path":"경로","target":"타겟"}[k],caps,k,1,0,8])
+	params.append(["전체 상한" if sky_tab==0 else "구간 상한",rules,"total",1,0,24])
+
 func props():
 	params=[]
+	if sky_edit():
+		weather_props()
+		return
 	var m=current()
 	if not m:
 		params=[["목표 시간",d,"duration",5,15,180],["시드",d,"seed",1,1,999999]]
 		if d.mode==0:
-			if d.has("weather"):
-				params.append(["주기 (초)",d.weather,"period",0.5,1,15])
-				for k in ["normal","path","target"]: params.append([{"normal":"일반","path":"경로","target":"타겟"}[k],d.caps,k,1,0,8])
-				params.append(["전체 상한",d.weather,"total",1,0,24])
+			params.pop_front()
 		elif layout is Dictionary and layout.has("waves"):
 			params.append(["최소 간격",layout,"interval",0.1,0,20])
 			if d.has("extra"):
@@ -304,7 +367,20 @@ func props():
 		return
 	match m[4]:
 		"지형":
-			params=[["길이",selected,0,50,60,120000],["시작 경사",selected,1,3,-45,45],["끝 경사",selected,2,3,-45,45],["절벽 폭",selected,3,40,0,2000],["단차",selected,4,30,-800,800]]
+			var i=m[1]
+			var s=model.track.parts[i]
+			if i>0:
+				var prev=model.track.parts[i-1]
+				var left=d.strips[i-1]
+				var available=left[0]+selected[0]
+				var lo=maxf(60,absf(prev.end-prev.start))
+				var hi=available-maxf(60,absf(s.end-s.start))
+				params.append(["왼쪽 길이",left,0,50,minf(left[0],lo),maxf(left[0],hi)])
+				params.append(["왼쪽 절벽",left,3,40,0,maxf(prev.gap,minf(2000,left[0]+prev.gap-lo))])
+				var diff=s.end-prev.end
+				params.append(["단차",left,4,30,minf(prev.rise,maxf(-800,diff-selected[0])),maxf(prev.rise,minf(800,diff+selected[0]))])
+			params.append(["시작 경사",selected,1,3,-45,45])
+			params.append(["끝 경사",selected,2,3,-45,45])
 		"암석": params=[["위치",selected,"x",10,0,total],["종류",selected,"type",shapes.keys()]]
 		"적":
 			params=[["등장 (초)",selected,"at",0.1,3,d.duration-1],["높이",selected.heights,0,10,108,972]]
@@ -322,7 +398,48 @@ func props():
 				params+=[["크기",selected,2,10,108,162 if m[4]=="균열" else 432],["모양",selected,3,1,1,4]]
 				if d.mode==2: params.append(["파괴",selected,4,[]])
 
+# Edit a boundary without shifting any later anchor. Preserve the outside
+# elevations and as much of each quadratic bend as the slope limit permits.
+func adjust_terrain(i,p,value):
+	var s=model.track.parts[i]
+	var k=p[2]
+	if k==0:
+		var a=model.track.parts[i-1]
+		set_vertex(i,a.left+value+a.gap,s.start)
+	elif k==3:
+		var a=model.track.parts[i-1]
+		var left=d.strips[i-1]
+		left[0]=s.left-a.left-value
+		left[3]=value
+		set_grades(left,(a.end-a.start)/left[0],-a.change*(a.right-a.left)*0.5)
+	elif k==4:
+		var a=model.track.parts[i-1]
+		d.strips[i-1][4]=value
+		set_grades(selected,(s.end-a.end-value)/selected[0],-s.change*selected[0]*0.5)
+	else:
+		# Angle changes move only the next point vertically.
+		var grade=tan(deg_to_rad(value))
+		var other=tan(deg_to_rad(selected[3-k]))
+		if i+1<d.strips.size():
+			var b=model.track.parts[i+1]
+			var distance=b.right-b.left
+			var base=s.start+s.rise
+			var target=base+selected[0]*(grade+other)*0.5
+			var y=clampf(target,b.end-distance,b.end+distance)
+			grade=2*(y-base)/selected[0]-other
+			set_grades(d.strips[i+1],(b.end-y)/distance,-b.change*distance*0.5)
+			if absf(y-target)>0.001: note="다음 지형의 최대 경사 45°에 맞춰 조정했습니다."
+		selected[k]=rad_to_deg(atan(clampf(grade,-1,1)))
+	rebuild()
+
 func adjust(p,delta,direct=null):
+	if d.mode==0 and selected is Array:
+		var value=direct if direct!=null else p[1][p[2]]+delta*p[3]
+		value=clampf(value,p[4],p[5])
+		if absf(value-p[1][p[2]])<0.000001: return
+		remember()
+		adjust_terrain(current()[1],p,value)
+		return
 	remember()
 	var item=p[1]
 	var k=p[2]
@@ -335,8 +452,10 @@ func adjust(p,delta,direct=null):
 		item[k]=p[3][posmod(p[3].find(item[k])+delta,p[3].size())]
 	elif direct!=null: item[k]=direct
 	else: item[k]=snappedf(clampf((item.get(k,0) if item is Dictionary else item[k])+delta*p[3],p[4],p[5]),0.001)
+	if sky_edit():
+		if sky_tab==1: apply_zone()
+		elif sky_tab==0: d.weather.global_enabled=true
 	if p[0]=="유형" and item.kind==0 and not item.has("paths"): aim(item.heights[0])
 	if p[0]=="높이" and selected is Dictionary and selected.has("paths"): aim(item[k])
-	if d.mode==0: d.seconds=d.duration
 	if p[0]=="통로 폭" or (p[0]=="높이" and layout is Array and d.kind!="canyon"): item[1]=clampf(item[1],item[2]/2,1080-item[2]/2)
 	order()

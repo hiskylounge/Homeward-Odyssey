@@ -20,32 +20,79 @@ func _init(settings:Dictionary,seed_id:int):
 	seed_value=seed_id
 	rng.seed=seed_id
 
+const PIN_LEAD=1.35
+var pin_cursor=0
+var zone_key=""
+var zone_end=INF
+var zone={}
+
+func select_zone(m):
+	var key=str(floori(m.x/(5*m.speed)))
+	var zones=cfg.get("zones",{})
+	if not zones.has(key) or m.x>=m.speed*m.track.seconds: key=""
+	if key==zone_key: return
+	zone_key=key
+	zone=zones.get(key,{})
+	zone_end=(int(key)+1)*5*m.speed if key!="" else INF
+	pending.clear()
+	next_cycle=m.now
+
+func drop_pins(m):
+	var pins=cfg.get("pins",[])
+	while pin_cursor<pins.size():
+		var x:float=pins[pin_cursor]
+		if x>=m.speed*m.track.seconds or x>m.x+m.speed*PIN_LEAD: break
+		pin_cursor+=1
+		if x<=m.x: continue
+		var ground=m.track.parts[m.track.index(x)]
+		if x>ground.right: continue
+		var r:float=cfg.radius.normal
+		var v:float=cfg.speed.normal
+		var b={"id":"P%03d"%pin_cursor,"kind":"normal","at":m.now,"x":x,
+			"y":ground.height(x)+r+v*PIN_LEAD,"vx":0.0,"vy":-v,"r":r,
+			"aim":0.0,"jump_tick":-1,"double_tick":-1,"fixed":true}
+		Geo.environment(m,b)
+		# Authored drops are deterministic. Use the solver for input hints only.
+		proof=[]
+		var reason=reject(m,b)
+		active.append(b)
+		logbook.append({"event":"spawn","time":m.now,"body":b,"trial":1,
+			"route":proof if reason=="" else []})
+
 func reserve(m):
+	var period:float=zone.get("period",cfg.period)
+	var caps=zone.get("caps",m.track.layout.caps)
 	var ranks:Array=cfg.priority
-	var remaining:=int(cfg.get("total",0))
+	var remaining:=int(zone.get("total",cfg.get("total",0)))
 	var order:=ranks.duplicate()
 	# When the overall cap binds, rotate who gets first choice each cycle.
 	# Equal due times still follow the configured collision priority.
 	if remaining>0:
-		for i in int(round(next_cycle/cfg.period))%order.size():
+		for i in int(round(next_cycle/period))%order.size():
 			order.push_back(order.pop_front())
-	if remaining>0: remaining-=active.size()+pending.size()
+	if remaining>0:
+		remaining-=pending.size()
+		for b in active:
+			if not b.get("fixed",false): remaining-=1
 	else: remaining=2147483647
 	for kind in order:
-		var slots:=int(m.track.layout.caps[kind])
+		var slots:=int(caps[kind])
 		for a in active:
-			if a.kind==kind: slots-=1
+			if a.kind==kind and not a.get('fixed',false): slots-=1
 		for a in pending:
 			if a.kind==kind: slots-=1
 		for i in mini(slots,remaining):
 			remaining-=1
 			serial+=1
-			var due:int=m.tick+rng.randi_range(0,maxi(0,roundi(cfg.period*Engine.physics_ticks_per_second)-1))
+			var window=period
+			if zone_key!="":
+				window=minf(period,maxf(0,(zone_end-m.x)/m.speed-PIN_LEAD))
+			var due:int=m.tick+rng.randi_range(0,maxi(0,roundi(window*Engine.physics_ticks_per_second)-1))
 			var row:={"id":"B%03d"%serial,"kind":kind,"due":due,"rank":ranks.find(kind)}
 			pending.append(row)
 			logbook.append({"event":"reserve","time":m.now,"slot":row})
 	pending.sort_custom(func(a,b):return a.due<b.due if a.due!=b.due else (a.rank<b.rank if a.rank!=b.rank else a.id<b.id))
-	next_cycle+=cfg.period
+	next_cycle+=period
 
 func strike(m,dt:float,dx:float,flying:bool) -> float:
 	var best:=INF
@@ -64,6 +111,7 @@ func advance(m):
 		var y:float=972-(b.y+b.vy*age-m.camera.base)/m.zoom_out
 		var r:float=b.r/m.zoom_out
 		var hit:bool=m.now>=b.stop and b.surface!=""
+		if b.get("fixed",false) and m.now<b.stop: continue
 		if not hit and x>=-r and x<=1920+r and y>=-r and y<=1080+r: continue
 		active.remove_at(i)
 		if testing: continue
@@ -72,6 +120,9 @@ func advance(m):
 	if testing: return
 	while bursts and m.now-bursts[0].stop>cfg.explosion_seconds: bursts.pop_front()
 	if m.clock.elapsed<m.clock.safety: return
+	if cfg.has("pins"): drop_pins(m)
+	if cfg.has("zones"): select_zone(m)
+	if zone_key=="" and not cfg.get("global_enabled",true): return
 	if next_cycle==0: next_cycle=m.clock.safety/1e6
 	if m.now+1e-7>=next_cycle: reserve(m)
 	while pending and pending[0].due<=m.tick:
@@ -185,6 +236,9 @@ func next_feature(m) -> float:
 	return next
 
 func reject(m,b:Dictionary) -> String:
+	if zone_key!="" and not b.get("fixed",false):
+		var landing:float=b.x+b.vx*(b.stop-b.at)
+		if landing<zone_end-5*m.speed or landing>=zone_end: return "outside_zone"
 	if b.y<m.camera.base-108*m.zoom_out or b.x<m.view_x()-576*m.zoom_out: return "offscreen"
 	if b.aim>0 and b.stop<b.aim: return "blocked"
 	var guarded:bool=m.is_fast and m.track.label in ["RUN_07","RUN_08"]

@@ -55,6 +55,70 @@ func save():
 	note="저장 완료   ·   "+group.get_file() if ok else "저장 실패   ·   폴더와 여유 공간 확인"
 	return ok
 
+const RUN_TIMES=[60,75,90]
+
+func run_width(seconds,fast):
+	return Course.base_speed*(Course.fast_ratio if fast else 1.0)*seconds
+
+func resize_run(seconds):
+	if d.mode!=0 or seconds not in RUN_TIMES or seconds==d.duration: return
+	remember()
+	var previous=d.duration
+	d.duration=seconds
+	d.timed_edit=true
+	fit_run()
+	rebuild()
+	note="맵 길이  %d초 → %d초    ·    %d구간    ·    Ctrl+Z 실행 취소"%[previous,seconds,seconds/5]
+
+# Keep the timed editing surface separate from any legacy terrain beyond
+# the finish. Splitting a quadratic at the finish preserves both tangents.
+func fit_run():
+	var width=run_width(d.duration,d.fast_speed)
+	d.seconds=d.duration
+	var rows=d.strips
+	if d.get("timed_edit",false):
+		var rocks=d.items+d.get("tail_items",[])
+		d.items=rocks.filter(func(o):return o.x<width)
+		d.tail_items=rocks.filter(func(o):return o.x>=width)
+		d.items.sort_custom(func(a,b):return a.x<b.x)
+		if d.tail_items.is_empty(): d.erase("tail_items")
+	if d.has("tail_gap"):
+		rows.back()[3]+=d.tail_gap
+		d.erase("tail_gap")
+	if d.has("run_tail"):
+		# Rejoin only a boundary created by a previous cut. Keep new edits.
+		if d.has("tail_split") and rows.back()==d.tail_split:
+			var left=rows.back()
+			var right=d.run_tail.pop_front()
+			rows[-1]=[left[0]+right[0],left[1],right[2],right[3],right[4]]
+		d.erase("tail_split")
+		rows.append_array(d.run_tail)
+		d.erase("run_tail")
+	var track=Sim.Track.new(d)
+	if track.length<width:
+		if d.get("timed_edit",false) and rows and rows.back().slice(1)==[0,0,0,0]:
+			rows.back()[0]+=width-track.length
+		else:
+			rows.append([width-track.length,0,0,0,0])
+	elif track.length>width:
+		var i=track.index(width)
+		var s=track.parts[i]
+		var tail=rows.slice(i+1)
+		var row=rows[i]
+		rows.resize(i+1)
+		if width==s.left:
+			tail.push_front(rows.pop_back())
+		elif width<s.right:
+			var angle=rad_to_deg(s.angle(width))
+			tail.push_front([s.right-width,angle,row[2],s.gap,s.rise])
+			rows[i]=[width-s.left,row[1],angle,0,0]
+			d.tail_split=rows[i].duplicate()
+		else:
+			# The finish is inside a gap, so the remaining void belongs to the tail.
+			d.tail_gap=s.right+s.gap-width
+			row[3]=width-s.right
+		if tail: d.run_tail=tail
+
 func template(mode,n,high):
 	var key="fast" if high else "normal"
 	var data
@@ -62,7 +126,7 @@ func template(mode,n,high):
 		var id="RUN_%02d"%n
 		var k=id+"_"+key.to_upper()
 		var weather=read("res://data/meteors.json")
-		if n==1: data={"id":id,"seconds":60,"strips":[[100000,0,0]]}
+		if n==1: data={"id":id,"seconds":60,"strips":[[run_width(60,high),0,0]]}
 		elif n<=3: data=read("res://data/routes.json")[k]
 		elif n<=5: data=read("res://data/obstacles.json").stages[k]
 		else:
@@ -93,6 +157,7 @@ func open_data(data,folder=""):
 	group=folder
 	proposed=data.get("title",data.id)
 	d=data
+	if d.mode==0: fit_run()
 	section=0
 	tool=0
 	selected=null
@@ -161,11 +226,17 @@ func make_model():
 	if d.mode!=0: return Motion.new(runtime,cfg.values,d.fast_speed)
 	var track=Sim.Track.new(d)
 	run_length=track.length
-	var reach=Course.base_speed*(Course.fast_ratio if d.fast_speed else 1.0)*d.duration
-	if track.length<reach*1.5:
-		var extended=d.duplicate(true)
-		extended.strips.append([reach*1.5,0,0,0,0])
-		track=Sim.Track.new(extended)
+	var reach=run_width(d.duration,d.fast_speed)
+	# Extra ground is only for the simulation when the runner gains speed.
+	var extended=d.duplicate(true)
+	if not d.get("timed_edit",false):
+		if d.has("tail_gap"): extended.strips.back()[3]+=d.tail_gap
+		extended.strips.append_array(d.get("run_tail",[]))
+	else:
+		# The reserve beyond the new finish must contain no archived hazards.
+		extended.strips.back()[4]=0
+	extended.strips.append([reach*1.5,0,0,0,0])
+	track=Sim.Track.new(extended)
 	track.shapes=shapes
 	return Sim.new(Course,d.fast_speed,track,2.5,int(d.seed))
 
@@ -216,15 +287,24 @@ func run_path():
 	check_path=inputs
 	return sim.clock.result.get("success",false)
 
+func pin_error(x):
+	if x<speed*(model.clock.safety/1e6+Sim.Meteors.PIN_LEAD):
+		return "시작 보호 시간과 낙하 시간을 위해 4.35초 이후에 찍어 주세요."
+	if x>=total or x>model.track.parts[model.track.index(x)].right:
+		return "절벽의 빈 공간에는 낙하 지점을 둘 수 없습니다."
+	return ""
+
 func audit():
 	trace=[]
 	check_path=[]
 	var errors=[]
 	if d.mode==0:
-		if run_length<total: errors.append("목표 거리보다 짧은 지형")
+		if absf(run_length-total)>0.001: errors.append("목표 거리와 지형 길이가 다릅니다")
 		for item in d.items:
 			var s=model.track.parts[model.track.index(item.x)]
 			if item.x>s.right or item.x<3*speed: errors.append("암석 위치 "+item.id)
+		for x in d.get("weather",{}).get("pins",[]):
+			if x<total and pin_error(x)!="": errors.append("별똥별 X %d   ·   "%x+pin_error(x))
 		if not run_path(): errors.append("자동 점프 미완주")
 	else:
 		errors.append_array(model.field.issues)

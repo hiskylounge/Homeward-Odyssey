@@ -68,7 +68,7 @@ static func strike(m,b:Dictionary,dt:float,dx:float,flying:bool) -> float:
 	var radius:float=m.course.capsule_size.x*.5
 	var r:float=b.r+radius+(1.5 if m.forecast else 0.0)
 	var vx:float=b.vx-dx
-	if x< -r or x+vx*span>r: return INF
+	if maxf(x,x+vx*span)< -r or minf(x,x+vx*span)>r: return INF
 	var y:float=b.y+b.vy*age-m.y-m.course.foot_gap-radius
 	var dy:float=(m.altitude(span,dx,flying)-m.y)/span
 	var hit:=edge(x,y,vx,b.vy-dy,r,0,m.course.capsule_size.y-radius*2)

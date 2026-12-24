@@ -148,7 +148,7 @@ func action(ui,cmd):
 			g.rules=g.rules.filter(func(r):return r.dir!=hill.dir or r.x<hill.a or r.x>=hill.b)
 			if hill.rule!=2: g.rules.append({"x":origin,"dir":hill.dir,"kind":hill.rule+1})
 			ui.d.grade=g
-			select(ui,origin)
+			ui.rebuild()
 		"arc_all": focus=-1
 		_: focus=int(cmd.right(1))
 	ui.queue_redraw()

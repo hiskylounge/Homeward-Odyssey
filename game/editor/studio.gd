@@ -190,6 +190,7 @@ func paint(rect,all):
 			lines(pts,O,rect,2 if mini else 5)
 			if s.rise and not s.gap and s.right<total:
 				lines([Vector2(s.right,s.end),Vector2(s.right,s.end+s.rise)],Color("ef8766"),rect,2 if mini else 3)
+		if not exporting and not planet.active and not showing_jump(): grades.overlay(self,rect,all,mini)
 	else:
 		for p in model.field.pieces:
 			var a=world(p.box.position.x,p.box.position.y,rect,all)
@@ -376,9 +377,9 @@ func _draw():
 	txt(48,218,"전체 지도" if overview else "구간  %02d / %02d       %d – %d초"%[section+1,ceili(d.duration/5.0),section*5,section*5+5],29,W)
 	if d.mode==0:
 		btn(677,180,176,"행성 환경","planet",d.has("planet"))
-		btn(480,180,183,"경사 설정","grades")
+		btn(480,180,183,"경사 설정","grades",d.has("grade"))
 		for i in 5: btn(866+i*109,180,101,["↑","↓","확대","축소","맞춤"][i],"view"+str(i))
-		txt(48,712,"흰색  정지 출발     민트  슬라이딩 없이 주행     노랑  가속 유지     보라  이단 점프     빨강  충돌·추락" if showing_jump() else "구간 드래그 선택    ·    보라  랜덤 낙하    /    회색  꺼짐    /    분홍  위치 지정" if sky_edit() and sky_tab==1 else "전체 고도   /   클릭으로 구간 이동     ·     Shift + 휠  위아래 이동     ·     Ctrl + 휠  높이 확대·축소",22,S)
+		txt(48,712,"흰색  정지 출발     민트  슬라이딩 없이 주행     노랑  가속 유지     보라  이단 점프     빨강  충돌·추락" if showing_jump() else "구간 드래그 선택    ·    보라  랜덤 낙하    /    회색  꺼짐    /    분홍  위치 지정" if sky_edit() and sky_tab==1 else "민트  슬라이딩 가능    /    파랑  달리기만    ·    클릭 구간 이동    ·    Shift + 휠  이동    ·    Ctrl + 휠  확대·축소",22,S)
 	else:
 		txt(676,217,"적 아이콘  등장 시점과 높이      주황  암석      민트  검사 경로" if d.mode==2 else "흰색  배치점      주황  지형·암석      민트  검사 경로",21,S)
 		txt(48,825,"전체 구간    /    클릭으로 이동   ·   휠로 앞뒤 이동",22,S)
@@ -416,6 +417,7 @@ func _draw():
 		if current()[1]>0: btn(1468,568,375,"모서리 둥글게","round")
 		txt(1468,557,"높이 %d   ·   오른쪽 지면 %d px"%[roundi(current()[3]),roundi(selected[0])],20,S)
 	elif not selected and d.mode==0 and tools[tool]!="별똥별":
+		grades.sidebar(self)
 		txt(1468,609,"맵 길이",22,S)
 		var duration_cell=Rect2(1560,574,116,52)
 		box(duration_cell,Color("091827"),Color("346475"))
@@ -553,7 +555,7 @@ func close_dialog():
 	queue_redraw()
 
 func integer_value():
-	return numeric[0] in ["모양","곡선","시드","목표 시간","등장 수","전체 상한","구간 상한","일반","타겟","경로"]
+	return numeric[0] in ["구간별 언덕 수","모양","곡선","시드","목표 시간","등장 수","전체 상한","구간 상한","일반","타겟","경로"]
 
 func apply_dialog():
 	if dialog=="numeric":
@@ -567,7 +569,10 @@ func apply_dialog():
 			queue_redraw()
 			return
 		if grades.active:
-			grades.draft[numeric[2]]=snappedf(val,.001)
+			if grades.individual:
+				grades.change_hill(grades.focus,numeric[2],snappedf(val,.001))
+			elif numeric[2]=="count": grades.count=int(val)
+			else: grades.draft[numeric[2]]=snappedf(val,.001)
 			close_dialog()
 			return
 		if numeric[0]=="이단 입력 (초)":

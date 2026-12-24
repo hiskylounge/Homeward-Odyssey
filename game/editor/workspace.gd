@@ -248,6 +248,7 @@ func make_model():
 const GradeRun=preload("res://editor/grade_run.gd")
 var preview=preload("res://editor/jump_preview.gd").new()
 var jump_arc=[]
+var descents=[]
 
 func showing_jump():
 	return d.mode==0 and tools[tool]=="도약 보기"
@@ -265,6 +266,7 @@ func rebuild():
 	total=speed*d.duration
 	span=5*speed
 	section=clampi(section,0,ceili(d.duration/5.0)-1)
+	descents=GradeRun.scan(model.track,total,d.get("grade",GradeRun.DEFAULT)).filter(func(h):return h.dir==1) if d.mode==0 else []
 	if showing_jump() and preview.origin>=0: preview.select(self,preview.origin)
 	queue_redraw()
 

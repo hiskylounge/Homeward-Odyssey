@@ -1,0 +1,135 @@
+extends "res://editor/planet_run.gd"
+const DEFAULT={"up10":.9,"up20":.75,"down10":1.1,"down20":1.35,"angle":14.0,"length":800.0,"drop":200.0,"hold":.8,"rules":[]}
+var spec={}
+var hills=[]
+var sliding=false
+var carry=0.0
+var boost_left=0.0
+var flight_speed=0.0
+var allow_slide=true
+var active_hill=null
+
+# Split quadratic strips at their extrema, then join only contiguous grades.
+static func scan(field,limit,options):
+	var found=[]
+	var last=null
+	for s in field.parts:
+		if s.left>=limit: break
+		var cuts=[s.left,minf(limit,s.right)]
+		if s.change:
+			var root=s.left-s.grade/s.change
+			if root>s.left and root<cuts[1]: cuts.insert(1,root)
+		for i in cuts.size()-1:
+			var a=cuts[i]
+			var b=cuts[i+1]
+			var h=s.height(a)-s.height(b)
+			if absf(h)<.000001:
+				last=null
+				continue
+			var dir=signf(h)
+			if not last or last.dir!=dir:
+				last={"a":a,"b":b,"drop":0.0,"dir":dir,"angle":0.0,"rule":0}
+				found.append(last)
+			last.b=b
+			last.drop+=absf(h)
+			last.angle=maxf(last.angle,rad_to_deg(maxf(absf(s.angle(a)),absf(s.angle(b)))))
+		if s.gap or s.rise: last=null
+	for hill in found:
+		for rule in options.rules:
+			if rule.x>=hill.a and rule.x<hill.b and rule.dir==hill.dir: hill.rule=int(rule.kind)
+		hill.eligible=hill.rule==1 or (hill.rule==0 and hill.b-hill.a+.0001>=options.length and hill.drop+.0001>=options.drop and hill.angle+.0001>=options.angle)
+	return found
+
+func setup(data,limit):
+	finish_x=limit
+	configure(data.get("planet",{"gravity":1.0,"zones":[]}))
+	spec=data.get("grade",DEFAULT)
+	hills=scan(track,limit,spec)
+
+func clear_boost():
+	sliding=false
+	carry=0
+	boost_left=0
+	active_hill=null
+
+func steer(input:int):
+	if input!=direction:
+		clear_boost()
+		flight_speed=speed
+	direction=clampi(input,-1,1)
+	if direction: facing=direction
+
+func factor(deg:float):
+	var t=clampf(absf(deg)*.1,0,2)
+	var mid=spec.up10 if deg>0 else spec.down10
+	return lerpf(1,mid,t) if t<=1 else lerpf(mid,spec.up20 if deg>0 else spec.down20,t-1)
+
+func begin_flight(v:float):
+	if not air:
+		var grade=rad_to_deg(track.parts[part].angle(x))*direction
+		flight_speed=absf(momentum) if momentum*direction>0 else speed*factor(grade)
+		clear_boost()
+	super.begin_flight(v)
+
+func project_ground_velocity(dx:float,_s) -> float:
+	return dx
+
+func downhill():
+	if active_hill and x>=active_hill.a and x<=active_hill.b: return active_hill
+	clear_boost()
+	for h in hills:
+		if h.a>x: break
+		if h.dir==direction and x<=h.b:
+			active_hill=h
+			break
+	return active_hill
+
+func drive_velocity(dt:float) -> float:
+	if not air: frozen_jump=icy(x)
+	if frozen_jump:
+		clear_boost()
+		return super.drive_velocity(dt)
+	if not direction:
+		momentum=0
+		return 0
+	if air:
+		momentum=direction*flight_speed
+		return momentum
+	var s=track.parts[part]
+	var deg=rad_to_deg(s.angle(x))*direction
+	var goal=speed*factor(deg)
+	if deg>.00001:
+		clear_boost()
+	elif deg<-.00001:
+		var h=downhill()
+		var steep=minf(deg,rad_to_deg(s.angle(x+direction*goal*dt))*direction)
+		if allow_slide and h and h.eligible and (h.rule==1 or steep<=-spec.angle+.00001):
+			sliding=true
+		if sliding and spec.hold>0:
+			carry=maxf(carry,goal)
+			goal=carry
+			boost_left=spec.hold
+	elif not s.change:
+		sliding=false
+		active_hill=null
+		if boost_left>0:
+			goal=lerpf(speed,maxf(speed,carry),boost_left/spec.hold)
+			boost_left=maxf(0,boost_left-dt)
+		if boost_left<=0: clear_boost()
+	momentum=direction*goal
+	return momentum
+
+func move_interval(dt:float):
+	super.move_interval(dt)
+	if absf(vx)<.001: clear_boost()
+
+func fork_motion():
+	var q=super.fork_motion()
+	q.spec=spec
+	q.hills=hills
+	q.active_hill=active_hill
+	q.sliding=sliding
+	q.carry=carry
+	q.boost_left=boost_left
+	q.flight_speed=flight_speed
+	return q

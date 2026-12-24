@@ -23,10 +23,13 @@ func wind_velocity() -> float:
 func drive_velocity(_dt:float) -> float:
 	return speed*direction
 
+func project_ground_velocity(dx:float,s) -> float:
+	return dx*cos(s.angle(x))
+
 func move_interval(dt:float):
 	var s:=track.parts[part]
 	var dx:=drive_velocity(dt)+wind_velocity()*(1.0 if air else (0.2 if direction else 0.0))
-	if not air: dx*=cos(s.angle(x))
+	if not air: dx=project_ground_velocity(dx,s)
 	var at:=clampf(x+dx*dt,0,finish_x)
 	var radius:=course.capsule_size.x*.5
 	# index() assigns open gaps to the strip on their left. Check both

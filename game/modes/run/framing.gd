@@ -46,6 +46,7 @@ func update(m,dt:float):
 		if part.gap>0 and part.right<m.x+reach:
 			far=maxf(far,part.right+part.gap-m.x+m.speed*.5)
 	var ratio:float = maxf(m.vx/m.speed,1.0+m.extra)
+	if m.get("sliding")!=null: ratio=1.0
 	var z:float = m.course.base_view*(1.0+.35*clampf((ratio-1.1)/.4,0,1))
 	var top:float = maxf(high+m.course.avatar_height,m.y+m.course.avatar_height)
 	zoom_target = minf(limit,maxf(z,maxf((top-low)/918.0,far/1344.0)))

@@ -99,7 +99,7 @@ func run():
 		ui.act("play")
 		var auto=ui.model
 		for i in 210: ui.advance()
-		check(auto.x>0 and auto.finish_x==0,"AUTO start")
+		check(auto.x>0 and auto.finish_x==ui.total and auto.direction==1,"AUTO start")
 		ui.back()
 		ui.act("run_free")
 		ui.act("play")

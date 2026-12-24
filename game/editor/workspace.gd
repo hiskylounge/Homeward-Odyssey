@@ -155,6 +155,10 @@ func template(mode,n,high):
 	return data
 
 func open_data(data,folder=""):
+	preview.origin=-1
+	preview.focus=-1
+	preview.paths.clear()
+	preview.hill=null
 	group=folder
 	proposed=data.get("title",data.id)
 	d=data
@@ -241,7 +245,17 @@ func make_model():
 	track.shapes=shapes
 	return Sim.new(Course,d.fast_speed,track,2.5,int(d.seed))
 
+const GradeRun=preload("res://editor/grade_run.gd")
+var preview=preload("res://editor/jump_preview.gd").new()
 var jump_arc=[]
+
+func showing_jump():
+	return d.mode==0 and tools[tool]=="도약 보기"
+
+func grade_model():
+	var m=GradeRun.new(Course.duplicate(),d.fast_speed,make_model().track,2.5,int(d.seed))
+	m.setup({"planet":PlanetRun.visible_env(self),"grade":d.get("grade",GradeRun.DEFAULT)},total)
+	return m
 
 func rebuild():
 	jump_arc.clear()
@@ -251,15 +265,17 @@ func rebuild():
 	total=speed*d.duration
 	span=5*speed
 	section=clampi(section,0,ceili(d.duration/5.0)-1)
+	if showing_jump() and preview.origin>=0: preview.select(self,preview.origin)
 	queue_redraw()
 
 func run_path():
-	var sim=make_model()
+	var sim=grade_model()
+	sim.steer(1)
 	var inputs=[]
 	var plan=[]
 	var log_index=0
 	var last=-INF
-	while not sim.clock.result and not sim.clock.paused and sim.tick<(d.duration+4)*60:
+	while not sim.clock.result and not sim.clock.paused and sim.tick<(d.duration*4+4)*60:
 		var jump=false
 		if plan and plan[0]<=sim.tick:
 			plan.pop_front()

@@ -275,6 +275,9 @@ func terrain():
 func _draw():
 	if studio:
 		super._draw()
+		if sim.get("sliding")!=null:
+			var state="공중" if sim.air else "슬라이딩" if sim.sliding else "가속 유지 %.2f초"%sim.boost_left if sim.boost_left>0 else "주행" if absf(sim.vx)>.01 else "정지"
+			caption(48,105,"%s    /    %d px/s    ×%.2f"%[state,roundi(absf(sim.vx)),absf(sim.vx)/sim.speed],23,AMBER)
 		return
 	if not sim: return
 	if board.menu:

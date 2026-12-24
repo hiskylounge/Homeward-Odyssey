@@ -24,7 +24,7 @@ static func issue(ui,z,others):
 	return ""
 
 static func visible_env(ui):
-	var env=ui.d.planet.duplicate(true)
+	var env=ui.d.get("planet",{"gravity":1.0,"zones":[]}).duplicate(true)
 	env.zones=env.zones.filter(func(z):return z.a<ui.d.duration)
 	for z in env.zones: z.b=minf(z.b,ui.d.duration)
 	return env

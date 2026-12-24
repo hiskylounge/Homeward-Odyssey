@@ -20,6 +20,7 @@ var name_box:LineEdit
 var dialog=""
 var target=""
 var message=""
+var grades=preload("res://editor/grade_panel.gd").new()
 var planet=preload("res://editor/planet_panel.gd").new()
 var free_preview=false
 var playing
@@ -39,6 +40,7 @@ var invalid=false
 var bend_x=0.0
 
 func open_data(data,folder=""):
+	grades.active=false
 	planet.active=false
 	view_section=-1
 	zone_drag=false
@@ -212,12 +214,8 @@ func paint(rect,all):
 				enemy_icon(at,kind,16)
 				txt(clampf(at.x-26,rect.position.x,rect.end.x-66),maxf(rect.position.y+23,at.y-23),ENEMIES[kind],20,color)
 			if is_same(m[0][m[1]],selected): draw_arc(at,20,0,TAU,36,A,4,true)
-	if not exporting and d.mode==0 and tools[tool]=="도약 보기" and jump_arc:
-		var sky=Color("76caff")
-		lines(jump_arc,sky,rect,3 if mini else 5)
-		for v in [jump_arc.front(),jump_arc.back()]:
-			var screen=world(v.x,v.y,rect,all)
-			if rect.has_point(screen): draw_circle(screen,4 if mini else 9,sky)
+	if not exporting and showing_jump() and not planet.active:
+		preview.draw(self,rect,all)
 	else: lines(trace,A,rect,2 if mini else 3)
 	if d.mode==0: sky_overlay(rect,all,mini)
 	if mini and d.has("planet"):
@@ -357,6 +355,10 @@ func _draw():
 	if playing: return
 	draw_rect(Rect2(0,0,1920,1080),Color("091222"))
 	list_objects()
+	if grades.active:
+		grades.draw(self)
+		if dialog!="": draw_dialog()
+		return
 	if planet.active:
 		planet.paint(self)
 		if dialog!="": draw_dialog()
@@ -374,9 +376,9 @@ func _draw():
 	txt(48,218,"전체 지도" if overview else "구간  %02d / %02d       %d – %d초"%[section+1,ceili(d.duration/5.0),section*5,section*5+5],29,W)
 	if d.mode==0:
 		btn(677,180,176,"행성 환경","planet",d.has("planet"))
-		txt(435,217,"높이  %d ~ %d"%[view_bottom,view_top],21,S)
+		btn(480,180,183,"경사 설정","grades")
 		for i in 5: btn(866+i*109,180,101,["↑","↓","확대","축소","맞춤"][i],"view"+str(i))
-		txt(48,712,"구간 드래그 선택    ·    보라  랜덤 낙하    /    회색  꺼짐    /    분홍  위치 지정" if sky_edit() and sky_tab==1 else "전체 고도   /   클릭으로 구간 이동     ·     Shift + 휠  위아래 이동     ·     Ctrl + 휠  높이 확대·축소",22,S)
+		txt(48,712,"흰색  정지 출발     민트  슬라이딩 없이 주행     노랑  가속 유지     보라  이단 점프     빨강  충돌·추락" if showing_jump() else "구간 드래그 선택    ·    보라  랜덤 낙하    /    회색  꺼짐    /    분홍  위치 지정" if sky_edit() and sky_tab==1 else "전체 고도   /   클릭으로 구간 이동     ·     Shift + 휠  위아래 이동     ·     Ctrl + 휠  높이 확대·축소",22,S)
 	else:
 		txt(676,217,"적 아이콘  등장 시점과 높이      주황  암석      민트  검사 경로" if d.mode==2 else "흰색  배치점      주황  지형·암석      민트  검사 경로",21,S)
 		txt(48,825,"전체 구간    /    클릭으로 이동   ·   휠로 앞뒤 이동",22,S)
@@ -391,7 +393,7 @@ func _draw():
 			box(tag,B)
 			txt(tag.position.x+12,tag.position.y+32,"X %d    높이 %d"%[roundi(p.x),roundi(p.y)],20,A)
 	box(Rect2(1440,110,432,816),B)
-	var panel="별똥별" if tools[tool]=="별똥별" else "스테이지"
+	var panel="도약 보기" if showing_jump() else "별똥별" if tools[tool]=="별똥별" else "스테이지"
 	txt(1470,162,"속성   /   "+(current()[4] if current() else panel),28,A)
 	for i in params.size():
 		var p=params[i]
@@ -408,7 +410,8 @@ func _draw():
 			buttons.append([cell,"value"+str(i)])
 		draw_string(font,Vector2(1669,y+34),str(v),HORIZONTAL_ALIGNMENT_CENTER,122,22,A if p.size()>=6 else W)
 		btn(1795,y,48,"+","plus"+str(i))
-	if sky_edit(): sky_panel()
+	if showing_jump(): preview.sidebar(self)
+	elif sky_edit(): sky_panel()
 	elif selected and current()[4]=="지형":
 		if current()[1]>0: btn(1468,568,375,"모서리 둥글게","round")
 		txt(1468,557,"높이 %d   ·   오른쪽 지면 %d px"%[roundi(current()[3]),roundi(selected[0])],20,S)
@@ -421,7 +424,7 @@ func _draw():
 		txt(1694,609,"%d px"%total,22,S)
 	elif selected and current()[4]=="적": txt(1468,613,"수량은 선택한 배치점 기준",21,S)
 	elif not selected and d.mode==2 and layout.has("waves"): txt(1468,613,"기본 적 배치    %d개"%model.hunt.waves.size(),21,S)
-	if not sky_edit(): txt(1468,650,"단차   + 오르기   /   − 떨어뜨리기" if selected and current()[4]=="지형" and current()[1]>0 else "민트색 숫자 클릭   ·   직접 입력",20,S)
+	if not sky_edit() and not showing_jump(): txt(1468,650,"단차   + 오르기   /   − 떨어뜨리기" if selected and current()[4]=="지형" and current()[1]>0 else "민트색 숫자 클릭   ·   직접 입력",20,S)
 	txt(1470,693,"검수    /    "+status[int(d.review)],24,O)
 	btn(1468,718,174,"제작 완료","finish")
 	btn(1656,718,188,"전체 검증","audit")
@@ -563,6 +566,15 @@ func apply_dialog():
 			name_box.select_all()
 			queue_redraw()
 			return
+		if grades.active:
+			grades.draft[numeric[2]]=snappedf(val,.001)
+			close_dialog()
+			return
+		if numeric[0]=="이단 입력 (초)":
+			preview.delay=snappedf(val,.001)
+			close_dialog()
+			if preview.origin>=0: preview.select(self,preview.origin)
+			return
 		if planet.active:
 			planet.apply(self,snappedf(val,.001))
 			return
@@ -664,6 +676,12 @@ func manage(cmd):
 	return true
 
 func act(cmd):
+	if cmd=="grades":
+		grades.open(self)
+		return
+	if cmd.begins_with("arc_"):
+		preview.action(self,cmd)
+		return
 	if cmd=="planet":
 		planet.enter(self)
 		return
@@ -706,7 +724,9 @@ func act(cmd):
 		if tools[tool]=="높이 찍기": note="목표 높이에 클릭해 양옆 지점과 연결   ·   흰 점 드래그로 위치와 높이 조정   ·   출발점 고정"
 		if tools[tool] in ENEMIES: note=tools[tool]+"   ·   "+["이동하며 미사일 발사","등장 높이를 유지하며 수평 이동","등장 순간의 플레이어 위치로 이동","붉게 빛난 뒤 돌진"][tool-3]+"   /   지도 클릭으로 배치"
 		if tools[tool]=="곡선": note="두 흰 점 사이에서 원하는 높이를 클릭하거나 위아래로 드래그하세요."
-		if tools[tool]=="도약 보기": note="지면을 클릭해 기본 속도에서 한 번 점프하는 경로를 확인하세요."
+		if showing_jump():
+			note="도약할 지면을 클릭하세요. 내리막에서는 슬라이딩 조건도 확인할 수 있습니다."
+			if preview.origin>=0: preview.select(self,preview.origin)
 		if tools[tool]=="별똥별":
 			sky_tab=0
 			pin_idx=-1
@@ -751,6 +771,7 @@ func act(cmd):
 						d.items.clear()
 						d.groups.clear()
 						d.erase("weather")
+						d.erase("grade")
 						d.erase("planet")
 					elif layout is Array:
 						layout.clear()
@@ -799,7 +820,7 @@ func act(cmd):
 					else: d.review=3; note="승인본 저장 실패"
 			"run_auto","run_free":
 				free_preview=cmd=="run_free"
-				note="FREE   ·   직접 이동으로 맵 끝까지 도달   /   검수 기록 제외" if free_preview else ("AUTO   ·   자동 전진으로 맵 끝까지 도달" if d.has("planet") else "AUTO   ·   자동 전진으로 지정 시간 생존")
+				note="FREE   ·   직접 이동으로 맵 끝까지 도달   /   검수 기록 제외" if free_preview else "AUTO   ·   자동 전진으로 맵 끝까지 도달"
 			"play","part": launch(cmd=="play")
 			"png": export_maps()
 	queue_redraw()
@@ -871,7 +892,7 @@ func local_start():
 	tick=section*300
 
 func launch(from_start):
-	var environment=d.mode==0 and d.has("planet")
+	var environment=d.mode==0
 	if environment:
 		var problem=PlanetRun.validate(self)
 		if problem:
@@ -884,30 +905,27 @@ func launch(from_start):
 	tick=0
 	pending=0
 	freeze=0
-	if d.mode==0 and (free_preview or environment):
+	if environment:
 		if not full and section>0:
 			local_start()
 			freeze=90
-		var manual=PlanetRun.new(Course.duplicate(),d.fast_speed,model.track,2.5,int(d.seed)) if environment else preload("res://modes/run/free_run.gd").new(Course,d.fast_speed,model.track,2.5,int(d.seed))
-		manual.finish_x=total
+		var manual=grade_model()
 		manual.steer(0 if free_preview else 1)
 		if isolated:
 			manual.x=model.x
 			manual.y=model.y
-			manual.part=model.part
+			manual.part=manual.track.index(manual.x)
+			manual.update_gravity()
 			manual.camera.base=model.y
 			manual.clock.elapsed=model.clock.elapsed
 			manual.now=model.now
 			if manual.skyfall: manual.skyfall.next_cycle=model.skyfall.next_cycle
-		if environment: manual.configure(PlanetRun.visible_env(self))
 		model=manual
 	elif not full and section>0:
 		if not check_path:
-			if d.mode==0:
-				run_path()
-			else: check_path=Planner.plan(runtime,cfg.values,d.fast_speed,1)
+			check_path=Planner.plan(runtime,cfg.values,d.fast_speed,1)
 		var idx=0
-		while (model.x<section*span if d.mode==0 else tick<section*300):
+		while tick<section*300:
 			if ended():
 				local_start()
 				break
@@ -917,7 +935,9 @@ func launch(from_start):
 			advance()
 		freeze=90
 	if d.mode==0:
-		playing=preload("res://modes/run/comparison/view.gd").new() if environment else preload("res://modes/run/lab.gd").new()
+		playing=preload("res://modes/run/comparison/view.gd").new()
+		playing.runner.free()
+		playing.runner=preload("res://editor/slide.gd").new()
 		playing.auto_distance=environment and not free_preview
 		playing.studio=true
 		playing.sim=model
@@ -992,6 +1012,9 @@ func _input(e):
 		elif e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
 			for b in buttons:
 				if (b[1] in ["apply","cancel"] or b[1].begins_with("time")) and b[0].has_point(e.position): act(b[1]); return
+		return
+	if grades.active and not playing:
+		grades.handle(self,e)
 		return
 	if planet.active and not playing:
 		planet.handle(self,e)

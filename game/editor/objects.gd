@@ -82,29 +82,7 @@ func round_corner(i):
 	note="모서리를 둥글게 연결했습니다. 중앙 점의 높이가 바뀌었습니다."
 
 func preview_jump(x):
-	jump_arc.clear()
-	var sim=make_model()
-	sim.part=sim.track.index(x)
-	var s=sim.track.parts[sim.part]
-	if x>s.right or s.id>=d.strips.size():
-		note="도약할 지면을 클릭하세요."
-		return
-	sim.skyfall=null
-	sim.clock.elapsed=0
-	sim.x=x
-	sim.y=s.height(x)
-	sim.angle=s.angle(x)
-	sim.camera.base=sim.y
-	sim.press()
-	jump_arc.append(Vector2(x,sim.y))
-	for tick in 180:
-		sim.step()
-		jump_arc.append(Vector2(sim.x,sim.y))
-		if sim.clock.result or not sim.air: break
-	note="하늘색   ·   기본 속도 1회 점프   /   진입 가속·별똥별 제외"
-	if sim.clock.result: note+="   ·   시뮬레이션 종료"
-	elif not sim.air: note+="   ·   착지 X %d"%roundi(sim.x)
-	queue_redraw()
+	preview.select(self,x)
 
 # Move the shared vertex, preserving the gap, step and far endpoints.
 func set_vertex(i,x,y):
@@ -351,6 +329,7 @@ func weather_props():
 
 func props():
 	params=[]
+	if showing_jump(): return
 	if sky_edit():
 		weather_props()
 		return

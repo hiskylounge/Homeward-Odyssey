@@ -20,6 +20,7 @@ func run():
 	ui=load("res://editor/studio.tscn").instantiate()
 	root.add_child(ui)
 	ui.set_physics_process(false)
+	ui.open_data(ui.template(2,7,false))
 	await snap("main")
 	ui.list_objects()
 	ui.selected=ui.layout.waves[0]

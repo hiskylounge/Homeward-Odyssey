@@ -357,5 +357,21 @@ func run():
 	ui.rebuild()
 	ui.act("grades")
 	check(ui.grades.generated.is_empty() and 0 not in ui.grades.available,"manual edits protected")
+		# Climb in both directions, entering ice at full speed.
+	for fast in [false,true]:
+		for dir in [1,-1]:
+			ui.open_data(ui.template(0,1,fast))
+			ui.d.strips=[[2400,20*dir,20*dir,0,0],[ui.total-2400,0,0,0,0]]
+			ui.d.planet={"gravity":1.0,"zones":[{"kind":2,"a":0,"b":5,"v":1.3}]}
+			ui.rebuild()
+			var frozen=ui.grade_model()
+			frozen.x=1200
+			frozen.momentum=frozen.speed*dir
+			frozen.steer(dir)
+			for frame in 120: frozen.drive_velocity(1.0/120)
+			check(absf(frozen.momentum/frozen.speed-dir*.45)<.001,"ice uphill")
+			frozen.steer(-dir)
+			for frame in 240: frozen.drive_velocity(1.0/120)
+			check(absf(frozen.momentum/frozen.speed+dir*1.35)<.001 and not frozen.sliding,"ice downhill")
 	print("GRADE errors ",errors)
 	quit(errors)

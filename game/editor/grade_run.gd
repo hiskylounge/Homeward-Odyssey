@@ -84,11 +84,23 @@ func downhill():
 			break
 	return active_hill
 
+# Keep the ice response time, but steer toward a grade-dependent speed.
+# Traction drops progressively uphill, including when travelling left.
+const ICE_CLIMB_LOSS=0.4
+func ice_velocity(dt:float) -> float:
+	if air or not direction: return super.drive_velocity(dt)
+	var grade=rad_to_deg(track.parts[part].angle(x))*direction
+	var traction=1.0-ICE_CLIMB_LOSS*clampf(grade/20.0,0,1)
+	var target=speed*direction*factor(grade)*traction
+	var rate=speed/glide_seconds*(2.5 if momentum*direction<0 else 2.0)
+	momentum=move_toward(momentum,target,rate*dt)
+	return momentum
+
 func drive_velocity(dt:float) -> float:
 	if not air: frozen_jump=icy(x)
 	if frozen_jump:
 		clear_boost()
-		return super.drive_velocity(dt)
+		return ice_velocity(dt)
 	if not direction:
 		momentum=0
 		return 0

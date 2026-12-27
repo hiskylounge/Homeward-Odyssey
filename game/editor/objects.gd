@@ -1,4 +1,5 @@
 extends "res://editor/workspace.gd"
+var ledges=preload("res://editor/ledges.gd").new()
 var markers=[]
 var params=[]
 var low=0.0
@@ -24,6 +25,15 @@ func frame_run():
 	if bottom==INF:
 		bottom=model.track.parts[model.track.index(left)].end
 		top=bottom
+	for b in d.get("ledges",[]):
+		if b.x>=right or b.x+b.width<=left: continue
+		var limits=ledges.extent(b)
+		top=maxf(top,limits.y)
+		bottom=minf(bottom,limits.x)
+	if showing_jump():
+		for p in preview.extent_points(left,right):
+			top=maxf(top,p.y)
+			bottom=minf(bottom,p.y)
 	var mid=(top+bottom)/2.0
 	var radius=maxf(900,(top-bottom)*0.65+150)
 	view_bottom=mid-radius
@@ -129,6 +139,16 @@ func list_objects():
 					low=minf(low,h-220)
 					high=maxf(high,h+420)
 			markers.append([d.strips,s.id,s.left,s.start,"지형"])
+		for i in d.get("ledges",[]).size():
+			var b=d.ledges[i]
+			var limits=ledges.extent(b)
+			low=minf(low,limits.x-120)
+			high=maxf(high,limits.y+120)
+			markers.append([d.ledges,i,b.x,b.y,"독립 지형"])
+		if showing_jump():
+			for p in preview.extent_points(0,total):
+				low=minf(low,p.y-80)
+				high=maxf(high,p.y+80)
 		for i in d.items.size():
 			var x=d.items[i].x
 			markers.append([d.items,i,x,model.track.parts[model.track.index(x)].height(x)+65,"암석"])
@@ -191,7 +211,7 @@ func add_at(x,y):
 	var action=tools[tool]
 	if tool==0 or action=="별똥별": return
 	if action=="도약 보기":
-		preview_jump(x)
+		preview.pick(self,x,y)
 		return
 	if action=="곡선":
 		var s=model.track.parts[model.track.index(x)]
@@ -345,6 +365,7 @@ func props():
 				params.append(["대기 비율",d.extra,"ratio",0.05,0,1])
 		return
 	match m[4]:
+		"독립 지형": params=ledges.properties(self,selected)
 		"지형":
 			var i=m[1]
 			var s=model.track.parts[i]
@@ -431,6 +452,12 @@ func adjust(p,delta,direct=null):
 		item[k]=p[3][posmod(p[3].find(item[k])+delta,p[3].size())]
 	elif direct!=null: item[k]=direct
 	else: item[k]=snappedf(clampf((item.get(k,0) if item is Dictionary else item[k])+delta*p[3],p[4],p[5]),0.001)
+	if item is Dictionary and item.has("one_way"):
+		if k in ["x","width"]: item.erase("full_width")
+		ledges.focus(self,item)
+		list_objects()
+		queue_redraw()
+		return
 	if sky_edit():
 		if sky_tab==1: apply_zone()
 		elif sky_tab==0: d.weather.global_enabled=true

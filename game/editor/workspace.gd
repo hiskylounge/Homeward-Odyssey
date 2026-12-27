@@ -78,6 +78,21 @@ func fit_run():
 	d.seconds=d.duration
 	var rows=d.strips
 	if d.get("timed_edit",false):
+		if d.has("ledges") or d.has("tail_ledges"):
+			var blocks=d.get("ledges",[])+d.get("tail_ledges",[])
+			d.ledges=[]
+			d.erase("tail_ledges")
+			for b in blocks:
+				b.width=b.get("full_width",b.width)
+				b.erase("full_width")
+				if b.x>=width:
+					if not d.has("tail_ledges"): d.tail_ledges=[]
+					d.tail_ledges.append(b)
+					continue
+				if b.x+b.width>width:
+					b.full_width=b.width
+					b.width=width-b.x
+				d.ledges.append(b)
 		var rocks=d.items+d.get("tail_items",[])
 		d.items=rocks.filter(func(o):return o.x<width)
 		d.tail_items=rocks.filter(func(o):return o.x>=width)
@@ -155,10 +170,7 @@ func template(mode,n,high):
 	return data
 
 func open_data(data,folder=""):
-	preview.origin=-1
-	preview.focus=-1
-	preview.paths.clear()
-	preview.hill=null
+	preview.reset()
 	group=folder
 	proposed=data.get("title",data.id)
 	d=data
@@ -174,7 +186,7 @@ func open_data(data,folder=""):
 	if not d.has("uid"): new_id()
 	layout=d if d.mode==0 else d["fast" if d.fast_speed else "normal"]
 	tools=["선택"]
-	if d.mode==0: tools+=["높이 찍기","지형 분할","암석","별똥별","곡선","도약 보기"]
+	if d.mode==0: tools+=["높이 찍기","지형 분할","암석","별똥별","곡선","도약 보기","독립 지형"]
 	elif layout is Array: tools.append({"gate":"게이트","meteor":"운석 항로","canyon":"협곡 지점"}[d.kind])
 	else:
 		tools.append("운석")
@@ -267,7 +279,7 @@ func rebuild():
 	span=5*speed
 	section=clampi(section,0,ceili(d.duration/5.0)-1)
 	descents=GradeRun.scan(model.track,total,d.get("grade",GradeRun.DEFAULT)).filter(func(h):return h.dir==1) if d.mode==0 else []
-	if showing_jump() and preview.origin>=0: preview.select(self,preview.origin)
+	if showing_jump() and preview.origin>=0: preview.refresh(self)
 	queue_redraw()
 
 func run_path():

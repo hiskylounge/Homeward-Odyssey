@@ -45,11 +45,18 @@ func drop_pins(m):
 		pin_cursor+=1
 		if x<=m.x: continue
 		var ground=m.track.parts[m.track.index(x)]
-		if x>ground.right: continue
+		var elevation=ground.height(x)
+		var valid=x<=ground.right
+		if m.get("ledge_field"):
+			for block in m.ledge_field.blocks:
+				if not block.gone and x>=block.floor.left and x<=block.floor.right:
+					elevation=maxf(elevation,block.floor.start)
+					if block.shield: valid=true
+		if not valid: continue
 		var r:float=cfg.radius.normal
 		var v:float=cfg.speed.normal
 		var b={"id":"P%03d"%pin_cursor,"kind":"normal","at":m.now,"x":x,
-			"y":ground.height(x)+r+v*PIN_LEAD,"vx":0.0,"vy":-v,"r":r,
+			"y":elevation+r+v*PIN_LEAD,"vx":0.0,"vy":-v,"r":r,
 			"aim":0.0,"jump_tick":-1,"double_tick":-1,"fixed":true}
 		Geo.environment(m,b)
 		# Authored drops are deterministic. Use the solver for input hints only.
@@ -262,8 +269,9 @@ func reject(m,b:Dictionary) -> String:
 	# error, and movement at terrain boundaries is still substepped.
 	var stride:=maxi(1,Engine.physics_ticks_per_second/20)
 	var root=m.fork_motion()
-	root.skyfall.active=active.duplicate()
-	root.skyfall.active.append(b)
+	var moving=m.get("ledge_field")!=null and not m.ledge_field.dynamic.is_empty()
+	root.skyfall.active=active.duplicate(moving)
+	root.skyfall.active.append(b.duplicate() if moving else b)
 	var wait:float=cfg.reaction if m.available()>0 else INF
 	while root.now-m.now+1e-7<wait:
 		root.predict(stride)
@@ -274,7 +282,7 @@ func reject(m,b:Dictionary) -> String:
 		if wait==INF and not root.air: wait=root.now-m.now+cfg.reaction
 	for delay in [-1.0,1.12,1.32,1.0,1.52,1.72]:
 		var q=root.fork_motion()
-		q.skyfall.active=root.skyfall.active.duplicate()
+		q.skyfall.active=root.skyfall.active.duplicate(moving)
 		var path:=[]
 		var fired:=false
 		var feature:=next_feature(q)
@@ -325,10 +333,11 @@ func timing_room(root,start:int,path:Array,limit:float,stride:int) -> bool:
 	return false
 
 func test_window(root,start:int,path:Array,limit:float,stride:int,at:int,first:int,width:int) -> bool:
+	var moving=root.get("ledge_field")!=null and not root.ledge_field.dynamic.is_empty()
 	for offset:int in [0,width,roundi(width*.5/stride)*stride]:
 		if first+offset==at: continue
 		var q=root.fork_motion()
-		q.skyfall.active=root.skyfall.active.duplicate()
+		q.skyfall.active=root.skyfall.active.duplicate(moving)
 		var index:=0
 		while q.now<limit and not q.clock.result:
 			if index<path.size():

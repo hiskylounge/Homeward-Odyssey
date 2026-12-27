@@ -260,12 +260,56 @@ func draw_wind():
 			draw_line(p,p+Vector2(v*.25,0),Color(TEAL,absf(v)*.00065),2)
 	caption(48,198,text.trim_prefix("W   ") if studio else text+"     /     F9   설정",23,TEAL)
 
+func draw_ledges():
+	var colors=preload("res://editor/ledges.gd")
+	caption(1350,106,"T   시험 운석    ·    검수 기록 제외",21,TEAL)
+	for b in sim.ledge_field.blocks:
+		if b.gone: continue
+		var s=b.floor
+		var a=world(s.left,s.start)
+		var end=world(s.right,b.bottom)
+		var box=Rect2(a,end-a).intersection(Rect2(-6,-6,1932,1092))
+		if end.x<0 or a.x>1920: continue
+		for key in ["0","1"]:
+			if not b.fx.has(key): continue
+			var top=world(s.left,s.start+b.fx[key].height)
+			var tint=Color("b798ff") if key=="0" else TEAL
+			draw_rect(Rect2(top,Vector2(end.x-top.x,a.y-top.y)),Color(tint,.12))
+			draw_dashed_line(top,Vector2(end.x,top.y),tint,2,10)
+		if b.pool:
+			var ceiling_y=world(s.left,s.start+b.pool.cap).y
+			draw_dashed_line(Vector2(a.x,ceiling_y),Vector2(end.x,ceiling_y),HOT,2,12)
+			if b.pool.level>s.start:
+				var top=world(s.left,b.pool.level)
+				draw_rect(Rect2(top,Vector2(end.x-top.x,a.y-top.y)),Color("f74724bb"))
+				draw_line(top,Vector2(end.x,top.y),AMBER,5)
+		if not box.has_area(): continue
+		var tint=colors.ONE_WAY if b.one_way else colors.SOLID
+		draw_rect(box,Color(tint,0.18) if b.one_way else Color("253e60"))
+		draw_rect(box,Color(tint,0.55),false,2)
+		if a.y<0: continue
+		var left=Vector2(box.position.x,a.y)
+		var right=Vector2(box.end.x,a.y)
+		draw_line(left,right,tint,5)
+		if b.one_way:
+			draw_dashed_line(left+Vector2.DOWN*7,right+Vector2.DOWN*7,tint,2,12)
+		if is_same(sim.support,s): draw_line(left,right,Color.WHITE,2)
+		var label=colors.Effects.label(b.row)
+		if b.fx.has("4") and b.touch>=0: label+=" %.1f초"%maxf(0,b.touch+b.fx["4"].v-sim.now)
+		if b.fx.has("3") and b.vented: label+=" 사용됨"
+		if b.fx.has("2"): draw_line(left+Vector2.DOWN*5,right+Vector2.DOWN*5,Color("82eaff"),4)
+		if label:
+			var px=clampf(left.x,0,1650)
+			draw_rect(Rect2(px,a.y+6,minf(460,label.length()*19+16),31),Color("081322ca"))
+			caption(px+6,a.y+28,label,18,Color.WHITE)
+
 func terrain():
 	super.terrain()
 	if studio:
 		draw_bands()
 		draw_ice()
 		draw_plates()
+		if sim.get("ledge_field"): draw_ledges()
 		draw_crust()
 		draw_vents()
 		draw_lava()

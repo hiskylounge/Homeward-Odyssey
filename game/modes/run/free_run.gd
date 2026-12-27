@@ -1,6 +1,58 @@
 extends "res://modes/run/simulation.gd"
 ## Studio-only traversal. Inherit jump impulses, fall limits, hazards and camera.
 var direction := 0
+var ledge_field
+var support
+var ceiling_hits:=0
+
+func altitude(t:float,dx:float,flying:bool) -> float:
+	if support and not flying: return y
+	return super.altitude(t,dx,flying)
+
+func begin_flight(v:float):
+	support=null
+	super.begin_flight(v)
+
+func stand_on(top):
+	support=top
+	y=top.start
+	angle=0
+	vy=0
+
+func resolve_ledge(s,hole):
+	var base=-INF if hole else s.height(x)
+	if not air:
+		if not support: return false
+		if base>=y:
+			support=null
+			y=base
+			angle=s.angle(x)
+			vy=vx*tan(angle)
+			return true
+		var next=ledge_field.floor_between(x,y,y)
+		if next: stand_on(next)
+		else:
+			coyote_end=now+course.coyote_seconds
+			begin_flight(0)
+			mark("fall")
+		return true
+	var target=height_after(now-flight_start)
+	if target>y:
+		var stop=ledge_field.ceiling(x,y)
+		if target<stop: return false
+		ceiling_hits+=1
+		y=stop
+		peak=maxf(peak,y-origin_y)
+		# Restart only the ballistic arc. Keep the jump count and takeoff point.
+		begin_flight(0)
+		return true
+	var top=ledge_field.floor_between(x,y,maxf(target,base))
+	if not top: return false
+	var horizontal=vx
+	support=top
+	land(top)
+	vx=horizontal
+	return true
 
 func steer(input:int):
 	direction=clampi(input,-1,1)
@@ -9,6 +61,8 @@ func steer(input:int):
 
 func fork_motion():
 	var clone=super.fork_motion()
+	clone.ledge_field=ledge_field
+	clone.support=support
 	clone.finish_x=finish_x
 	clone.steer(direction)
 	return clone
@@ -45,6 +99,12 @@ func move_interval(dt:float):
 			var prev:=track.parts[part-1]
 			if (prev.rise<0 or prev.gap>0) and y<prev.end-0.00001:
 				at=maxf(at,minf(x,prev.right+radius))
+	if ledge_field:
+		at=ledge_field.horizontal(x,y,at)
+		# Prevent a rising slope from pressing the player into a low ceiling.
+		if not air and not support:
+			var next_strip=track.parts[track.index(at)]
+			if next_strip.height(at)>ledge_field.ceiling(at,y)+0.00001: at=x
 	vx=(at-x)/dt
 	if wall_hit(dt,vx,air): return
 	x=at
@@ -53,6 +113,7 @@ func move_interval(dt:float):
 	part=track.index(x)
 	s=track.parts[part]
 	var hole:=x>s.right
+	if ledge_field and resolve_ledge(s,hole): return
 	if not air:
 		var drop:=part!=old and track.parts[mini(old,part)].rise*dx<0
 		if hole or drop:

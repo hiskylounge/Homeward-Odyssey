@@ -9,41 +9,119 @@ var focus=-1
 var hill=null
 var problem=""
 
-func select(ui,at):
-	origin=at
-	paths.clear()
+var left_paths=[]
+var source=null
+var origin_y=0.0
+var local_x=0.0
+var direction=0
+var left_hill=null
+
+func reset():
+	origin=-1
+	source=null
 	hill=null
+	left_hill=null
+	direction=0
+	focus=-1
+	paths.clear()
+	left_paths.clear()
+
+func pick(ui,x,y):
+	var tolerance=12*(ui.view_top-ui.view_bottom)/ui.main_rect().size.y
+	var nearest=INF
+	var chosen=null
+	var base=ui.model.track.parts[ui.model.track.index(x)]
+	if x<=base.right: nearest=absf(base.height(x)-y)
+	for b in ui.d.get("ledges",[]):
+		if x<b.x or x>b.x+b.width: continue
+		var distance=absf(b.y-y)
+		if y<=b.y and y>=b.y-b.depth: distance=0
+		if distance<=tolerance and distance<=nearest:
+			nearest=distance
+			chosen=b
+	select(ui,x,chosen)
+
+func extent_points(a,b):
+	var points=[]
+	for side in [1,-1]:
+		if direction and direction!=side: continue
+		var rows=paths if side==1 else left_paths
+		for i in rows.size():
+			if focus>=0 and i!=focus: continue
+			for p in rows[i].points:
+				if p.x>=a and p.x<=b: points.append(p)
+	return points
+
+func refresh(ui):
+	if source!=null and not ui.d.get("ledges",[]).any(func(b):return is_same(b,source)):
+		reset()
+		ui.jump_arc.clear()
+		return
+	if source!=null: origin=source.x+minf(source.width,local_x)
+	select(ui,origin,source)
+
+func select(ui,at,block=null):
+	origin=at
+	source=block
+	if source!=null: local_x=at-source.x
+	paths.clear()
+	left_paths.clear()
+	hill=null
+	left_hill=null
 	ui.jump_arc.clear()
 	ui.queue_redraw()
-	if at<0 or at>=ui.total or at>ui.model.track.parts[ui.model.track.index(at)].right:
+	var base=ui.model.track.parts[ui.model.track.index(at)]
+	if at<0 or at>=ui.total or (source==null and at>base.right):
 		origin=-1
-		ui.note="도약할 지면을 클릭하세요."
+		ui.note="도약할 지면 또는 독립 지형을 클릭하세요."
 		return
+	origin_y=source.y if source!=null else base.height(at)
+	if ui.d.get("ledges",[]):
+		var field=preload("res://modes/run/ledge_field.gd").new(ui.d.ledges,ui.Course)
+		if (at<=base.right and origin_y<base.height(at)) or field.spawn_height(at,origin_y)>origin_y:
+			origin=-1
+			ui.note="출발 공간이 부족합니다. 천장 또는 겹친 지형을 확인하세요."
+			return
 	problem=Run.validate(ui)
 	if problem:
 		ui.note=problem
 		return
 	var options=ui.d.get("grade",Run.DEFAULT)
-	var start=maxf(0,at-ui.speed*maxf(1.0,options.hold*2))
-	for h in Run.scan(ui.model.track,ui.total,options):
-		if h.dir!=1: continue
-		if h.a<=at and at<h.b: hill=h
-		if h.a<=at and at<=h.b+ui.speed*options.hold*2: start=minf(start,h.a)
-	for s in ui.model.track.parts:
-		if s.left>at: break
-		if s.left>start and s.id>0:
-			var prev=ui.model.track.parts[s.id-1]
-			if prev.gap or prev.rise: start=s.left
-	for i in 4:
-		paths.append(simulate(ui,i,at if i==0 else start))
+	var hills=Run.scan(ui.model.track,ui.total,options)
+	for side in [1,-1]:
+		var rows=paths if side==1 else left_paths
+		var start=approach(ui,side,hills,options)
+		for i in 4:
+			rows.append(simulate(ui,i,at if i==0 else start,side))
 	ui.jump_arc=paths[0].points
-	ui.note="착지 예측   ·   우측에서 경로 선택   /   운석 제외   ·   바람은 기본 속도 기준 시각   ·   동적 지형은 진입 전 상태"
+	var effects=ui.fx_panel.label(source) if source!=null else ""
+	ui.note="착지 예측  ·  높이 %d px  ·  %s  ·  운석 제외  ·  바람은 기준 시각  ·  기믹은 초기 상태부터 계산"%[roundi(origin_y),effects]
 
-func simulate(ui,i,start):
+func approach(ui,side,hills,options):
+	var start=clampf(origin-side*ui.speed*maxf(1.0,options.hold*2),0,ui.total-0.01)
+	if source!=null:
+		if source.get("effects",{}).has("3"): return origin
+		return clampf(start,source.x,source.x+source.width)
+	for h in hills:
+		if h.dir!=side: continue
+		if h.a<=origin and origin<h.b:
+			if side==1: hill=h
+			else: left_hill=h
+		var distance=origin-h.b if side==1 else h.a-origin
+		if distance<=ui.speed*options.hold*2:
+			if side==1 and h.a<=origin: start=minf(start,h.a)
+			if side==-1 and h.b>=origin: start=maxf(start,h.b)
+	for s in ui.model.track.parts:
+		if not s.gap and not s.rise: continue
+		if side==1 and start<s.right+s.gap and s.right+s.gap<=origin: start=s.right+s.gap
+		if side==-1 and origin<=s.right and s.right<start: start=maxf(origin,s.right-.001)
+	return clampf(start,0,ui.total-.001)
+
+func simulate(ui,i,start,side):
 	var m=ui.grade_model()
 	m.skyfall=null
 	m.allow_slide=i!=1
-	m.steer(1)
+	m.steer(side)
 	m.x=start
 	m.part=m.track.index(start)
 	m.y=m.track.parts[m.part].height(start)
@@ -51,15 +129,22 @@ func simulate(ui,i,start):
 	m.now=start/ui.speed
 	m.clock.elapsed=roundi(m.now*1e6)
 	m.update_gravity()
-	var row={"points":[],"status":"","failed":false}
-	# Approach the marker using the shared terrain and movement simulation.
+	var row={"points":[],"status":"","failed":false,"landing":null,"ceiling":false}
+	if source!=null:
+		var floor_strip=m.ledge_field.floor_between(start,origin_y,origin_y)
+		if not floor_strip:
+			row.status="출발 불가"
+			return row
+		m.stand_on(floor_strip)
+		m.camera.base=m.y
+	# Match a held direction on the approach. Launch at the exact marker.
 	for frame in 7200:
-		if m.x>=origin-.001: break
+		if (origin-m.x)*side<=.001: break
 		m.step()
 		if m.fail or m.air or m.clock.result or (absf(m.vx)<.00001 and not m.frozen_jump and m.wind_velocity()==0):
 			row.status="진입 중 이륙" if m.air and not m.fail else "진입 불가"
 			return row
-	if m.x<origin-.001:
+	if (origin-m.x)*side>.001:
 		row.status="진입 시간 초과"
 		return row
 	if i==2 and not m.sliding and m.boost_left<=0:
@@ -68,13 +153,20 @@ func simulate(ui,i,start):
 	m.x=origin
 	m.part=m.track.index(origin)
 	var strip=m.track.parts[m.part]
-	if origin>strip.right:
-		row.status="지면 붕괴"
-		return row
-	m.y=strip.height(origin)
-	m.angle=strip.angle(origin)
+	if source==null:
+		if origin>strip.right:
+			row.status="지면 붕괴"
+			return row
+		m.y=strip.height(origin)
+		m.angle=strip.angle(origin)
+	else:
+		if not m.support:
+			row.status="지형 이탈"
+			return row
+		m.stand_on(m.support)
 	m.update_gravity()
-	m.press()
+	if m.support: m.ledge_field.trigger(m)
+	if not m.air: m.press()
 	row.points.append(Vector2(origin,m.y))
 	var second=false
 	var blocked=false
@@ -84,8 +176,9 @@ func simulate(ui,i,start):
 		m.step()
 		row.points.append(Vector2(m.x,m.y))
 		if absf(m.vx)<.001 and not m.fail and not m.frozen_jump and m.wind_velocity()==0 and m.x<m.finish_x: blocked=true
-		if m.clock.result or not m.air: break
-	if i==3 and not second:
+		if m.clock.result or m.fail or not m.air: break
+	row.ceiling=m.ceiling_hits>0
+	if i==3 and not second and not m.fail:
 		row.points.clear()
 		row.status="이단 입력 늦음"
 		return row
@@ -95,61 +188,83 @@ func simulate(ui,i,start):
 		state={"CLIFF_FALL":"추락","OBSTACLE":"충돌","LAVA":"용암"}.get(m.fail,"실패")
 	elif m.clock.result: state="도착"
 	elif m.air: state="미확정"
-	elif blocked:
-		state="측면 접촉"
-		row.failed=true
-	row.status="%s   %d px"%[state,roundi(m.x-origin)]
+	else:
+		row.landing=m.support
+		if m.support: state="발판"
+		if blocked: state="측면"
+		if row.ceiling: state="천장"
+	row.status="%s %d"%[state,roundi(absf(m.x-origin))]
 	return row
 
 func draw(ui,rect,all):
-	for i in paths.size():
-		var row=paths[i]
-		if row.points.is_empty() or (focus>=0 and i!=focus): continue
-		var ink=Color("ff605e") if row.failed else Color(COLORS[i])
-		ui.lines(row.points,ink,rect,2 if all else 4)
-		var end=row.points.back()
-		var p=ui.world(end.x,end.y,rect,all)
-		if rect.has_point(p): ui.draw_circle(p,4 if all else 8,ink)
+	for side in [1,-1]:
+		if direction and side!=direction: continue
+		var rows=paths if side==1 else left_paths
+		for i in rows.size():
+			var row=rows[i]
+			if row.points.is_empty() or (focus>=0 and i!=focus): continue
+			var ink=Color("ff605e") if row.failed else Color(COLORS[i])
+			ui.lines(row.points,ink,rect,2 if all else 4)
+			var end=row.points.back()
+			var p=ui.world(end.x,end.y,rect,all)
+			if row.landing and (not all or ui.atlas.active):
+				var s=row.landing
+				ui.lines([Vector2(s.left,s.start),Vector2(s.right,s.start)],ink,rect,6)
+			if rect.has_point(p):
+				ui.draw_circle(p,4 if all and not ui.atlas.active else 8,ink)
+				if not all: ui.draw_circle(p,12,ink,false,2)
 	if origin>=0:
-		var s=ui.model.track.parts[ui.model.track.index(origin)]
-		var p=ui.world(origin,s.height(origin),rect,all)
+		var p=ui.world(origin,origin_y,rect,all)
 		if rect.has_point(p): ui.draw_circle(p,6 if all else 10,ui.W)
 
 func sidebar(ui):
-	ui.btn(1468,187,375,"도약 궤적   /   모두 보기","arc_all",focus<0)
+	for i in 3:
+		ui.btn(1468+128*i,184,119,["← 왼쪽","양쪽","오른쪽 →"][i],"arc_dir"+str(i),direction==i-1)
+	ui.btn(1468,244,375,"전체 궤적    /    거리 px","arc_all",focus<0)
 	for i in 4:
-		var y=252+i*56
-		var status=paths[i].status if paths else "지면 선택"
-		var ink=Color("ff605e") if paths and paths[i].failed else Color(COLORS[i])
-		var r=Rect2(1468,y,375,48)
-		ui.box(r,ui.B,ink if focus==i else ui.EDGE)
+		var y=302+i*46
+		var r=Rect2(1468,y,375,42)
+		ui.box(r,ui.B,Color(COLORS[i]) if focus==i else ui.EDGE)
 		ui.buttons.append([r,"arc_"+str(i)])
-		ui.txt(1480,y+32,LABELS[i],21,ink)
-		ui.txt(1630,y+32,status,20,ink)
-	ui.txt(1470,516,"이단 입력 (초)",22,ui.S)
-	ui.btn(1660,481,182,str(delay),"arc_delay")
-	if hill:
-		ui.txt(1470,570,"길이 %d   낙차 %d   최대 %.1f°"%[hill.b-hill.a,hill.drop,hill.angle],20,ui.W)
-		ui.btn(1468,585,375,"슬라이딩   /   "+["자동","허용","금지"][hill.rule]+("   ·   가능" if hill.eligible else "   ·   제외"),"arc_rule")
+		ui.txt(1475,y+28,LABELS[i],19,Color(COLORS[i]))
+		if not paths:
+			ui.txt(1610,y+28,"출발 위치 선택",19,ui.S)
+			continue
+		for side in [-1,1]:
+			if direction and direction!=side: continue
+			var row=(paths if side==1 else left_paths)[i]
+			var px=1570 if side==-1 or direction else 1706
+			var ink=Color("ff605e") if row.failed else ui.O if row.ceiling else ui.W
+			ui.txt(px,y+28,("← " if side==-1 else "→ ")+row.status,17 if not direction else 20,ink,136 if not direction else 260)
+	ui.txt(1470,522,"이단 입력 (초)",22,ui.S)
+	ui.btn(1660,487,182,str(delay),"arc_delay")
+	var slope=left_hill if direction==-1 else hill
+	if slope:
+		ui.txt(1470,570,"길이 %d   낙차 %d   최대 %.1f°"%[slope.b-slope.a,slope.drop,slope.angle],20,ui.W)
+		ui.btn(1468,585,375,"슬라이딩   /   "+["자동","허용","금지"][slope.rule]+("   ·   가능" if slope.eligible else "   ·   제외"),"arc_rule")
 	else:
-		ui.txt(1470,573,"내리막 클릭 후 발동 조건 변경",21,ui.S)
-		ui.txt(1470,617,"빨강   /   충돌 · 추락 · 용암",21,Color("ff837c"))
+		ui.txt(1470,573,"원형  착지점   /   굵은 선  도달 발판",20,ui.S)
+		ui.txt(1470,616,"천장·측면  접촉   /   빨강  실패",20,ui.S)
 
 func action(ui,cmd):
+	var slope=left_hill if direction==-1 else hill
+	if cmd.begins_with("arc_dir"):
+		direction=int(cmd.right(1))-1
+		ui.queue_redraw()
+		return
 	match cmd:
 		"arc_delay":
 			ui.numeric=["이단 입력 (초)",{"delay":delay},"delay",.01,.02,8]
 			ui.invalid=false
 			ui.prompt("numeric")
 		"arc_rule":
-			if not hill: return
+			if not slope: return
 			ui.remember()
 			var g=ui.d.get("grade",Run.DEFAULT).duplicate(true)
-			g.rules=g.rules.filter(func(r):return r.dir!=hill.dir or r.x<hill.a or r.x>=hill.b)
-			if hill.rule!=2: g.rules.append({"x":origin,"dir":hill.dir,"kind":hill.rule+1})
+			g.rules=g.rules.filter(func(r):return r.dir!=slope.dir or r.x<slope.a or r.x>=slope.b)
+			if slope.rule!=2: g.rules.append({"x":origin,"dir":slope.dir,"kind":slope.rule+1})
 			ui.d.grade=g
 			ui.rebuild()
 		"arc_all": focus=-1
 		_: focus=int(cmd.right(1))
 	ui.queue_redraw()
-

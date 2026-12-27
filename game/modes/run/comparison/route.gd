@@ -80,7 +80,7 @@ var last_vent:=-1
 var burst_time:=-10.0
 
 func vent_check():
-	if air or fail or not vents: return
+	if air or support or fail or not vents: return
 	for start in vents:
 		if x<start: break
 		if x>=start+vent_specs.get(start,{}).get("width",WIDTH) or used.has(start): continue
@@ -136,7 +136,7 @@ func check_crust():
 	for p in patches:
 		if p.gone: continue
 		if p.at<0:
-			if not air and x>=p.a and x<p.b: p.at=now+p.get("delay",delay)
+			if not air and not support and x>=p.a and x<p.b: p.at=now+p.get("delay",delay)
 		elif now>=p.at:
 			p.gone=true
 			p.strip.right=p.a
@@ -161,34 +161,37 @@ func setup_lava(kind:int):
 		var floor_y=track.parts[track.index(span[2])].height(span[2])
 		pools.append({"a":span[0],"b":span[1],"floor":floor_y,"start":-1.0,"level":floor_y-(200 if kind==2 else 100),"phase":"대기"})
 
+func sample_lava(p):
+	var age=now-p.start
+	var rate=p.get("rate",lava_speed)
+	var cap=p.get("cap",lava_cap)
+	var h=-200.0+age*rate
+	p.phase="상승"
+	if p.get("kind",lava_kind)==3:
+		var rise=(cap+100.0)/rate
+		var t=fposmod(age,2*rise+1.6)
+		if t<rise: h=-100+t*rate
+		elif t<rise+.6:
+			h=cap
+			p.phase="최고 수위"
+		elif t<2*rise+.6:
+			h=cap-(t-rise-.6)*rate
+			p.phase="하강"
+		else:
+			h=-100
+			p.phase="저수위"
+	elif h>=cap:
+		h=cap
+		p.phase="최고 수위"
+	p.level=p.floor+h
+
 func update_lava():
 	for p in pools:
 		var inside=x>=p.a and x<p.b
 		if p.start<0:
 			if not inside: continue
 			p.start=now
-		var age=now-p.start
-		var rate=p.get("rate",lava_speed)
-		var cap=p.get("cap",lava_cap)
-		var h=-200.0+age*rate
-		p.phase="상승"
-		if p.get("kind",lava_kind)==3:
-			var rise=(cap+100.0)/rate
-			var t=fposmod(age,2*rise+1.6)
-			if t<rise: h=-100+t*rate
-			elif t<rise+.6:
-				h=cap
-				p.phase="최고 수위"
-			elif t<2*rise+.6:
-				h=cap-(t-rise-.6)*rate
-				p.phase="하강"
-			else:
-				h=-100
-				p.phase="저수위"
-		elif h>=cap:
-			h=cap
-			p.phase="최고 수위"
-		p.level=p.floor+h
+		sample_lava(p)
 		if inside and y<=p.level:
 			fail="LAVA"
 			return
@@ -235,7 +238,7 @@ func move_plates(dt:float):
 	for p in plates:
 		if p.done: continue
 		var s=p.s
-		var aboard=not air and part==s.id
+		var aboard=not air and not support and part==s.id
 		if p.at<0:
 			if p.get("motion",motion)==1:
 				if x<s.left-700 or x>s.right+700: continue

@@ -47,6 +47,16 @@ static func environment(m,b:Dictionary):
 			if t<until:
 				until=t
 				name="T%02d"%(s.id+1)
+	if m.get("ledge_field"):
+		for block in m.ledge_field.blocks:
+			var s=block.floor
+			if block.gone or not block.shield or s.right<left or s.left>right: continue
+			var t=edge(b.x-s.left,b.y-s.start,b.vx,b.vy,b.r,s.right-s.left,0)
+			for side in [s.left,s.right]:
+				t=minf(t,edge(b.x-side,b.y-s.start,b.vx,b.vy,b.r,0,block.bottom-s.start))
+			if t<until:
+				until=t
+				name="LEDGE_%d"%s.id
 	if m.obstacles:
 		for o in m.obstacles.items:
 			if o.left>right: break

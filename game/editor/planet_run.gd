@@ -46,6 +46,15 @@ func icy(at:float) -> bool:
 
 func wind_velocity() -> float:
 	settings[6]=0
+	if ledge_field and ledge_field.zones:
+		var local=ledge_field.zone(self,"1")
+		if local:
+			var z=local.fx["1"]
+			settings[3]=z.v
+			settings[4]=z.w
+			settings[5]=z.calm
+			settings[6]=int(z.style)+1
+			return super.wind_velocity()
 	for r in winds:
 		if x>=r.a and x<r.b:
 			settings[3]=r.v

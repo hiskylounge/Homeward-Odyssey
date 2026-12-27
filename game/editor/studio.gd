@@ -22,6 +22,7 @@ var target=""
 var message=""
 var grades=preload("res://editor/grade_panel.gd").new()
 var planet=preload("res://editor/planet_panel.gd").new()
+var fx_panel=preload("res://editor/ledge_panel.gd").new()
 var free_preview=false
 var playing
 var tick=0
@@ -29,6 +30,7 @@ var freeze=0
 var full=false
 var exporting=false
 var overview=false
+var atlas=preload("res://editor/run_atlas.gd").new()
 var confirm=false
 var pending=0
 var isolated=false
@@ -40,8 +42,12 @@ var invalid=false
 var bend_x=0.0
 
 func open_data(data,folder=""):
+	atlas.active=false
+	ledges.reset()
+	drag=false
 	grades.active=false
 	planet.active=false
+	fx_panel.active=false
 	view_section=-1
 	zone_drag=false
 	pin_drag=false
@@ -120,7 +126,7 @@ func btn(x,y,w,title,action,on=false):
 	if title in ENEMIES:
 		inset=34
 		enemy_icon(Vector2(x+21,y+26),ENEMIES.find(title),16)
-	draw_string(font,Vector2(x+inset,y+35),title,HORIZONTAL_ALIGNMENT_CENTER,w-inset,23,B if on else W)
+	draw_string(font,Vector2(x+inset,y+35),title,HORIZONTAL_ALIGNMENT_CENTER,w-inset,19 if w<100 else 23,B if on else W)
 	buttons.append([rect,action])
 
 func world(x:float,y:float,rect,all):
@@ -128,7 +134,9 @@ func world(x:float,y:float,rect,all):
 	if d.mode==0:
 		var top=high if all else view_top
 		var bottom=low if all else view_bottom
-		return rect.position+rect.size*Vector2(frac,(top-y)/(top-bottom))
+		var uv=Vector2(frac,(top-y)/(top-bottom))
+		if atlas.active and rect==atlas.AREA: return atlas.project(uv)
+		return rect.position+rect.size*uv
 	return rect.position+rect.size*Vector2(frac,float(y-low)/(high-low))
 
 func point(pos):
@@ -140,8 +148,8 @@ func point(pos):
 func lines(points,color,rect,width):
 	var prev=null
 	for p in points:
-		var next=world(p.x,p.y,rect,rect==mini_rect() or overview)
-		if prev!=null and next.x>=rect.position.x and prev.x<=rect.end.x:
+		var next=world(p.x,p.y,rect,rect==mini_rect() or overview or atlas.active)
+		if prev!=null and maxf(next.x,prev.x)>=rect.position.x and minf(next.x,prev.x)<=rect.end.x:
 			var delta=next-prev
 			var start=0.0
 			var stop=1.0
@@ -160,13 +168,15 @@ func paint(rect,all):
 	draw_rect(rect,Color("081322"))
 	var mini=rect==mini_rect()
 	var n=ceili(d.duration/5.0) if all else 5
-	for i in n:
-		var x=rect.position.x+i*rect.size.x/n
-		draw_line(Vector2(x,rect.position.y),Vector2(x,rect.end.y),EDGE,1)
-		if not mini: txt(x+6,rect.position.y+25,("%02d"%(i+1)) if all else ("%d s"%(section*5+i)),19,S)
-	for i in range(1,6):
-		var y=rect.position.y+rect.size.y*i/6
-		draw_line(Vector2(rect.position.x,y),Vector2(rect.end.x,y),Color("192b44"),1)
+	if atlas.active: atlas.grid(self)
+	else:
+		for i in n:
+			var x=rect.position.x+i*rect.size.x/n
+			draw_line(Vector2(x,rect.position.y),Vector2(x,rect.end.y),EDGE,1)
+			if not mini: txt(x+6,rect.position.y+25,("%02d"%(i+1)) if all else ("%d s"%(section*5+i)),19,S)
+		for i in range(1,6):
+			var y=rect.position.y+rect.size.y*i/6
+			draw_line(Vector2(rect.position.x,y),Vector2(rect.end.x,y),Color("192b44"),1)
 	if d.mode==0:
 		if not all:
 			for i in range(1,6):
@@ -175,6 +185,7 @@ func paint(rect,all):
 			if view_bottom<0 and view_top>0:
 				var y0=world(section*span,0,rect,false).y
 				draw_dashed_line(Vector2(rect.position.x,y0),Vector2(rect.end.x,y0),Color("568c9c"),2,9)
+		ledges.paint(self,rect,all,mini)
 		for o in model.obstacles.items:
 			var pts=[]
 			for v in o.points: pts.append(Vector2(o.x+v.x,o.y+v.y))
@@ -204,6 +215,7 @@ func paint(rect,all):
 				for v in p.poly: poly.append(world(v.x,v.y,rect,all).clamp(rect.position,rect.end))
 				if Geometry2D.triangulate_polygon(poly).size()>0: draw_colored_polygon(poly,color)
 	for m in markers:
+		if m[4]=="독립 지형": continue
 		var at=world(m[2],m[3],rect,all)
 		if not rect.has_point(at): continue
 		var kind=int(m[0][m[1]].kind) if m[4]=="적" else -1
@@ -226,7 +238,12 @@ func paint(rect,all):
 			var width=(minf(z.b,d.duration)-z.a)*rect.size.x/d.duration
 			draw_rect(Rect2(left,rect.position.y+3+z.kind*4,width,3),Color(planet.COLORS[int(z.kind)]))
 	if mini and not overview:
-		draw_rect(Rect2(rect.position+Vector2(section*rect.size.x/n,0),Vector2(rect.size.x/n,rect.size.y)),A,false,3)
+		var cell=Rect2(rect.position+Vector2(section*rect.size.x/n,0),Vector2(rect.size.x/n,rect.size.y))
+		if d.mode==0 and not sky_edit():
+			cell.position.y=world(0,view_top,rect,true).y
+			cell.size.y=rect.size.y*(view_top-view_bottom)/(high-low)
+			cell=cell.intersection(rect)
+		if cell.has_area(): draw_rect(cell,A,false,3)
 	draw_rect(rect,EDGE,false,2)
 
 func sky_panel():
@@ -356,6 +373,13 @@ func _draw():
 	if playing: return
 	draw_rect(Rect2(0,0,1920,1080),Color("091222"))
 	list_objects()
+	if fx_panel.active:
+		fx_panel.draw(self)
+		if dialog!="": draw_dialog()
+		return
+	if atlas.active:
+		atlas.draw(self)
+		return
 	if grades.active:
 		grades.draw(self)
 		if dialog!="": draw_dialog()
@@ -370,7 +394,7 @@ func _draw():
 	txt(490,77,("고속" if d.fast_speed else "일반")+"   ·   %d초"%d.duration+("   ·   미저장" if dirty else ""),19,S)
 	btn(882,112,136,"이름 변경","name")
 	for i in 5: btn(1044+i*169,22,156,["목록 / 열기","새 작업","복제","저장","PNG 출력"][i],["open","new","copy","save","png"][i],i==3)
-	var stride=119 if tools.size()==7 else 168
+	var stride=104 if tools.size()==8 else 119 if tools.size()==7 else 168
 	for i in tools.size(): btn(48+i*stride,112,stride-10,tools[i],"tool"+str(i),tool==i)
 	btn(1028,112,176,"실행 취소","undo")
 	btn(1220,112,188,"선택 삭제","delete")
@@ -379,7 +403,10 @@ func _draw():
 		btn(677,180,176,"행성 환경","planet",d.has("planet"))
 		btn(480,180,183,"경사 설정","grades",d.has("grade"))
 		for i in 5: btn(866+i*109,180,101,["↑","↓","확대","축소","맞춤"][i],"view"+str(i))
-		txt(48,712,"흰색  정지 출발     민트  슬라이딩 없이 주행     노랑  가속 유지     보라  이단 점프     빨강  충돌·추락" if showing_jump() else "구간 드래그 선택    ·    보라  랜덤 낙하    /    회색  꺼짐    /    분홍  위치 지정" if sky_edit() and sky_tab==1 else "민트  슬라이딩 가능    /    파랑  달리기만    ·    클릭 구간 이동    ·    Shift + 휠  이동    ·    Ctrl + 휠  확대·축소",22,S)
+		btn(48,676,179,"전체 지도  M","atlas")
+		if tools[tool]=="독립 지형":
+			txt(244,712,"파랑  전체 충돌    /    보라  상단 착지    ·    흰 손잡이  크기 조절    ·    Shift + 휠  이동    ·    Ctrl + 휠  확대·축소",22,S)
+		else: txt(244,712,"흰색  정지 출발     민트  슬라이딩 없이 주행     노랑  가속 유지     보라  이단 점프     빨강  충돌·추락" if showing_jump() else "구간 드래그 선택    ·    보라  랜덤 낙하    /    회색  꺼짐    /    분홍  위치 지정" if sky_edit() and sky_tab==1 else "민트  슬라이딩 가능    /    파랑  달리기만    ·    클릭 구간 이동    ·    Shift + 휠  이동    ·    Ctrl + 휠  확대·축소",22,S)
 	else:
 		txt(676,217,"적 아이콘  등장 시점과 높이      주황  암석      민트  검사 경로" if d.mode==2 else "흰색  배치점      주황  지형·암석      민트  검사 경로",21,S)
 		txt(48,825,"전체 구간    /    클릭으로 이동   ·   휠로 앞뒤 이동",22,S)
@@ -413,11 +440,19 @@ func _draw():
 		btn(1795,y,48,"+","plus"+str(i))
 	if showing_jump(): preview.sidebar(self)
 	elif sky_edit(): sky_panel()
+	elif selected and current()[4]=="독립 지형": ledges.sidebar(self)
 	elif selected and current()[4]=="지형":
 		if current()[1]>0: btn(1468,568,375,"모서리 둥글게","round")
 		txt(1468,557,"높이 %d   ·   오른쪽 지면 %d px"%[roundi(current()[3]),roundi(selected[0])],20,S)
 	elif not selected and d.mode==0 and tools[tool]!="별똥별":
-		grades.sidebar(self)
+		if tools[tool]=="독립 지형":
+			txt(1468,306,"빈 곳을 드래그해 지형 생성",23,W)
+			txt(1468,353,"파랑   전체 충돌",22,ledges.SOLID)
+			txt(1468,390,"보라   상단 착지",22,ledges.ONE_WAY)
+			btn(1468,430,178,"수직 예시","ledge_example")
+			btn(1656,430,187,"기믹 예시","ledge_demo")
+			txt(1468,525,"빈 평지 구간에 추가  ·  FREE 전환",20,S)
+		else: grades.sidebar(self)
 		txt(1468,609,"맵 길이",22,S)
 		var duration_cell=Rect2(1560,574,116,52)
 		box(duration_cell,Color("091827"),Color("346475"))
@@ -439,7 +474,9 @@ func _draw():
 		txt(48,984,note,24,A,1370)
 	else: txt(48,984,note,24,A,1810)
 	if d.mode==0:
-		txt(48,1040,"← →  구간 이동     /     F5  선택 모드 시험     /     FREE  A·D 또는 ← → 이동     /     Space  점프·이단 점프     /     Esc  편집 복귀",22,S)
+		if d.get("ledges",[]).size()>0:
+			txt(48,1040,"파랑  전체 충돌   /   보라  상단 착지     ·     FREE  A·D 또는 ← → 이동     ·     Space  점프·이단 점프     ·     Esc  복귀",22,O)
+		else: txt(48,1040,"← →  구간 이동     /     F5  선택 모드 시험     /     FREE  A·D 또는 ← → 이동     /     Space  점프·이단 점프     /     Esc  편집 복귀",22,S)
 	else: txt(48,1040,"빈 곳 클릭   선택 해제      /      ← →   구간 이동      /      F5   시험      /      Space   점프·상승      /      Esc   편집 복귀",22,S)
 	if browser: library_draw()
 
@@ -568,6 +605,10 @@ func apply_dialog():
 			name_box.select_all()
 			queue_redraw()
 			return
+		if fx_panel.active:
+			numeric[1][numeric[2]]=snappedf(val,.001)
+			close_dialog()
+			return
 		if grades.active:
 			if grades.individual:
 				grades.change_hill(grades.focus,numeric[2],snappedf(val,.001))
@@ -578,7 +619,7 @@ func apply_dialog():
 		if numeric[0]=="이단 입력 (초)":
 			preview.delay=snappedf(val,.001)
 			close_dialog()
-			if preview.origin>=0: preview.select(self,preview.origin)
+			if preview.origin>=0: preview.refresh(self)
 			return
 		if planet.active:
 			planet.apply(self,snappedf(val,.001))
@@ -681,6 +722,23 @@ func manage(cmd):
 	return true
 
 func act(cmd):
+	ledges.reset()
+	if cmd=="atlas":
+		atlas.open(self)
+		return
+	if cmd=="ledge_effects":
+		fx_panel.open(self)
+		return
+	if cmd in ["ledge_example","ledge_demo"]:
+		ledges.example(self,cmd=="ledge_demo")
+		queue_redraw()
+		return
+	if cmd=="ledge_test" and selected is Dictionary and selected.has("one_way"):
+		launch(false,selected)
+		return
+	if cmd.begins_with("ledge_"):
+		ledges.action(self,cmd)
+		return
 	if cmd=="grades":
 		grades.open(self)
 		return
@@ -726,12 +784,13 @@ func act(cmd):
 		jump_arc.clear()
 		tool=int(cmd.substr(4))
 		selected=null
+		if tools[tool]=="독립 지형": note="빈 곳 드래그로 생성   ·   본체 이동   ·   흰 손잡이로 길이와 두께 조절   ·   우클릭 삭제"
 		if tools[tool]=="높이 찍기": note="목표 높이에 클릭해 양옆 지점과 연결   ·   흰 점 드래그로 위치와 높이 조정   ·   출발점 고정"
 		if tools[tool] in ENEMIES: note=tools[tool]+"   ·   "+["이동하며 미사일 발사","등장 높이를 유지하며 수평 이동","등장 순간의 플레이어 위치로 이동","붉게 빛난 뒤 돌진"][tool-3]+"   /   지도 클릭으로 배치"
 		if tools[tool]=="곡선": note="두 흰 점 사이에서 원하는 높이를 클릭하거나 위아래로 드래그하세요."
 		if showing_jump():
-			note="도약할 지면을 클릭하세요. 내리막에서는 슬라이딩 조건도 확인할 수 있습니다."
-			if preview.origin>=0: preview.select(self,preview.origin)
+			note="기본 지면이나 독립 지형을 클릭하세요. 양쪽 궤적은 맞춤 또는 전체 지도(M)에서 확인할 수 있습니다."
+			if preview.origin>=0: preview.refresh(self)
 		if tools[tool]=="별똥별":
 			sky_tab=0
 			pin_idx=-1
@@ -767,6 +826,8 @@ func act(cmd):
 						d.erase("run_tail")
 						d.erase("tail_gap")
 						d.erase("tail_items")
+						d.erase("ledges")
+						d.erase("tail_ledges")
 						d.erase("tail_split")
 						d.erase("timed_edit")
 						d.erase("caps")
@@ -896,7 +957,7 @@ func local_start():
 			while model.hunt.cursor<model.hunt.waves.size() and model.hunt.waves[model.hunt.cursor].at<t: model.hunt.cursor+=1
 	tick=section*300
 
-func launch(from_start):
+func launch(from_start,start_ledge=null):
 	var environment=d.mode==0
 	if environment:
 		var problem=PlanetRun.validate(self)
@@ -911,7 +972,22 @@ func launch(from_start):
 	pending=0
 	freeze=0
 	if environment:
-		if not full and section>0:
+		if start_ledge:
+			isolated=true
+			model.x=start_ledge.x+start_ledge.width*0.5
+			model.y=start_ledge.y
+			var ground=model.track.parts[model.track.index(model.x)]
+			var field=preload("res://modes/run/ledge_field.gd").new(d.ledges,Course)
+			if (model.x<=ground.right and model.y<ground.height(model.x)) or field.spawn_height(model.x,model.y)>model.y:
+				note="지형 중앙에 설 공간이 부족합니다. 위쪽 공간과 기본 지면 높이를 확인하세요."
+				rebuild()
+				return
+			model.now=model.x/speed
+			model.clock.elapsed=roundi(model.now*1e6)
+			tick=roundi(model.now*60)
+			if model.skyfall: model.skyfall.next_cycle=model.now+model.skyfall.cfg.period
+			freeze=45
+		elif not full and section>0:
 			local_start()
 			freeze=90
 		var manual=grade_model()
@@ -925,6 +1001,7 @@ func launch(from_start):
 			manual.clock.elapsed=model.clock.elapsed
 			manual.now=model.now
 			if manual.skyfall: manual.skyfall.next_cycle=model.skyfall.next_cycle
+		manual.spawn_on_surface()
 		model=manual
 	elif not full and section>0:
 		if not check_path:
@@ -1010,6 +1087,20 @@ func _physics_process(_delta):
 func _notification(what):
 	if what==NOTIFICATION_WM_CLOSE_REQUEST and edited and not d.is_empty(): save()
 
+# Temporary vertical drop for the Studio preview only.
+func probe_meteor():
+	if d.mode!=0 or not model.ledge_field or model.clock.elapsed<0: return
+	if not model.skyfall:
+		var rules=read("res://data/meteors.json").rules
+		rules.global_enabled=false
+		model.skyfall=Sim.Meteors.new(rules,int(d.seed))
+	var sky=model.skyfall
+	var b={"id":"probe","kind":"normal","r":sky.cfg.radius.normal,"at":model.now,
+		"x":model.x,"y":model.camera.base+970*model.zoom_out,"vx":0.0,"vy":-sky.cfg.speed.normal,"fixed":true}
+	model.Geo.environment(model,b)
+	sky.active.append(b)
+	full=false
+
 func _input(e):
 	if exporting: return
 	if dialog!="":
@@ -1017,6 +1108,12 @@ func _input(e):
 		elif e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
 			for b in buttons:
 				if (b[1] in ["apply","cancel"] or b[1].begins_with("time")) and b[0].has_point(e.position): act(b[1]); return
+		return
+	if fx_panel.active:
+		fx_panel.handle(self,e)
+		return
+	if atlas.active:
+		atlas.handle(self,e)
 		return
 	if grades.active and not playing:
 		grades.handle(self,e)
@@ -1027,12 +1124,16 @@ func _input(e):
 	if e is InputEventKey and e.pressed and not e.echo:
 		if playing:
 			if e.keycode==KEY_ESCAPE: back()
+			elif e.keycode==KEY_T and freeze==0: probe_meteor()
 			elif e.keycode==KEY_SPACE and freeze==0: pending+=1
 			return
 		if browser:
 			if e.keycode==KEY_ESCAPE: act("close")
 			return
+		if e.keycode in [KEY_ESCAPE,KEY_LEFT,KEY_RIGHT]: ledges.reset()
 		match e.keycode:
+			KEY_M: if d.mode==0: act("atlas")
+			KEY_D: if e.ctrl_pressed: act("ledge_copy")
 			KEY_LEFT,KEY_RIGHT: section=clampi(section+(1 if e.keycode==KEY_RIGHT else -1),0,ceili(d.duration/5.0)-1)
 			KEY_DELETE: act("delete")
 			KEY_F5: act("play")
@@ -1041,6 +1142,13 @@ func _input(e):
 			KEY_ESCAPE: tool=0; selected=null; drag=false
 		queue_redraw()
 	if playing: return
+	if ledges.start!=null:
+		if e is InputEventMouseMotion:
+			ledges.motion(self,e.position)
+			return
+		if e is InputEventMouseButton:
+			if not e.pressed: ledges.reset()
+			return
 	if e is InputEventMouseMotion and sky_edit() and (zone_drag or pin_drag):
 		sky_motion(e.position)
 		return
@@ -1081,6 +1189,9 @@ func _input(e):
 			else: note="오른쪽 속성에서 별똥별 주기와 유형별 개수를 조절하세요."
 			queue_redraw()
 			return
+		if d.mode==0 and tools[tool] in ["선택","독립 지형"]:
+			list_objects()
+			if ledges.press(self,e): return
 		var p=point(e.position)
 		selected=null
 		if tool and tools[tool]!="높이 찍기" and e.button_index==MOUSE_BUTTON_LEFT:
@@ -1092,6 +1203,7 @@ func _input(e):
 		else:
 			var best=28.0
 			for m in markers:
+				if m[4]=="독립 지형": continue
 				var dist=world(m[2],m[3],main_rect(),false).distance_to(e.position)
 				if dist<best:
 					best=dist

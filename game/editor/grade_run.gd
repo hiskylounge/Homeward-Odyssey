@@ -42,9 +42,23 @@ static func scan(field,limit,options):
 
 func setup(data,limit):
 	finish_x=limit
+	if track and track.layout.get("ledges",[]):
+		ledge_field=preload("res://modes/run/ledge_field.gd").new(track.layout.ledges,course)
+		var vertical=preload("res://editor/ledge_camera.gd").new()
+		vertical.limit=camera.limit
+		camera=vertical
 	configure(data.get("planet",{"gravity":1.0,"zones":[]}))
+	if ledge_field:
+		ledge_field.bind(self)
+		update_gravity()
 	spec=data.get("grade",DEFAULT)
 	hills=scan(track,limit,spec)
+
+func slot_at(at:float) -> int:
+	if ledge_field and ledge_field.zones:
+		var local=ledge_field.zone(self,"0")
+		if local and local.slot>=0: return local.slot
+	return super.slot_at(at)
 
 func clear_boost():
 	sliding=false
@@ -66,7 +80,7 @@ func factor(deg:float):
 
 func begin_flight(v:float):
 	if not air:
-		var grade=rad_to_deg(track.parts[part].angle(x))*direction
+		var grade=0.0 if support else rad_to_deg(track.parts[part].angle(x))*direction
 		flight_speed=absf(momentum) if momentum*direction>0 else speed*factor(grade)
 		clear_boost()
 	super.begin_flight(v)
@@ -96,7 +110,31 @@ func ice_velocity(dt:float) -> float:
 	momentum=move_toward(momentum,target,rate*dt)
 	return momentum
 
+func icy(at:float) -> bool:
+	if not support: return super.icy(at)
+	var fx=ledge_field.blocks[support.id].fx
+	if not fx.has("2"): return false
+	glide_seconds=fx["2"].v
+	return true
+
+func spawn_on_surface():
+	if not ledge_field: return
+	var height=ledge_field.spawn_height(x,y)
+	var top=ledge_field.floor_between(x,height,height)
+	if top:
+		stand_on(top)
+		var s=track.parts[part]
+		camera.base=y-360*zoom_out
+		if x<=s.right: camera.base=maxf(camera.base,s.height(x))
+	update_gravity()
+
 func drive_velocity(dt:float) -> float:
+	if support:
+		clear_boost()
+		frozen_jump=icy(x)
+		if frozen_jump: return super.drive_velocity(dt)
+		momentum=direction*speed
+		return momentum
 	if not air: frozen_jump=icy(x)
 	if frozen_jump:
 		clear_boost()
@@ -132,11 +170,19 @@ func drive_velocity(dt:float) -> float:
 	return momentum
 
 func move_interval(dt:float):
+	if ledge_field:
+		ledge_field.advance(self,dt)
+		update_gravity()
 	super.move_interval(dt)
+	if ledge_field and not fail: ledge_field.after_move(self)
 	if absf(vx)<.001: clear_boost()
 
 func fork_motion():
 	var q=super.fork_motion()
+	if ledge_field:
+		q.ledge_field=preload("res://modes/run/ledge_field.gd").new(track.layout.ledges,q.course)
+		q.ledge_field.copy_state(ledge_field)
+		if support: q.support=q.ledge_field.blocks[support.id].floor
 	q.spec=spec
 	q.hills=hills
 	q.active_hill=active_hill

@@ -8,6 +8,8 @@ var boost_left=0.0
 var flight_speed=0.0
 var allow_slide=true
 var active_hill=null
+const Danger=preload("res://modes/run/danger.gd")
+var danger
 
 # Split quadratic strips at their extrema, then join only contiguous grades.
 static func scan(field,limit,options):
@@ -42,6 +44,7 @@ static func scan(field,limit,options):
 
 func setup(data,limit):
 	finish_x=limit
+	if track and track.layout.get("dangers",[]): danger=Danger.new(track.layout.dangers,limit)
 	if track and track.layout.get("ledges",[]):
 		ledge_field=preload("res://modes/run/ledge_field.gd").new(track.layout.ledges,course)
 		var vertical=preload("res://editor/ledge_camera.gd").new()
@@ -173,8 +176,11 @@ func move_interval(dt:float):
 	if ledge_field:
 		ledge_field.advance(self,dt)
 		update_gravity()
+	var previous=x
+	var grounded=not air and not support
 	super.move_interval(dt)
 	if ledge_field and not fail: ledge_field.after_move(self)
+	if danger: danger.advance(self,previous,dt,grounded)
 	if absf(vx)<.001: clear_boost()
 
 func fork_motion():
@@ -183,6 +189,9 @@ func fork_motion():
 		q.ledge_field=preload("res://modes/run/ledge_field.gd").new(track.layout.ledges,q.course)
 		q.ledge_field.copy_state(ledge_field)
 		if support: q.support=q.ledge_field.blocks[support.id].floor
+	if danger:
+		q.danger=Danger.new(track.layout.dangers,finish_x)
+		q.danger.copy_from(danger)
 	q.spec=spec
 	q.hills=hills
 	q.active_hill=active_hill

@@ -22,6 +22,7 @@ var target=""
 var message=""
 var grades=preload("res://editor/grade_panel.gd").new()
 var planet=preload("res://editor/planet_panel.gd").new()
+var danger_panel=preload("res://editor/danger_panel.gd").new()
 var fx_panel=preload("res://editor/ledge_panel.gd").new()
 var free_preview=false
 var playing
@@ -47,6 +48,7 @@ func open_data(data,folder=""):
 	drag=false
 	grades.active=false
 	planet.active=false
+	danger_panel.active=false
 	fx_panel.active=false
 	view_section=-1
 	zone_drag=false
@@ -201,7 +203,7 @@ func paint(rect,all):
 			lines(pts,O,rect,2 if mini else 5)
 			if s.rise and not s.gap and s.right<total:
 				lines([Vector2(s.right,s.end),Vector2(s.right,s.end+s.rise)],Color("ef8766"),rect,2 if mini else 3)
-		if not exporting and not planet.active and not showing_jump(): grades.overlay(self,rect,all,mini)
+		if not exporting and not danger_panel.active and not planet.active and not showing_jump(): grades.overlay(self,rect,all,mini)
 	else:
 		for p in model.field.pieces:
 			var a=world(p.box.position.x,p.box.position.y,rect,all)
@@ -227,10 +229,12 @@ func paint(rect,all):
 				enemy_icon(at,kind,16)
 				txt(clampf(at.x-26,rect.position.x,rect.end.x-66),maxf(rect.position.y+23,at.y-23),ENEMIES[kind],20,color)
 			if is_same(m[0][m[1]],selected): draw_arc(at,20,0,TAU,36,A,4,true)
-	if not exporting and showing_jump() and not planet.active:
+	if not exporting and showing_jump() and not danger_panel.active and not planet.active:
 		preview.draw(self,rect,all)
 	else: lines(trace,A,rect,2 if mini else 3)
-	if d.mode==0: sky_overlay(rect,all,mini)
+	if d.mode==0:
+		sky_overlay(rect,all,mini)
+		danger_panel.overlay(self,rect,all,mini)
 	if mini and d.has("planet"):
 		for z in d.planet.zones:
 			if z.a>=d.duration: continue
@@ -373,6 +377,10 @@ func _draw():
 	if playing: return
 	draw_rect(Rect2(0,0,1920,1080),Color("091222"))
 	list_objects()
+	if danger_panel.active:
+		danger_panel.draw(self)
+		if dialog!="": draw_dialog()
+		return
 	if fx_panel.active:
 		fx_panel.draw(self)
 		if dialog!="": draw_dialog()
@@ -402,7 +410,8 @@ func _draw():
 	if d.mode==0:
 		btn(677,180,176,"행성 환경","planet",d.has("planet"))
 		btn(480,180,183,"경사 설정","grades",d.has("grade"))
-		for i in 5: btn(866+i*109,180,101,["↑","↓","확대","축소","맞춤"][i],"view"+str(i))
+		btn(866,180,158,"위험 · 붕괴","danger",not d.get("dangers",[]).is_empty())
+		for i in 5: btn(1034+i*76,180,70,["↑","↓","확대","축소","맞춤"][i],"view"+str(i))
 		btn(48,676,179,"전체 지도  M","atlas")
 		if tools[tool]=="독립 지형":
 			txt(244,712,"파랑  전체 충돌    /    보라  상단 착지    ·    흰 손잡이  크기 조절    ·    Shift + 휠  이동    ·    Ctrl + 휠  확대·축소",22,S)
@@ -605,7 +614,8 @@ func apply_dialog():
 			name_box.select_all()
 			queue_redraw()
 			return
-		if fx_panel.active:
+		if fx_panel.active or danger_panel.active:
+			if danger_panel.active: danger_panel.remember()
 			numeric[1][numeric[2]]=snappedf(val,.001)
 			close_dialog()
 			return
@@ -723,6 +733,9 @@ func manage(cmd):
 
 func act(cmd):
 	ledges.reset()
+	if cmd=="danger":
+		danger_panel.open(self)
+		return
 	if cmd=="atlas":
 		atlas.open(self)
 		return
@@ -828,6 +841,7 @@ func act(cmd):
 						d.erase("tail_items")
 						d.erase("ledges")
 						d.erase("tail_ledges")
+						d.erase("dangers")
 						d.erase("tail_split")
 						d.erase("timed_edit")
 						d.erase("caps")
@@ -961,6 +975,7 @@ func launch(from_start,start_ledge=null):
 	var environment=d.mode==0
 	if environment:
 		var problem=PlanetRun.validate(self)
+		if not problem: problem=GradeRun.Danger.issue(d.get("dangers",[]))
 		if problem:
 			note=problem
 			queue_redraw()
@@ -1055,7 +1070,7 @@ func back():
 	note=("독립 구간 · 앞 구간 상태 제외   /   " if isolated else "")+("완주" if success else "시험 종료")+"   ·   %.2f초"%at
 	if d.mode==0:
 		note=("FREE" if free_preview else "AUTO")+"   ·   "+note+"   ·   %d / %d px"%[model.x,total]
-		if model.fail: note+="   ·   "+model.fail
+		if model.fail: note+="   ·   "+{"DROP_TRAP":"낙하 장애물 충돌","DANGER":"위험 지형 접촉","COLLAPSE":"후방 붕괴에 휩쓸림"}.get(model.fail,model.fail)
 	if success and full and d.review==2 and not (d.mode==0 and free_preview):
 		d.review=3
 		dirty=true
@@ -1108,6 +1123,9 @@ func _input(e):
 		elif e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
 			for b in buttons:
 				if (b[1] in ["apply","cancel"] or b[1].begins_with("time")) and b[0].has_point(e.position): act(b[1]); return
+		return
+	if danger_panel.active:
+		danger_panel.handle(self,e)
 		return
 	if fx_panel.active:
 		fx_panel.handle(self,e)

@@ -185,7 +185,7 @@ func simulate(ui,i,start,side):
 	var state="착지"
 	if m.fail:
 		row.failed=true
-		state={"CLIFF_FALL":"추락","OBSTACLE":"충돌","LAVA":"용암"}.get(m.fail,"실패")
+		state={"CLIFF_FALL":"추락","OBSTACLE":"충돌","LAVA":"용암","DROP_TRAP":"낙하물","DANGER":"위험","COLLAPSE":"추격"}.get(m.fail,"실패")
 	elif m.clock.result: state="도착"
 	elif m.air: state="미확정"
 	else:

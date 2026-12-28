@@ -314,6 +314,7 @@ func terrain():
 		draw_vents()
 		draw_lava()
 		draw_wind()
+		if sim.get("danger"): sim.danger.paint(self,sim)
 		caption(48,148,"중력  ×%.2f"%sim.settings[sim.gravity_slot],23,TEAL)
 
 func _draw():

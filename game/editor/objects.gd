@@ -30,6 +30,10 @@ func frame_run():
 		var limits=ledges.extent(b)
 		top=maxf(top,limits.y)
 		bottom=minf(bottom,limits.x)
+	for zone in d.get("dangers",[]):
+		if zone.has("top") and zone.a<right and zone.b>left:
+			top=maxf(top,zone.top)
+			bottom=minf(bottom,zone.bottom)
 	if showing_jump():
 		for p in preview.extent_points(left,right):
 			top=maxf(top,p.y)
@@ -145,6 +149,10 @@ func list_objects():
 			low=minf(low,limits.x-120)
 			high=maxf(high,limits.y+120)
 			markers.append([d.ledges,i,b.x,b.y,"독립 지형"])
+		for zone in d.get("dangers",[]):
+			if zone.has("top") and zone.a<total:
+				low=minf(low,zone.bottom-120)
+				high=maxf(high,zone.top+120)
 		if showing_jump():
 			for p in preview.extent_points(0,total):
 				low=minf(low,p.y-80)

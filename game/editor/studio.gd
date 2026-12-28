@@ -7,8 +7,6 @@ const B=Color("121f34")
 const EDGE=Color("2b425e")
 const MAP=Rect2(48,245,1360,535)
 const MINI=Rect2(48,846,1360,80)
-var font=SystemFont.new()
-var settings={"show_fps":false}
 var buttons=[]
 var browser=false
 var page=0
@@ -22,18 +20,13 @@ var target=""
 var message=""
 var grades=preload("res://editor/grade_panel.gd").new()
 var planet=preload("res://editor/planet_panel.gd").new()
+var campaign=preload("res://editor/campaign_panel.gd").new()
 var danger_panel=preload("res://editor/danger_panel.gd").new()
 var fx_panel=preload("res://editor/ledge_panel.gd").new()
-var free_preview=false
-var playing
-var tick=0
-var freeze=0
-var full=false
 var exporting=false
 var overview=false
 var atlas=preload("res://editor/run_atlas.gd").new()
 var confirm=false
-var pending=0
 var isolated=false
 const RUN_MAP=Rect2(48,245,1360,425)
 const RUN_MINI=Rect2(48,733,1360,193)
@@ -55,6 +48,7 @@ func open_data(data,folder=""):
 	pin_drag=false
 	pin_idx=-1
 	super.open_data(data,folder)
+	free_preview=d.get("run_control","AUTO")=="FREE"
 
 func main_rect():
 	return RUN_MAP if d.mode==0 else MAP
@@ -73,6 +67,7 @@ func change_height(offset,scale):
 func _ready():
 	Engine.max_fps=60
 	font.font_names=["Malgun Gothic","Arial"]
+	campaign.setup(self)
 	search=input_box()
 	search.position=Vector2(472,305)
 	search.size=Vector2(530,52)
@@ -91,6 +86,11 @@ func _ready():
 	shapes=read("res://data/obstacles.json").types
 	open_data(template(0,1,false))
 	if Catalog.import_old()>0: note="일부 이전 파일을 가져오지 못했습니다. 기존 파일은 그대로 있습니다."
+	var args=OS.get_cmdline_user_args()
+	if "--map-id" in args:
+		campaign.open(self)
+		var at=args.find("--map-id")+1
+		if at<args.size(): campaign.play(self,args[at])
 	if "--studio-probe" in OS.get_cmdline_user_args():
 		for mode in 3:
 			for n in range(1,9 if mode==0 else 13):
@@ -375,6 +375,9 @@ func sky_motion(pos):
 func _draw():
 	buttons=[]
 	if playing: return
+	if campaign.active:
+		campaign.draw(self)
+		return
 	draw_rect(Rect2(0,0,1920,1080),Color("091222"))
 	list_objects()
 	if danger_panel.active:
@@ -521,6 +524,7 @@ func library_draw():
 	box(Rect2(72,38,1776,1004),B)
 	txt(116,111,"스테이지 관리",38,A)
 	for i in 3: btn(478+i*200,70,190,Modes[i],"tab"+str(i),tab==i)
+	btn(1082,70,181,"본편 관리","campaign",true)
 	btn(1280,70,285,"저장 폴더 열기","root")
 	btn(1585,70,208,"닫기","close")
 	txt(116,193,"원본",25,O)
@@ -700,6 +704,9 @@ func manage(cmd):
 		"cancel": close_dialog()
 		"name": prompt("rename",group)
 		"sort": sort_id=(sort_id+1)%3; filter_rows()
+		"campaign":
+			browser=false
+			campaign.open(self)
 		"root":
 			DirAccess.make_dir_recursive_absolute(Catalog.ROOT)
 			OS.shell_open(ProjectSettings.globalize_path(Catalog.ROOT))
@@ -853,6 +860,7 @@ func act(cmd):
 						d.erase("weather")
 						d.erase("grade")
 						d.erase("planet")
+						d.erase("run_control")
 					elif layout is Array:
 						layout.clear()
 						if d.kind=="canyon": layout.append_array([[-640,184,896,0],[2000,184,896,0]])
@@ -885,9 +893,15 @@ func act(cmd):
 				if d.review==0: note="제작 완료를 먼저 누르세요"
 				else:
 					note="현재 구간과 인접 구간을 포함한 전체 경로 검증 중…"
+					if d.mode==0:
+						var control="FREE" if free_preview else "AUTO"
+						if d.get("run_control","AUTO")!=control: d.review=1
+						d.run_control=control
 					audit()
 			"approve":
-				if d.review<3: note="제작 완료 → 전체 검증 → 처음부터 직접 완주 후 승인할 수 있습니다"
+				if d.mode==0 and d.review>=2 and free_preview!=(d.get("run_control","AUTO")=="FREE"):
+					note="검증한 조작 방식은 %s입니다. 바꾸려면 전체 검증 후 다시 완주하세요."%d.get("run_control","AUTO")
+				elif d.review<3: note="제작 완료 → 전체 검증 → 처음부터 직접 완주 후 승인할 수 있습니다"
 				elif not confirm:
 					confirm=true
 					note="현재 작업본을 사용 승인하려면 한 번 더 클릭하세요"
@@ -896,11 +910,11 @@ func act(cmd):
 					d.review=4
 					if save_copy("approved"):
 						dirty=true
-						if save(): note="승인본을 별도로 보관했습니다"
+						if save(): note="승인본 저장 완료   ·   목록 / 열기 → 본편 관리에서 등록하세요"
 					else: d.review=3; note="승인본 저장 실패"
 			"run_auto","run_free":
 				free_preview=cmd=="run_free"
-				note="FREE   ·   직접 이동으로 맵 끝까지 도달   /   검수 기록 제외" if free_preview else "AUTO   ·   자동 전진으로 맵 끝까지 도달"
+				note="FREE   ·   직접 이동으로 맵 끝까지 도달   /   FREE 검증 후 완주 시 승인 가능" if free_preview else "AUTO   ·   자동 전진으로 맵 끝까지 도달"
 			"play","part": launch(cmd=="play")
 			"png": export_maps()
 	queue_redraw()
@@ -1031,38 +1045,7 @@ func launch(from_start,start_ledge=null):
 				idx+=1
 			advance()
 		freeze=90
-	if d.mode==0:
-		playing=preload("res://modes/run/comparison/view.gd").new()
-		playing.runner.free()
-		playing.runner=preload("res://editor/slide.gd").new()
-		playing.auto_distance=environment and not free_preview
-		playing.studio=true
-		playing.sim=model
-		playing.stage=d.index-1
-		playing.fast=d.fast_speed
-		add_child(playing)
-		playing.refresh()
-	else:
-		playing=preload("res://modes/flappy/display.gd").new()
-		playing.m=model
-		playing.stage=runtime
-		playing.shooting=d.mode==2
-		playing.fast=d.fast_speed
-		playing.tuning=cfg
-		playing.mode="play"
-		playing.count=3
-		add_child(playing)
-		playing.setup_art()
-		freeze=180 if full or not section else 90
-	queue_redraw()
-
-func ended():
-	return model.clock.paused or not model.clock.result.is_empty() if d.mode==0 else model.outcome!=""
-
-func advance():
-	if d.mode==0: model.step()
-	else: model.advance(1.0/60)
-	tick+=1
+	start_view()
 
 func back():
 	var success=model.clock.result.get("success",false) if d.mode==0 else model.outcome=="success"
@@ -1071,33 +1054,16 @@ func back():
 	if d.mode==0:
 		note=("FREE" if free_preview else "AUTO")+"   ·   "+note+"   ·   %d / %d px"%[model.x,total]
 		if model.fail: note+="   ·   "+{"DROP_TRAP":"낙하 장애물 충돌","DANGER":"위험 지형 접촉","COLLAPSE":"후방 붕괴에 휩쓸림"}.get(model.fail,model.fail)
-	if success and full and d.review==2 and not (d.mode==0 and free_preview):
-		d.review=3
-		dirty=true
-		if save(): note="직접 완주 기록 완료   ·   승인 가능"
+	if success and full and d.review==2:
+		if d.mode==0 and free_preview!=(d.get("run_control","AUTO")=="FREE"):
+			note+="   ·   검증한 방식과 다릅니다. 전체 검증 후 다시 완주하세요."
+		else:
+			d.review=3
+			dirty=true
+			if save(): note="직접 완주 기록 완료   ·   승인 가능"
 	playing.queue_free()
 	playing=null
 	rebuild()
-
-func _physics_process(_delta):
-	if not playing: return
-	if freeze>0:
-		freeze-=1
-		if d.mode!=0:
-			playing.count=ceili(freeze/60.0)
-			playing.queue_redraw()
-		return
-	if d.mode==0 and free_preview:
-		var right=Input.is_key_pressed(KEY_RIGHT) or Input.is_physical_key_pressed(KEY_D)
-		var left=Input.is_key_pressed(KEY_LEFT) or Input.is_physical_key_pressed(KEY_A)
-		model.steer(int(right)-int(left))
-	while pending>0:
-		model.press()
-		pending-=1
-	advance()
-	if ended(): back(); return
-	if d.mode==0: playing.refresh()
-	else: playing.queue_redraw()
 
 func _notification(what):
 	if what==NOTIFICATION_WM_CLOSE_REQUEST and edited and not d.is_empty(): save()
@@ -1117,6 +1083,9 @@ func probe_meteor():
 	full=false
 
 func _input(e):
+	if campaign.active:
+		campaign.handle(self,e)
+		return
 	if exporting: return
 	if dialog!="":
 		if e is InputEventKey and e.pressed and e.keycode==KEY_ESCAPE: close_dialog()

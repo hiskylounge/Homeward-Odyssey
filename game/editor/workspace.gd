@@ -338,7 +338,7 @@ func audit():
 			if x<total and pin_error(x)!="": errors.append("별똥별 X %d   ·   "%x+pin_error(x))
 		var danger_error=GradeRun.Danger.issue(d.get("dangers",[]))
 		if danger_error: errors.append(danger_error)
-		if d.has("planet") or d.get("dangers",[]):
+		if d.has("planet") or d.get("dangers",[]) or d.get("run_control")=="FREE":
 			var issue=PlanetRun.validate(self)
 			if issue: errors.append(issue)
 		elif not run_path(): errors.append("자동 점프 미완주")
@@ -374,7 +374,7 @@ func audit():
 	if errors.is_empty():
 		d.review=maxi(2,d.review)
 		note="전 구간 통과   ·   "+("자동 점프" if d.mode==0 else "회피 + 사격" if d.mode==2 else "회피")+"   /   현재 시드만 검사 · 다른 입력과 난이도 미검증"
-		if d.mode==0 and (d.has("planet") or d.get("dangers",[])): note="환경 배치 검사 완료   ·   AUTO로 처음부터 직접 완주해 주세요"
+		if d.mode==0: note="검증 완료   ·   %s로 처음부터 직접 완주해 주세요"%d.get("run_control","AUTO")
 	else:
 		d.review=1
 		note="전 구간 검사   ·   "+str(errors[0])+"   /   자동 경로 실패는 통과 불가 판정이 아닙니다"

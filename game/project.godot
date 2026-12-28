@@ -2,7 +2,7 @@ config_version=5
 [application]
 config/name="Homeward Odyssey"
 config/version="0.16.0"
-run/main_scene="res://modes/shooting/shooting.tscn"
+run/main_scene="res://core/entry.tscn"
 run/main_scene.d_compare="res://modes/run/comparison/main.tscn"
 run/main_scene.workshop="res://editor/studio.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")

@@ -1,4 +1,4 @@
-extends "res://editor/workspace.gd"
+extends "res://core/map_player.gd"
 var ledges=preload("res://editor/ledges.gd").new()
 var markers=[]
 var params=[]

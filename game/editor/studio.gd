@@ -187,7 +187,6 @@ func paint(rect,all):
 			if view_bottom<0 and view_top>0:
 				var y0=world(section*span,0,rect,false).y
 				draw_dashed_line(Vector2(rect.position.x,y0),Vector2(rect.end.x,y0),Color("568c9c"),2,9)
-		ledges.paint(self,rect,all,mini)
 		for o in model.obstacles.items:
 			var pts=[]
 			for v in o.points: pts.append(Vector2(o.x+v.x,o.y+v.y))
@@ -204,6 +203,7 @@ func paint(rect,all):
 			if s.rise and not s.gap and s.right<total:
 				lines([Vector2(s.right,s.end),Vector2(s.right,s.end+s.rise)],Color("ef8766"),rect,2 if mini else 3)
 		if not exporting and not danger_panel.active and not planet.active and not showing_jump(): grades.overlay(self,rect,all,mini)
+		ledges.paint(self,rect,all,mini)
 	else:
 		for p in model.field.pieces:
 			var a=world(p.box.position.x,p.box.position.y,rect,all)
@@ -442,6 +442,7 @@ func _draw():
 		elif p[0]=="유형": v=ENEMIES[int(v)]
 		elif v is float: v=snappedf(v,0.01)
 		var y=241+i*58 if sky_edit() else 191+i*65
+		if selected is Dictionary and selected.get("underpass",false): y=182+i*55
 		txt(1468,y+34,p[0],22,S)
 		btn(1620,y,47,"−","minus"+str(i))
 		if p.size()>=6:
@@ -629,6 +630,11 @@ func apply_dialog():
 			elif numeric[2]=="count": grades.count=int(val)
 			else: grades.draft[numeric[2]]=snappedf(val,.001)
 			close_dialog()
+			return
+		if numeric[0]=="발판 대기 (초)":
+			preview.wait_seconds=snappedf(val,.001)
+			close_dialog()
+			if preview.origin>=0: preview.refresh(self)
 			return
 		if numeric[0]=="이단 입력 (초)":
 			preview.delay=snappedf(val,.001)
@@ -1007,7 +1013,8 @@ func launch(from_start,start_ledge=null):
 			model.y=start_ledge.y
 			var ground=model.track.parts[model.track.index(model.x)]
 			var field=preload("res://modes/run/ledge_field.gd").new(d.ledges,Course)
-			if (model.x<=ground.right and model.y<ground.height(model.x)) or field.spawn_height(model.x,model.y)>model.y:
+			field.configure_routes(model.track)
+			if (model.x<=ground.right and model.y<ground.height(model.x) and not field.open_face(model.x,ground.height(model.x),model.y)) or field.spawn_height(model.x,model.y)>model.y:
 				note="지형 중앙에 설 공간이 부족합니다. 위쪽 공간과 기본 지면 높이를 확인하세요."
 				rebuild()
 				return
@@ -1030,6 +1037,7 @@ func launch(from_start,start_ledge=null):
 			manual.clock.elapsed=model.clock.elapsed
 			manual.now=model.now
 			if manual.skyfall: manual.skyfall.next_cycle=model.skyfall.next_cycle
+		if start_ledge: manual.ledge_field.start_visible(start_ledge)
 		manual.spawn_on_surface()
 		model=manual
 	elif not full and section>0:

@@ -397,28 +397,7 @@ func surface():
 		var l := low if i==0 else maxf(low,s.left)
 		var r := minf(high,s.right)
 		if l>=r: continue
-		var line := PackedVector2Array()
-		var n := maxi(1,ceili((r-l)/15)) if s.change!=0 else 1
-		for j in range(n+1):
-			var at := lerpf(l,r,float(j)/n)
-			line.append(world(at,s.height(at)))
-		var poly := line.duplicate()
-		var bottom := maxf(1150,maxf(line[0].y,line[-1].y)+120)
-		poly.append(Vector2(line[-1].x,bottom))
-		poly.append(Vector2(line[0].x,bottom))
-		draw_colored_polygon(poly,Color("171a32"))
-		var band := line.duplicate()
-		for j in range(n,-1,-1):
-			band.append(line[j]+Vector2.DOWN*(32/sim.zoom_out))
-		draw_colored_polygon(band,Color("815469"))
-		var step := 94.0
-		for j in range(ceili(l/step),floori(r/step)):
-			var a := world(j*step,s.height(j*step))
-			var b := world((j+1)*step,s.height((j+1)*step))
-			var base := a.lerp(b,.3+.16*sin(j*3.5))+Vector2(0,48+19*sin(j))
-			draw_colored_polygon(PackedVector2Array([a,b,base]),Color("563e57"))
-			draw_line(base+Vector2(12,24),base+Vector2(36,20),Color("39304c"),4)
-		draw_polyline(line,Color("ffd5a5"),5,true)
+		ground_piece(s,l,r)
 		if s.gap>0 or s.rise!=0:
 			var lip := world(s.right,s.end)
 			var far := world(s.right+s.gap,s.end+s.rise)
@@ -438,6 +417,30 @@ func surface():
 		for j in 3:
 			var a := runner.position+Vector2(-36,-42-19*j)/sim.zoom_out
 			draw_line(a,a+Vector2(-power*(84+j*17),0),Color(TEAL,.65*power),3,true)
+
+func ground_piece(s,l:float,r:float):
+	var line := PackedVector2Array()
+	var n := maxi(1,ceili((r-l)/15)) if s.change!=0 else 1
+	for j in range(n+1):
+		var at := lerpf(l,r,float(j)/n)
+		line.append(world(at,s.height(at)))
+	var poly := line.duplicate()
+	var bottom := maxf(1150,maxf(line[0].y,line[-1].y)+120)
+	poly.append(Vector2(line[-1].x,bottom))
+	poly.append(Vector2(line[0].x,bottom))
+	draw_colored_polygon(poly,Color("171a32"))
+	var band := line.duplicate()
+	for j in range(n,-1,-1):
+		band.append(line[j]+Vector2.DOWN*(32/sim.zoom_out))
+	draw_colored_polygon(band,Color("815469"))
+	var step := 94.0
+	for j in range(ceili(l/step),floori(r/step)):
+		var a := world(j*step,s.height(j*step))
+		var b := world((j+1)*step,s.height((j+1)*step))
+		var base := a.lerp(b,.3+.16*sin(j*3.5))+Vector2(0,48+19*sin(j))
+		draw_colored_polygon(PackedVector2Array([a,b,base]),Color("563e57"))
+		draw_line(base+Vector2(12,24),base+Vector2(36,20),Color("39304c"),4)
+	draw_polyline(line,Color("ffd5a5"),5,true)
 
 func icons_at(a:Vector2):
 	var left := sim.available()

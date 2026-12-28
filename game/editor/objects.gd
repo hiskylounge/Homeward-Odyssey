@@ -26,7 +26,8 @@ func frame_run():
 		bottom=model.track.parts[model.track.index(left)].end
 		top=bottom
 	for b in d.get("ledges",[]):
-		if b.x>=right or b.x+b.width<=left: continue
+		var dx=b.get("effects",{}).get("move",{}).get("dx",0)
+		if b.x+minf(0,dx)>=right or b.x+b.width+maxf(0,dx)<=left: continue
 		var limits=ledges.extent(b)
 		top=maxf(top,limits.y)
 		bottom=minf(bottom,limits.x)
@@ -462,6 +463,7 @@ func adjust(p,delta,direct=null):
 	else: item[k]=snappedf(clampf((item.get(k,0) if item is Dictionary else item[k])+delta*p[3],p[4],p[5]),0.001)
 	if item is Dictionary and item.has("one_way"):
 		if k in ["x","width"]: item.erase("full_width")
+		if k=="width" and item.has("exit_width"): item.exit_width=minf(item.width,item.exit_width)
 		ledges.focus(self,item)
 		list_objects()
 		queue_redraw()

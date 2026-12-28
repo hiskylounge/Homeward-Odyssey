@@ -260,32 +260,98 @@ func draw_wind():
 			draw_line(p,p+Vector2(v*.25,0),Color(TEAL,absf(v)*.00065),2)
 	caption(48,198,text.trim_prefix("W   ") if studio else text+"     /     F9   설정",23,TEAL)
 
+# Cut the terrain fill itself, so the background remains visible in an opening.
+func ground_piece(s,l:float,r:float):
+	var field=sim.get("ledge_field")
+	if not field or not field.tunnels:
+		super.ground_piece(s,l,r)
+		return
+	var cuts=[l,r]
+	for row in field.tunnels:
+		for at in [row.x,field.exit_x(row),row.x+row.width]:
+			if at>l and at<r: cuts.append(at)
+	cuts.sort()
+	for i in range(1,cuts.size()):
+		var a=cuts[i-1]
+		var b=cuts[i]
+		if b-a<.001: continue
+		var row=field.tunnel((a+b)*.5)
+		if not row:
+			super.ground_piece(s,a,b)
+			continue
+		var step_count=ceili((b-a)/12.0)
+		for j in step_count:
+			var x0=lerpf(a,b,float(j)/step_count)
+			var x1=lerpf(a,b,float(j+1)/step_count)
+			var mid=(x0+x1)*.5
+			var top=s.height(mid)
+			if top<=row.y:
+				super.ground_piece(s,x0,x1)
+				continue
+			var p=world(x0,s.height(x0))
+			var q=world(x1,s.height(x1))
+			var lift=field.jump_exit(row,mid)
+			if lift or field.cutout(row,top,field.height):
+				# The upper route is still walkable from above.
+				if int(mid/12)%2==0: draw_line(p,q,Color(AMBER,.8),3)
+				if lift and top>row.y+80 and j%12==5:
+					var tip=p+Vector2.DOWN*30
+					draw_polyline(PackedVector2Array([tip+Vector2(-9,9),tip,tip+Vector2(9,9)]),AMBER,3)
+				continue
+			var d=Vector2.DOWN*field.ROOF/sim.zoom_out
+			draw_colored_polygon(PackedVector2Array([p,q,q+d,p+d]),Color("815469"))
+			draw_line(p,q,Color("ffd5a5"),5)
+			draw_line(p+d,q+d,TEAL,3)
+
 func draw_ledges():
+	for row in sim.ledge_field.tunnels:
+		if not sim.ledge_field.side_routes.has(row.x): continue
+		var tip=world(row.x+row.width-40,row.y+48)
+		for i in 2:
+			draw_polyline(PackedVector2Array([tip+Vector2(-10,-10),tip,tip+Vector2(-10,10)]),TEAL,4)
+			tip.x-=18
 	var colors=preload("res://editor/ledges.gd")
 	caption(1350,106,"T   시험 운석    ·    검수 기록 제외",21,TEAL)
 	for b in sim.ledge_field.blocks:
+		if b.fx.has("move"):
+			var x0=b.row.x+b.row.width*.5
+			var rail=world(x0,b.row.y)
+			var tip=world(x0+b.fx.move.dx,b.row.y+b.fx.move.dy)
+			draw_line(rail,tip,Color(TEAL,.45),2)
+			draw_circle(rail,5,TEAL)
+			draw_circle(tip,5,TEAL)
 		if b.gone: continue
 		var s=b.floor
 		var a=world(s.left,s.start)
 		var end=world(s.right,b.bottom)
 		var box=Rect2(a,end-a).intersection(Rect2(-6,-6,1932,1092))
 		if end.x<0 or a.x>1920: continue
-		for key in ["0","1"]:
-			if not b.fx.has(key): continue
-			var top=world(s.left,s.start+b.fx[key].height)
-			var tint=Color("b798ff") if key=="0" else TEAL
-			draw_rect(Rect2(top,Vector2(end.x-top.x,a.y-top.y)),Color(tint,.12))
-			draw_dashed_line(top,Vector2(end.x,top.y),tint,2,10)
-		if b.pool:
-			var ceiling_y=world(s.left,s.start+b.pool.cap).y
-			draw_dashed_line(Vector2(a.x,ceiling_y),Vector2(end.x,ceiling_y),HOT,2,12)
-			if b.pool.level>s.start:
-				var top=world(s.left,b.pool.level)
-				draw_rect(Rect2(top,Vector2(end.x-top.x,a.y-top.y)),Color("f74724bb"))
-				draw_line(top,Vector2(end.x,top.y),AMBER,5)
+		if b.fx.has("0") or b.fx.has("1") or b.pool:
+			var left=maxf(s.left,sim.view_x()-600*sim.zoom_out)
+			var limit=minf(s.right,sim.view_x()+1380*sim.zoom_out)
+			while left<limit:
+				var right=minf(limit,left+24)
+				var cap=sim.ledge_field.effect_cap(b,sim.track,(left+right)*.5)
+				var floor_pt=world(right,s.start)
+				for key in ["0","1"]:
+					if not b.fx.has(key): continue
+					var top=world(left,minf(cap,s.start+b.fx[key].height))
+					var ink=Color("b798ff") if key=="0" else TEAL
+					draw_rect(Rect2(top,floor_pt-top),Color(ink,.12))
+					draw_dashed_line(top,Vector2(floor_pt.x,top.y),ink,2,10)
+				if b.pool:
+					var ceiling_pt=world(left,minf(cap,s.start+b.pool.cap))
+					draw_dashed_line(ceiling_pt,Vector2(floor_pt.x,ceiling_pt.y),HOT,2,12)
+					if b.pool.level>s.start:
+						var top=world(left,minf(cap,b.pool.level))
+						draw_rect(Rect2(top,floor_pt-top),Color("f74724bb"))
+						draw_line(top,Vector2(floor_pt.x,top.y),AMBER,5)
+				left=right
 		if not box.has_area(): continue
 		var tint=colors.ONE_WAY if b.one_way else colors.SOLID
-		draw_rect(box,Color(tint,0.18) if b.one_way else Color("253e60"))
+		var flash=b.warning>0 and int(b.warning*10)%2==0
+		if b.warning>0: tint=AMBER if flash else Color.WHITE
+		draw_rect(box,Color(AMBER,.55) if flash else (Color(tint,0.18) if b.one_way else Color("253e60")))
 		draw_rect(box,Color(tint,0.55),false,2)
 		if a.y<0: continue
 		var left=Vector2(box.position.x,a.y)
@@ -295,6 +361,7 @@ func draw_ledges():
 			draw_dashed_line(left+Vector2.DOWN*7,right+Vector2.DOWN*7,tint,2,12)
 		if is_same(sim.support,s): draw_line(left,right,Color.WHITE,2)
 		var label=colors.Effects.label(b.row)
+		if b.warning>0: label+=" %.1f초"%b.warning
 		if b.fx.has("4") and b.touch>=0: label+=" %.1f초"%maxf(0,b.touch+b.fx["4"].v-sim.now)
 		if b.fx.has("3") and b.vented: label+=" 사용됨"
 		if b.fx.has("2"): draw_line(left+Vector2.DOWN*5,right+Vector2.DOWN*5,Color("82eaff"),4)

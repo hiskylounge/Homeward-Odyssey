@@ -24,6 +24,7 @@ func resolve_ledge(s,hole):
 	if not air:
 		if not support: return false
 		if base>=y:
+			if base==y and ledge_field.tunnel(x) and ledge_field.overlaps(x,support): return true
 			support=null
 			y=base
 			angle=s.angle(x)
@@ -38,7 +39,7 @@ func resolve_ledge(s,hole):
 		return true
 	var target=height_after(now-flight_start)
 	if target>y:
-		var stop=ledge_field.ceiling(x,y)
+		var stop=minf(ledge_field.ceiling(x,y),ledge_field.roof(s,x,y))
 		if target<stop: return false
 		ceiling_hits+=1
 		y=stop
@@ -84,35 +85,44 @@ func move_interval(dt:float):
 	var s:=track.parts[part]
 	var dx:=drive_velocity(dt)+wind_velocity()*(1.0 if air else (0.2 if direction else 0.0))
 	if not air: dx=project_ground_velocity(dx,s)
+	if ledge_field: dx+=ledge_field.transport
 	var at:=clampf(x+dx*dt,0,finish_x)
 	var radius:=course.capsule_size.x*.5
 	# index() assigns open gaps to the strip on their left. Check both
 	# lips on retreat, including a return to the takeoff side in midair.
 	if dx>0 and part+1<track.parts.size():
 		var next:=track.parts[part+1]
-		if (s.rise>0 or s.gap>0) and y<next.start-0.00001 and x<next.left:
+		if (s.rise>0 or s.gap>0) and y<next.start-0.00001 and x<next.left and not (ledge_field and ledge_field.open_face(next.left,next.start,y)):
 			at=minf(at,maxf(x,next.left-radius))
 	elif dx<0:
-		if x>s.right and y<s.end-0.00001:
+		if x>s.right and y<s.end-0.00001 and not (ledge_field and ledge_field.open_face(s.right,s.end,y)):
 			at=maxf(at,minf(x,s.right+radius))
 		elif part>0:
 			var prev:=track.parts[part-1]
-			if (prev.rise<0 or prev.gap>0) and y<prev.end-0.00001:
+			if (prev.rise<0 or prev.gap>0) and y<prev.end-0.00001 and not (ledge_field and ledge_field.open_face(prev.right,prev.end,y)):
 				at=maxf(at,minf(x,prev.right+radius))
 	if ledge_field:
 		at=ledge_field.horizontal(x,y,at)
+		at=ledge_field.passage_limit(self,at)
 		# Prevent a rising slope from pressing the player into a low ceiling.
 		if not air and not support:
 			var next_strip=track.parts[track.index(at)]
 			if next_strip.height(at)>ledge_field.ceiling(at,y)+0.00001: at=x
 	vx=(at-x)/dt
 	if wall_hit(dt,vx,air): return
+	var lower=ledge_field and (air or support) and (x>s.right or ledge_field.below(s,x,y) or (support and ledge_field.tunnel(x)))
 	x=at
 	now+=dt
 	var old:=part
 	part=track.index(x)
 	s=track.parts[part]
 	var hole:=x>s.right
+	if lower and ledge_field.below(s,x,y): hole=true
+	if ledge_field and not air and not support and not hole and ledge_field.tunnel(x) and s.height(x)<=y:
+		var deck=ledge_field.floor_between(x,y,s.height(x))
+		if deck and ledge_field.blocks[deck.id].row.get("underpass",false):
+			stand_on(deck)
+			return
 	if ledge_field and resolve_ledge(s,hole): return
 	if not air:
 		var drop:=part!=old and track.parts[mini(old,part)].rise*dx<0
@@ -133,4 +143,5 @@ func move_interval(dt:float):
 		land(s)
 		vx=horizontal
 	elif hole and y<camera.base-108*zoom_out-course.avatar_height and y<minf(s.end,s.end+s.rise):
+		if ledge_field and ledge_field.floor_between(x,y,-INF): return
 		fail="CLIFF_FALL"

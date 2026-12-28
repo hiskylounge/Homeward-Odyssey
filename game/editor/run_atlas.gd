@@ -62,7 +62,16 @@ func draw(ui):
 		ui.draw_dashed_line(Vector2(AREA.position.x,cursor.y),Vector2(AREA.end.x,cursor.y),ui.S,1,8)
 		for block in ui.d.get("ledges",[]):
 			if ui.ledges.bounds(ui,block,AREA,true).grow(5).has_point(cursor):
-				ui.txt(786,988,"지형   "+ui.fx_panel.label(block),22,ui.W,1070)
+				var info=ui.fx_panel.label(block)
+				if block.get("underpass",false):
+					var side=ui.ledges.Field.side_exit(ui.model.track,block,ui.d.ledges)
+					var up=not side or block.get("effects",{}).get("up_exit",false)
+					info+="    /    "+("옆 + 위" if up else "옆길") if side else "    /    위 합류"
+					if up: info+="  %d px"%roundi(block.x+block.width-ui.ledges.Field.exit_x(block))
+				var fx=block.get("effects",{})
+				if fx.has("move"): info+="   이동 (%+d, %+d)"%[fx.move.dx,fx.move.dy]
+				if fx.has("blink"): info+="   표시 %s초 · 숨김 %s초"%[fx.blink.show,fx.blink.hide]
+				ui.txt(786,988,info,21,ui.W,1070)
 				break
 		ui.txt(108,988,"구간 %02d    ·    X %d    ·    높이 %+d px"%[1+floori(uv.x*ui.total/ui.span),uv.x*ui.total,lerpf(ui.high,ui.low,uv.y)],23,ui.A)
 	ui.txt(108,1040,"클릭  해당 높이로 이동     /     휠  확대·축소     /     드래그  지도 이동     /     민트 테두리  현재 편집 범위",23,ui.S)

@@ -128,7 +128,7 @@ func spawn_on_surface():
 		stand_on(top)
 		var s=track.parts[part]
 		camera.base=y-360*zoom_out
-		if x<=s.right: camera.base=maxf(camera.base,s.height(x))
+		if x<=s.right and not ledge_field.below(s,x,y): camera.base=maxf(camera.base,s.height(x))
 	update_gravity()
 
 func drive_velocity(dt:float) -> float:

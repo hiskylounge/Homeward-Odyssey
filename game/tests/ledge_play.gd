@@ -28,6 +28,22 @@ func run():
 	root.add_child(ui)
 	ui.set_physics_process(false)
 	for fast in [false,true]:
+		var pad=block(1000,700,240,50,true)
+		pad.effects={"0":{"v":0.5,"height":800}}
+		for side in [-1,1]:
+			var jump=start([pad],fast)
+			jump.x=1239 if side==1 else 1001
+			jump.y=700
+			jump.spawn_on_surface()
+			check(jump.press(),"low gravity launch")
+			for frame in 72: jump.step()
+			var summit=jump.y
+			var screen=(summit-jump.camera.base)/jump.zoom_out
+			check(absf(summit-1240)<0.1,"low gravity apex")
+			jump.steer(side)
+			for frame in 24: jump.step()
+			check(jump.course.gravity()==1500 and jump.y<summit-110,"exit gravity field")
+			check((jump.y-jump.camera.base)/jump.zoom_out<screen-65,"visible fall after exit")
 		var m=start([block(400,200,500,200)],fast)
 		m.steer(1)
 		for i in 60: m.step()

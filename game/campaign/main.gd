@@ -6,8 +6,10 @@ const Player = preload("res://core/map_player.gd")
 const Registry = preload("res://core/map_registry.gd")
 const Trial = preload("res://campaign/trial_registry.gd")
 const MAP_LINKS = "res://data/story/map_links.json"
+const PlayRecord=preload("res://campaign/play_record.gd")
 const EXPLORE=-1
 const PLANET_RUN={"key":"PLANET-RUN","mode":"RUN","label":"일반 행성 탐험"}
+var record=PlayRecord.new()
 var registry=Registry.new()
 var links_path=MAP_LINKS
 var trip
@@ -95,13 +97,59 @@ func title():
 		return
 	var exists=FileAccess.file_exists(trip.path)
 	if trip.restore():
-		option("이어하기     ·     "+trip.book[trip.state.node].title,show_scene)
+		option("이어하기     ·     "+trip.book[trip.state.node].title,resume_trip)
 		option("항해 일지",history.bind(0,true))
 	elif exists:
 		label("저장 파일을 읽을 수 없습니다. 새 게임을 시작하면 기존 기록을 덮어씁니다.",24,"ffc58a")
 	option("새 게임",confirm_new if exists else begin.bind("P01"))
-	if OS.is_debug_build(): option("개발용 진행 테스트",trials)
+	if OS.is_debug_build():
+		option("개발용 진행 테스트",trials)
+		option("플레이 기록    ·    회차별 보기",play_records.bind(title))
 	option("종료",func(): get_tree().quit())
+
+func play_records(back,selected=""):
+	if not OS.is_debug_build(): return
+	var files=PlayRecord.files()
+	var index=files.find(selected) if selected else 0
+	var caption="아직 기록이 없습니다. 본편이나 개발용 진행 테스트를 시작하면 회차별로 기록합니다."
+	if index<0:
+		caption="이 회차의 상세 기록을 찾을 수 없습니다. 다른 회차는 전체 기록에서 볼 수 있습니다."
+	elif files:
+		var mode="본편" if files[index].ends_with("_story.txt") else "개발용 진행 테스트"
+		caption="%s    ·    %s    ·    %d / %d회차    ·    최신순"%[mode,files[index],index+1,files.size()]
+	screen("HOMEWARD    /    PLAYTEST","플레이 기록",caption)
+	stack.position=Vector2(126,56)
+	stack.size=Vector2(1660,0)
+	stack.add_theme_constant_override("separation",10)
+	stack.get_child(1).add_theme_font_size_override("font_size",46)
+	stack.get_child(2).custom_minimum_size.y=48
+	if index<0 and files:
+		option("전체 기록 보기",play_records.bind(back))
+	elif files:
+		var text=RichTextLabel.new()
+		text.custom_minimum_size.y=485
+		text.selection_enabled=true
+		text.add_theme_font_override("normal_font",font)
+		text.add_theme_font_size_override("normal_font_size",25)
+		var report=FileAccess.get_file_as_string(PlayRecord.ROOT.path_join(files[index]))
+		var blocks=report.split("\n[#")
+		blocks.reverse()
+		for i in blocks.size()-1:
+			var heading=blocks[i].get_slice("\n",0)
+			text.push_color(Color("85dfda"))
+			text.add_text("[#"+heading)
+			text.pop()
+			text.add_text(blocks[i].substr(heading.length())+"\n")
+		if blocks.size()==1: text.add_text("기록을 읽을 수 없습니다.")
+		stack.add_child(text)
+		if index+1<files.size(): option("이전 회차",play_records.bind(back,files[index+1]))
+		if index>0: option("다음 회차",play_records.bind(back,files[index-1]))
+		option("기록 폴더 열기",func(): OS.shell_open(ProjectSettings.globalize_path(PlayRecord.ROOT)))
+	option("돌아가기",back)
+
+func resume_trip():
+	record.begin(trip,true)
+	show_scene()
 
 func confirm_new():
 	screen("HOMEWARD    /    ODYSSEY","새 항해","기존 본편 저장 기록을 덮어쓸까요?")
@@ -114,7 +162,7 @@ func trials():
 	screen("DEVELOPMENT    /    본편 저장과 분리","진행 테스트","구간 선택 시 시험 기록만 초기화됩니다. 조작 구간은 직접 플레이하거나 결과를 모의 처리할 수 있습니다.")
 	stack.add_theme_constant_override("separation",10)
 	stack.get_child(2).custom_minimum_size.y=94
-	if trip.restore(): option("시험 이어하기     ·     "+trip.book[trip.state.node].title,show_scene)
+	if trip.restore(): option("시험 이어하기     ·     "+trip.book[trip.state.node].title,resume_trip)
 	for row in [["P01","프롤로그부터 엔딩까지"],["A1-01","1막    고독한 우주"]]:
 		option(row[1],begin.bind(row[0]))
 	option("2막    동행 선택과 항해",equipment_trial)
@@ -145,7 +193,9 @@ func late_routes():
 
 func chapter_start(node,path):
 	if not trip.preview: return
-	if trip.chapter_start(node,path): show_scene()
+	if trip.chapter_start(node,path):
+		record.begin(trip)
+		show_scene()
 	else: label(trip.problem,26,"ffc58a")
 
 func route_trials():
@@ -157,11 +207,14 @@ func route_trials():
 	option("돌아가기",trials)
 
 func begin(id,flags={}):
-	if trip.start(id,flags): show_scene()
+	if trip.start(id,flags):
+		record.begin(trip)
+		show_scene()
 	else: label(trip.problem,26,"ffc58a")
 
 func show_scene(note="",offset=0,retry=false):
 	var state=trip.state
+	if record.warning: note+="  "+record.warning
 	if state.has("run") and state.node!="A2-01":
 		show_passage(note,offset)
 		return
@@ -215,11 +268,16 @@ func show_scene(note="",offset=0,retry=false):
 func history(offset,from_title=false):
 	var logbook=trip.state.log
 	screen("HOMEWARD    /    LOG","항해 기록","최근 선택부터 표시합니다." if logbook else "아직 기록된 선택이 없습니다.")
+	stack.position.y=70
+	stack.add_theme_constant_override("separation",10)
+	stack.get_child(2).custom_minimum_size.y=60
 	for i in range(offset,mini(offset+5,logbook.size())):
 		var row=logbook[-1-i]
 		label(row.node+"   ·   "+row.choice+("   /   "+row.result if row.result else ""),24,"d9dffa")
 	if offset+5<logbook.size(): option("이전 기록",history.bind(offset+5,from_title))
 	if offset>0: option("최근 기록",history.bind(offset-5,from_title))
+	if OS.is_debug_build():
+		option("플레이 기록",play_records.bind(history.bind(offset,from_title),PlayRecord.filename(trip.state)))
 	option("복귀",title if from_title else show_scene)
 
 func planet_trial():
@@ -240,9 +298,12 @@ func planet_samples():
 		option("%d%%    /    "%percent+("완주" if percent==100 else "실패"),finish_planet.bind(percent==100,float(percent),100.0))
 	option("돌아가기",planet_trial)
 
-func finish_planet(success,seconds,duration):
-	if trip.explore(success,seconds,duration): show_scene()
-	else: show_scene(trip.problem)
+func finish_planet(success,seconds,duration,details=""):
+	var before=record.capture(trip,EXPLORE)
+	var saved=trip.explore(success,seconds,duration)
+	if not details: details="진행도 모의 처리"
+	record.write(trip,before,"행성 탐험" if saved else "탐험 미반영",details if saved else trip.problem)
+	show_scene("" if saved else trip.problem)
 
 func choose(i):
 	if active: return
@@ -269,29 +330,33 @@ func choose(i):
 		return
 	launch_registered(i,opt)
 
+func map_error(i,message):
+	record.write(trip,record.capture(trip,i),"맵 실행 오류",message)
+	show_scene(message)
+
 func launch_registered(i,opt):
 	# Read at launch time so a newly registered link works without restarting F5.
 	var file=FileAccess.open(links_path,FileAccess.READ)
 	if not file:
-		show_scene("맵 연결 파일을 열 수 없습니다.  "+links_path)
+		map_error(i,"맵 연결 파일을 열 수 없습니다.  "+links_path)
 		return
 	var links=JSON.new()
 	if links.parse(file.get_as_text())!=OK:
-		show_scene("map_links.json  ·  %d행  ·  %s" % [links.get_error_line(),links.get_error_message()])
+		map_error(i,"map_links.json  ·  %d행  ·  %s" % [links.get_error_line(),links.get_error_message()])
 		return
 	if not links.data is Dictionary:
-		show_scene("map_links.json의 최상위 값은 JSON 객체여야 합니다.")
+		map_error(i,"map_links.json의 최상위 값은 JSON 객체여야 합니다.")
 		return
 	var id=links.data.get(opt.key,"")
 	if not id is String:
-		show_scene("map_links.json  ·  "+opt.key+"의 맵 ID는 문자열이어야 합니다.")
+		map_error(i,"map_links.json  ·  "+opt.key+"의 맵 ID는 문자열이어야 합니다.")
 		return
 	id=id.strip_edges()
 	if id=="":
 		if not opt.key in ["P-02","P-03"]:
 			launch(i,opt.mode+"_TRIAL",Trial.new(opt.get("fallback",{})))
 			return
-		show_scene("등록 맵 연결 대기    ·    "+opt.key+"    /    "+opt.mode+"    ·    현재 위치가 저장되었습니다.")
+		map_error(i,"등록 맵 연결 대기    ·    "+opt.key+"    /    "+opt.mode+"    ·    현재 위치가 저장되었습니다.")
 		return
 	launch(i,id,registry)
 
@@ -300,7 +365,7 @@ func launch(i,id,store):
 	if i==EXPLORE and not trip.can_explore(): return
 	var opt=PLANET_RUN if i==EXPLORE else trip.options()[i]
 	if id.get_slice("_",0)!=opt.mode or (store==registry and not Registry.valid_id(id)):
-		show_scene("맵 번호와 모드를 확인하세요.  "+id)
+		map_error(i,"맵 번호와 모드를 확인하세요.  "+id)
 		return
 	generation+=1
 	page.hide()
@@ -312,7 +377,9 @@ func launch(i,id,store):
 	if problem:
 		player.queue_free()
 		active=null
-		show_scene(problem)
+		map_error(i,problem)
+	else:
+		record.write(trip,{},"맵 시작",id+"  ·  "+opt.label)
 
 # TEMP: remove this handler after campaign flow testing.
 func _input(event):
@@ -325,35 +392,52 @@ func _input(event):
 		active.model.clock.result={"success":true}
 	else:
 		active.model.outcome="success"
+	active.set_meta("instant_clear",true)
 	active.back()
 
 func returned(result,player,id,origin,i):
 	if not is_instance_valid(player) or player!=active: return
 	active=null
+	var method="Enter 즉시 클리어" if player.has_meta("instant_clear") else "직접 플레이"
+	var details="맵  "+id+" · "+method
+	if typeof(result.get("seconds")) in [TYPE_FLOAT,TYPE_INT]: details+=" · %.2f초"%result.seconds
+	if not result.get("aborted",false):
+		details+=" · 성공" if result.get("success",false) else " · 실패"
+	if result.get("reason","") not in ["","success"]: details+=" · "+str(result.reason)
 	player.queue_free()
 	if result.get("map_id")!=id or origin!=trip.state.node or not result.get("success") is bool or not result.get("aborted") is bool:
+		record.write(trip,{},"결과 불일치",details)
 		show_scene.call_deferred("요청과 결과가 달라 진행을 보류했습니다.")
 	elif result.aborted:
-		show_scene.call_deferred("플레이 중단   ·   기록은 바뀌지 않았습니다.")
+		record.write(trip,record.capture(trip,i),"Esc 중단",details)
+		show_scene.call_deferred("플레이 중단   ·   진행 상태를 유지합니다.")
 	elif i==EXPLORE:
 		if player.model.clock.result.is_empty() or typeof(result.get("seconds")) not in [TYPE_FLOAT,TYPE_INT]:
+			record.write(trip,record.capture(trip,i),"탐험 결과 오류",details)
 			show_scene.call_deferred("탐험 결과를 확인할 수 없습니다.")
 		else:
-			finish_planet.call_deferred(result.success,result.seconds,player.d.duration)
+			finish_planet.call_deferred(result.success,result.seconds,player.d.duration,details)
 	else:
-		apply_choice.call_deferred(i,result.success)
+		apply_choice.call_deferred(i,result.success,details)
 
-func apply_choice(i,success=true):
+func apply_choice(i,success=true,details=""):
+	var before=record.capture(trip,i)
+	if before and not details and trip.options()[i].mode:
+		details="성공 모의 처리" if success else "실패 모의 처리"
 	if not success and (trip.state.node.begins_with("A1-") or trip.state.node in ["P02","P03-RUN"]):
+		record.write(trip,before,"실패 · 재도전",details)
 		show_scene("이 구간의 처음부터 다시 도전할 수 있습니다.",0,true)
 		return
 	if not success and not trip.state.has("run") and not trip.options()[i].has("port"):
+		record.write(trip,before,"실패 · 미확정",details)
 		show_scene("플레이 실패   ·   결과 미확정")
 		return
 	var origin=trip.state.node
 	if not trip.resolve(origin,i,success):
+		record.write(trip,before,"진행 보류",trip.problem)
 		show_scene(trip.problem)
 		return
+	record.write(trip,before,"맵 결과" if details else "선택",details)
 	if origin=="P03-FOUND":
 		look_up()
 	else:
@@ -427,6 +511,8 @@ func show_passage(note,offset):
 	if trip.can_explore():
 		var resource=trip.voyage.policy.exploration.resources[int(s.planet)]
 		option("행성 탐험    /    RUN    ·    자원 %s    ·    최대 +%d    ·    1회"%[resource.name,resource.rewards[-1]],choose.bind(EXPLORE))
+	if OS.is_debug_build() and (s.node=="SUMMARY" or s.node.begins_with("END-")):
+		option("이번 회차 플레이 기록    ·    #%04d"%record.number,play_records.bind(show_scene,PlayRecord.filename(s)))
 	option("우주선 상태 및 항해 일지",status)
 	option("타이틀",title)
 

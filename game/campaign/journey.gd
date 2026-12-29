@@ -1,4 +1,5 @@
 extends RefCounted
+const PlayRecord = preload("res://campaign/play_record.gd")
 const Story = preload("res://campaign/story.gd")
 const Voyage = preload("res://campaign/voyage.gd")
 const Storage = preload("res://editor/catalog.gd")
@@ -39,6 +40,7 @@ func restore():
 	if saved.has("run"):
 		if not arc.upgrade_trip(saved) or not arc.valid(saved): return false
 	elif not voyage.valid_checkpoint(saved,book): return false
+	PlayRecord.identify(saved)
 	state = saved
 	return true
 
@@ -63,6 +65,7 @@ func commit(next):
 	if not next.has("run") and voyage.routes.has(next.node):
 		problem = voyage.prepare(next,next.node)
 		if problem: return false
+	PlayRecord.identify(next)
 	if not Storage.store(path,next):
 		problem = "저장 실패   ·   진행 상태를 유지합니다."
 		return false

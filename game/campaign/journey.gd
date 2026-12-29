@@ -2,6 +2,7 @@ extends RefCounted
 const Story = preload("res://campaign/story.gd")
 const Voyage = preload("res://campaign/voyage.gd")
 const Storage = preload("res://editor/catalog.gd")
+var arc=preload("res://campaign/passage.gd").new()
 var source = Story.new()
 var voyage = Voyage.new()
 var book
@@ -15,6 +16,7 @@ func _init(testing=false):
 	path = "user://campaign/preview.json" if preview else "user://campaign/story.json"
 	book = source.build(preview)
 	voyage.populate(source,book,preview)
+	if not source.error: arc.setup(source,book,voyage)
 	if not source.validate(book): problem = source.error
 
 # The original development save only contained Act IV sub-events.
@@ -32,7 +34,11 @@ func restore():
 	if not saved.get("flags") is Dictionary or not saved.get("log") is Array or not saved.get("ports") is Array or not saved.get("visited") is Array: return false
 	if not saved.get("message") is String: return false
 	if not saved.has("route"): migrate(saved)
-	if not book.has(saved.node) or not voyage.valid_checkpoint(saved,book): return false
+	if not book.has(saved.node): return false
+	if not saved.has("run") and not preview and saved.node.begins_with("A2-"): arc.initialize(saved)
+	if saved.has("run"):
+		if not arc.valid(saved): return false
+	elif not voyage.valid_checkpoint(saved,book): return false
 	state = saved
 	return true
 
@@ -40,9 +46,21 @@ func start(node="P01",flags={}):
 	if source.error or not book.has(node) or (not preview and (node!="P01" or not flags.is_empty())): return false
 	return commit({"version":1,"preview":preview,"node":node,"flags":flags.duplicate(),"log":[],"visited":[],"ports":[],"route":book[node].get("route",""),"message":""})
 
+func chapter_start(node,branch):
+	if not preview or node not in ["A3-01","A4-01","A4-11"] or branch not in ["A","B","C"]: return false
+	var future={"version":1,"preview":true,"node":node,"message":"","log":[],"route":"","visited":[],"ports":[],
+		"fuel":arc.cfg.capacity,"flags":{"compass":true,"initial_system":"compass","machine_coords":true,
+		"joined":branch!="C","together":branch!="C" and node!="A4-11","core_serial_recorded":branch=="C",
+		"solar_coords":branch=="A" and node=="A4-11"}}
+	arc.initialize(future)
+	future.run.act=3 if node=="A3-01" else 4
+	if node=="A4-11": future.run.path=branch
+	return commit(future)
+
 func commit(next):
 	problem = ""
-	if voyage.routes.has(next.node):
+	if next.node=="A2-01": arc.initialize(next)
+	if not next.has("run") and voyage.routes.has(next.node):
 		problem = voyage.prepare(next,next.node)
 		if problem: return false
 	if not Storage.store(path,next):
@@ -52,11 +70,12 @@ func commit(next):
 	return true
 
 func options():
+	if state.has("run"): return arc.options(state)
 	# Only standalone previews without a prologue need a manual compass setting.
 	if preview and state.node=="A2-04" and state.flags.has("initial_system"):
 		return [{"label":"항해를 시작한다","target":"NAV_ACT2","key":"","mode":"","flags":{}}]
 	if not voyage.routes.has(state.node):
-		return voyage.available(book[state.node],state.flags)
+		return voyage.available(book[state.node],state.flags).filter(func(o):return not o.get("full_only",false))
 	var list=[]
 	for id in state.ports:
 		var opt={"label":book[id].title,"target":id,"key":"","mode":"","flags":{}}
@@ -77,6 +96,10 @@ func resolve(origin,index,success=true):
 	if opt.get("blocked",false):
 		problem="연료가 부족합니다."
 		return false
+	if state.has("run"):
+		var step=state.duplicate(true)
+		arc.resolve(step,index,success)
+		return commit(step)
 	if not success and (not opt.has("port") or voyage.policy.get("count_failure")!=true):
 		problem="플레이 실패   ·   결과 미확정"
 		return false
@@ -113,7 +136,7 @@ func resolve(origin,index,success=true):
 
 # One optional run per arrival, independent of the story node and its choices.
 func can_explore():
-	return state.has("planet") and state.has("fuel")
+	return state.has("planet") and state.has("fuel") and (not state.has("run") or state.run.ending=="")
 
 func explore(success,seconds,duration):
 	if not can_explore(): return false
@@ -129,10 +152,13 @@ func explore(success,seconds,duration):
 	var reward=int(resource.rewards[band])
 	var next=state.duplicate(true)
 	next.erase("planet")
+	if next.has("run"): next.run.visits+=1
 	next.fuel=mini(state.fuel+reward,voyage.policy.fuel_trial.capacity)
 	var gain=next.fuel-state.fuel
 	var summary="자원 %s   ·   %d%%   ·   연료 +%d" % [resource.name,progress,gain]
 	if gain<reward: summary+="   (저장 한도 초과 %d)" % [reward-gain]
 	next.message="탐험 결과   ·   "+summary
 	next.log.append({"node":state.node,"key":"PLANET-RUN","choice":"일반 행성 탐험","success":success,"result":summary,"progress":progress,"gain":gain})
+	if next.has("run") and arc.cfg.legs.has(next.node) and arc.options(next).all(func(o):return o.blocked):
+		arc.lose(next,summary+"  ·  출발 가능한 항로가 없다.")
 	return commit(next)

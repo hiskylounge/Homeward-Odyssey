@@ -60,6 +60,7 @@ func run():
 		p.model.x=p.total-1
 		p.model.clock.elapsed=0
 		p._physics_process(1.0/60)
+		if p.exiting: p._physics_process(6.0)
 		await process_frame
 		await process_frame
 		check(ui.trip.state.node=="P03" and ui.active==null,"RUN finish")
@@ -153,6 +154,7 @@ func run():
 		ui.active.freeze=0
 		ui.active.model.t=ui.active.model.target
 		ui.active._physics_process(1.0/60)
+		if ui.active and ui.active.exiting: ui.active._physics_process(6.0)
 		await process_frame
 		await process_frame
 		check(ui.trip.state.node=="A4-03" and not ui.active,"flight survival")
@@ -201,6 +203,7 @@ func run():
 	ui.active.model.x=ui.active.total-1
 	ui.active.model.clock.elapsed=0
 	ui.active._physics_process(1.0/60)
+	if ui.active and ui.active.exiting: ui.active._physics_process(6.0)
 	await process_frame
 	await process_frame
 	check(ui.trip.state.fuel==fuel+3 and not ui.trip.can_explore(),"finish line pays complete reward")

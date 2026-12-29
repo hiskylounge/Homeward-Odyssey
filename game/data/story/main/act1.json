@@ -11,7 +11,7 @@
         "mode": "FLAPPY",
         "fallback": {
           "template": 2,
-          "seconds": 16
+          "seconds": 15
         },
         "hint": "Space를 누를 때마다 기체가 상승한다."
       }
@@ -29,7 +29,7 @@
         "mode": "RUN",
         "fallback": {
           "template": 2,
-          "seconds": 20
+          "seconds": 15
         }
       }
     ]
@@ -46,7 +46,7 @@
         "mode": "FLAPPY",
         "fallback": {
           "template": 4,
-          "seconds": 17
+          "seconds": 15
         }
       }
     ]
@@ -85,7 +85,7 @@
         "mode": "FLAPPY",
         "fallback": {
           "template": 2,
-          "seconds": 18,
+          "seconds": 15,
           "invert": true
         }
       }
@@ -103,7 +103,7 @@
         "mode": "FLAPPY",
         "fallback": {
           "template": 3,
-          "seconds": 20
+          "seconds": 15
         }
       }
     ]
@@ -120,7 +120,7 @@
         "mode": "RUN",
         "fallback": {
           "template": 3,
-          "seconds": 22
+          "seconds": 15
         }
       }
     ]
@@ -149,7 +149,7 @@
         "mode": "FLAPPY",
         "fallback": {
           "template": 3,
-          "seconds": 19,
+          "seconds": 15,
           "invert": true
         }
       }
@@ -168,7 +168,7 @@
         "mode": "FLAPPY",
         "fallback": {
           "template": 4,
-          "seconds": 20,
+          "seconds": 15,
           "invert": true
         }
       }
@@ -186,7 +186,7 @@
         "mode": "FLAPPY",
         "fallback": {
           "template": 5,
-          "seconds": 22
+          "seconds": 15
         }
       }
     ]

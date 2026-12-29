@@ -1,0 +1,155 @@
+{
+  "A5-01": {
+    "title": "아는 별들",
+    "body": "고리가 있는 행성, 붉은 행성. 손가락으로 하나씩 짚으며 아이에게 알려 주던 이름들이다.\n회중시계 안의 사진을 들여다본다. 내 기억 속의 집과 눈앞의 별이 마침내 겹친다.",
+    "icon": "watch",
+    "options": [
+      {
+        "label": "지구를 향해 기수를 돌린다",
+        "target": "A5-02"
+      }
+    ]
+  },
+  "A5-02": {
+    "title": "귀환",
+    "body": "바다가 보인다. 이렇게 가까워질 때까지 돌아갈 몸과 돌아가고 싶은 마음이 다를 수 있다는 걸 몰랐다.\n지금부터의 선택은 온전히 내 것이다.",
+    "icon": "planet",
+    "options": [
+      {
+        "label": "지구로 향한다",
+        "target": "END-normal"
+      }
+    ]
+  },
+  "END-normal": {
+    "title": "노멀  /  귀로",
+    "body": "푸른 지구를 향해 우주선이 천천히 내려간다. 회중시계 속 세 사람에게 작은 목소리로 인사를 건넨다.\n“다녀왔어.”",
+    "icon": "watch",
+    "options": [
+      {
+        "label": "이번 항해를 돌아본다",
+        "target": "SUMMARY"
+      }
+    ]
+  },
+  "END-true": {
+    "title": "진  /  약속",
+    "body": "마지막 공명 신호가 끊어졌다. 땅을 딛고, 사진을 쥔 채 먼 하늘을 올려다본다.\n“이번에는 내가 지킬게.”",
+    "icon": "watch",
+    "options": [
+      {
+        "label": "이번 항해를 돌아본다",
+        "target": "SUMMARY"
+      }
+    ]
+  },
+  "END-dark": {
+    "title": "다크  /  길잡이",
+    "body": "지구의 밤을 따라 도시의 불빛이 하나둘 켜진다. 내 항적을 따라온 수많은 포식체가 별빛을 가린다.\n나는 그들에게 길을 열어 주었다.",
+    "icon": "swarm",
+    "options": [
+      {
+        "label": "이번 항해를 돌아본다",
+        "target": "SUMMARY"
+      }
+    ]
+  },
+  "END-exp": {
+    "title": "히든  /  실험체",
+    "body": "응답한 식별값이 내 몸과 일치했다. 회수선의 팔이 기체를 감싸고 지구가 멀어진다.\n잠금음 너머로 들려오는 목소리. “표본을 확보했다.”",
+    "icon": "cell",
+    "options": [
+      {
+        "label": "이번 항해를 돌아본다",
+        "target": "SUMMARY"
+      }
+    ]
+  },
+  "END-machine": {
+    "title": "히든  /  기계 인간",
+    "body": "태양계의 위치를 확인한 뒤 약속대로 기계 행성에 돌아왔다. 금속 손가락이 내 뜻대로 움직인다.\n“이제, 내 여행을 시작할 시간이야.”",
+    "icon": "city",
+    "options": [
+      {
+        "label": "이번 항해를 돌아본다",
+        "target": "SUMMARY"
+      }
+    ]
+  },
+  "END-rock": {
+    "title": "히든  /  비생체 정착",
+    "body": "지구를 눈에 담은 뒤, 약속대로 그 배로 성역에 돌아왔다. 돌과 돌 사이에 내 자리가 하나 비어 있었다.\n“이제, 내 여행을 시작할 시간이야.”",
+    "icon": "signal",
+    "options": [
+      {
+        "label": "이번 항해를 돌아본다",
+        "target": "SUMMARY"
+      }
+    ]
+  },
+  "END-bad": {
+    "title": "배드  /  끊긴 항적",
+    "body": "마지막으로 보낸 신호는 돌아오지 않았다.\n항해 일지의 다음 페이지는 비어 있다.",
+    "icon": "ship",
+    "options": [
+      {
+        "label": "이번 항해를 돌아본다",
+        "target": "SUMMARY"
+      }
+    ]
+  },
+  "SUMMARY": {
+    "title": "항해 결산",
+    "body": "",
+    "icon": "ship",
+    "options": []
+  },
+  "CROSS": {
+    "title": "항해 중",
+    "body": "",
+    "icon": "fleet",
+    "options": []
+  },
+  "LEG2": {
+    "title": "낯선 문명",
+    "body": "",
+    "icon": "orbit",
+    "options": []
+  },
+  "LEG31": {
+    "title": "생명의 흔적",
+    "body": "",
+    "icon": "orbit",
+    "options": []
+  },
+  "LEG32": {
+    "title": "기계 행성으로",
+    "body": "",
+    "icon": "orbit",
+    "options": []
+  },
+  "LEG41": {
+    "title": "탈출하는 함대",
+    "body": "",
+    "icon": "orbit",
+    "options": []
+  },
+  "LEG42": {
+    "title": "기계 행성 외곽",
+    "body": "",
+    "icon": "orbit",
+    "options": []
+  },
+  "LEG43": {
+    "title": "귀환 항로",
+    "body": "",
+    "icon": "orbit",
+    "options": []
+  },
+  "CONTACT": {
+    "title": "구조 채널",
+    "body": "낯선 송신기가 표본에 남은 파형과 일치하는 식별값을 요청한다.",
+    "icon": "signal",
+    "options": []
+  }
+}

@@ -1,4 +1,5 @@
 extends Node
+const Outline=preload("res://campaign/outline.gd")
 const ChapterView = preload("res://campaign/chapter_view.gd")
 const Journey = preload("res://campaign/journey.gd")
 const Player = preload("res://core/map_player.gd")
@@ -95,6 +96,7 @@ func title():
 	var exists=FileAccess.file_exists(trip.path)
 	if trip.restore():
 		option("이어하기     ·     "+trip.book[trip.state.node].title,show_scene)
+		option("항해 일지",history.bind(0,true))
 	elif exists:
 		label("저장 파일을 읽을 수 없습니다. 새 게임을 시작하면 기존 기록을 덮어씁니다.",24,"ffc58a")
 	option("새 게임",confirm_new if exists else begin.bind("P01"))
@@ -109,13 +111,42 @@ func confirm_new():
 func trials():
 	if not OS.is_debug_build(): return
 	trip=Journey.new(true)
-	screen("DEVELOPMENT    /    본편 저장과 분리","진행 테스트","시험 맵과 결과 모의 처리를 사용할 수 있습니다. 구간을 선택하면 시험 기록만 초기화됩니다.\n4막은 자유 여행 ①과 ②를 이어서 확인할 수 있습니다.")
+	screen("DEVELOPMENT    /    본편 저장과 분리","진행 테스트","구간 선택 시 시험 기록만 초기화됩니다. 조작 구간은 직접 플레이하거나 결과를 모의 처리할 수 있습니다.")
 	stack.add_theme_constant_override("separation",10)
 	stack.get_child(2).custom_minimum_size.y=94
 	if trip.restore(): option("시험 이어하기     ·     "+trip.book[trip.state.node].title,show_scene)
-	for row in [["P01","프롤로그부터 2막까지"],["A1-01","1막    고독한 우주"],["A2-03","2막    동료 선택 → 나침반 항해"],["A3-05","3막    조사와 합류"],["NAV","4막    자유 여행 ① · ②"],["A4-08J-R","4막    연속 탈출"]]:
-		option(row[1],route_trials if row[0]=="NAV" else begin.bind(row[0]))
+	for row in [["P01","프롤로그부터 엔딩까지"],["A1-01","1막    고독한 우주"]]:
+		option(row[1],begin.bind(row[0]))
+	option("2막    동행 선택과 항해",equipment_trial)
+	option("3막    자유 여행 ① · 조사 · 자유 여행 ②",later_trial.bind("A3-01"))
+	option("4막    자유 여행 ① · ② · ③",later_trial.bind("A4-01"))
+	option("4막    귀환 항로별 확인",late_routes)
 	option("타이틀",title)
+
+func equipment_trial():
+	screen("TEST    /    2막","처음 발견한 장치","프롤로그에서 얻은 장치 한 개를 선택합니다. 이후에는 본편과 같은 규칙을 따릅니다.")
+	for i in trip.arc.cfg.gear.size():
+		var gear=trip.arc.cfg.gear[i]
+		option(trip.arc.cfg.gear_names[i],begin.bind("A2-01",{gear:true,"initial_system":gear}))
+	option("돌아가기",trials)
+
+func later_trial(node):
+	screen("TEST    /    자유 여행","동행 상태","나침반과 연료 5개로 시작합니다. 이전 막의 사건 기록과 성향 점수는 비어 있습니다.")
+	option("동행 중",chapter_start.bind(node,"A"))
+	option("미합류",chapter_start.bind(node,"C"))
+	option("돌아가기",trials)
+
+func late_routes():
+	screen("TEST    /    4막 ③","귀환 항로","군체 통과 직후부터 시작합니다. 나침반과 연료 5개가 있으며 이전 막의 사건 기록은 없습니다.")
+	option("A    동료의 도움으로 좌표 확보    ·    3회",chapter_start.bind("A4-11","A"))
+	option("B    동행 후 혼자 탈출    ·    4회",chapter_start.bind("A4-11","B"))
+	option("C    처음부터 단독 항해    ·    4회",chapter_start.bind("A4-11","C"))
+	option("돌아가기",trials)
+
+func chapter_start(node,path):
+	if not trip.preview: return
+	if trip.chapter_start(node,path): show_scene()
+	else: label(trip.problem,26,"ffc58a")
 
 func route_trials():
 	screen("DEVELOPMENT    /    4막","자유 여행","동행 여부에 따라 두 번째 항로에서 사건 선택지가 달라집니다.")
@@ -131,6 +162,9 @@ func begin(id,flags={}):
 
 func show_scene(note="",offset=0,retry=false):
 	var state=trip.state
+	if state.has("run") and state.node!="A2-01":
+		show_passage(note,offset)
+		return
 	var scene=trip.book[state.node]
 	var tag=("TEST    /    " if trip.preview else "")+"HOMEWARD    /    "+state.node
 	if trip.voyage.routes.has(state.node):
@@ -138,6 +172,7 @@ func show_scene(note="",offset=0,retry=false):
 		if state.flags.has("joined"): tag+="    ·    동행 중" if state.flags.joined else "    ·    미합류"
 	if state.has("fuel"): tag+="    ·    연료 %d / %d"%[state.fuel,trip.voyage.policy.fuel_trial.capacity]
 	var body=scene.body
+	if state.node in ["P02","P03-RUN"]: body+="\n이동  ← → 또는 A D      /      점프  Space      /      공중에서 한 번 더 누르면 이단 점프"
 	if state.flags.get("stabilizer",false): body=scene.get("stable",body)
 	if scene.has("view"):
 		var chapter="2막    /    만남" if state.node=="A2-01" else "1막    /    고독한 우주      ·      %s / 13"%state.node.right(2)
@@ -177,15 +212,15 @@ func show_scene(note="",offset=0,retry=false):
 	option("항해 기록",history.bind(0))
 	option("타이틀",title)
 
-func history(offset):
+func history(offset,from_title=false):
 	var logbook=trip.state.log
 	screen("HOMEWARD    /    LOG","항해 기록","최근 선택부터 표시합니다." if logbook else "아직 기록된 선택이 없습니다.")
 	for i in range(offset,mini(offset+5,logbook.size())):
 		var row=logbook[-1-i]
 		label(row.node+"   ·   "+row.choice+("   /   "+row.result if row.result else ""),24,"d9dffa")
-	if offset+5<logbook.size(): option("이전 기록",history.bind(offset+5))
-	if offset>0: option("최근 기록",history.bind(offset-5))
-	option("복귀",show_scene)
+	if offset+5<logbook.size(): option("이전 기록",history.bind(offset+5,from_title))
+	if offset>0: option("최근 기록",history.bind(offset-5,from_title))
+	option("복귀",title if from_title else show_scene)
 
 func planet_trial():
 	var planet=trip.voyage.policy.exploration.resources[int(trip.state.planet)]
@@ -253,8 +288,8 @@ func launch_registered(i,opt):
 		return
 	id=id.strip_edges()
 	if id=="":
-		if opt.has("fallback") and OS.is_debug_build():
-			launch(i,opt.mode+"_TRIAL",Trial.new(opt.fallback))
+		if not opt.key in ["P-02","P-03"]:
+			launch(i,opt.mode+"_TRIAL",Trial.new(opt.get("fallback",{})))
 			return
 		show_scene("등록 맵 연결 대기    ·    "+opt.key+"    /    "+opt.mode+"    ·    현재 위치가 저장되었습니다.")
 		return
@@ -299,7 +334,7 @@ func apply_choice(i,success=true):
 	if not success and (trip.state.node.begins_with("A1-") or trip.state.node in ["P02","P03-RUN"]):
 		show_scene("이 구간의 처음부터 다시 도전할 수 있습니다.",0,true)
 		return
-	if not success and not trip.options()[i].has("port"):
+	if not success and not trip.state.has("run") and not trip.options()[i].has("port"):
 		show_scene("플레이 실패   ·   결과 미확정")
 		return
 	var origin=trip.state.node
@@ -338,3 +373,62 @@ func draw_horizon(canvas):
 	canvas.draw_colored_polygon(PackedVector2Array([Vector2(0,582),Vector2(360,620),Vector2(740,655),Vector2(1260,574),Vector2(1580,604),Vector2(1920,555),Vector2(1920,1080),Vector2(0,1080)]),Color("563e70"))
 	canvas.draw_colored_polygon(PackedVector2Array([Vector2(0,658),Vector2(290,696),Vector2(595,793),Vector2(1180,708),Vector2(1450,718),Vector2(1920,851),Vector2(1920,1080),Vector2(0,1080)]),Color("392b56"))
 	canvas.draw_colored_polygon(PackedVector2Array([Vector2(0,925),Vector2(300,842),Vector2(650,880),Vector2(900,960),Vector2(1420,885),Vector2(1920,800),Vector2(1920,1080),Vector2(0,1080)]),Color("231c3c"))
+
+func show_passage(note,offset):
+	var s=trip.state
+	var r=s.run
+	var scene=trip.arc.present(s)
+	var tag=("TEST    /    " if trip.preview else "")+["","","2막   만남","3막   의문과 불안","4막   진실과 갈등","5막   귀환"][int(r.act)]
+	if s.has("fuel"):
+		tag+="      ·      연료 %d / %d      ·      항해 %d회"%[s.fuel,trip.arc.cfg.capacity,r.jumps]
+		tag+="      ·      동행 중" if s.flags.together else "      ·      단독"
+	if trip.arc.cfg.legs.has(s.node): tag+="      ·      "+trip.book[s.node].title
+	if s.node=="SUMMARY": tag="HOMEWARD    /    항해 결산"
+	elif s.node.begins_with("END-"): tag="HOMEWARD    /    에필로그"
+	screen(tag,scene.title,scene.body)
+	stack.position=Vector2(126,72)
+	stack.size=Vector2(1220,1000)
+	stack.add_theme_constant_override("separation",12)
+	stack.get_child(1).add_theme_font_size_override("font_size",49)
+	stack.get_child(2).custom_minimum_size.y=100
+	page.add_child(Outline.new(scene.icon))
+	if s.message and s.node!="SUMMARY": label(s.message,24,"ffcf93")
+	if note: label(note,24,"ffcf93")
+	if s.node=="SUMMARY":
+		option("새로운 여행",trials if trip.preview else confirm_new)
+	var opts=trip.options()
+	var help=[]
+	if opts.any(func(o):return o.mode=="RUN") or trip.can_explore(): help.append("RUN   점프 두 번 가능")
+	if opts.any(func(o):return o.mode=="FLAPPY"): help.append("FLAPPY   상승")
+	if opts.any(func(o):return o.mode=="SHOOTING"): help.append("SHOOTING   상승과 발사")
+	if help: label("Space    /    "+"      ·      ".join(help),22,"a7dedb")
+	var end=mini(offset+4,opts.size())
+	for i in range(offset,end):
+		var o=opts[i]
+		var caption=o.label
+		if o.has("hint"): caption+="   ·   "+o.hint
+		if o.mode: caption+="    /    "+o.mode
+		option(caption,choose.bind(i),o.get("blocked",false))
+	if opts.size()>4: option("다른 선택지",show_scene.bind("",end%opts.size()))
+	if trip.can_explore():
+		var resource=trip.voyage.policy.exploration.resources[int(s.planet)]
+		option("행성 탐험    /    RUN    ·    자원 %s    ·    최대 +%d    ·    1회"%[resource.name,resource.rewards[-1]],choose.bind(EXPLORE))
+	option("우주선 상태 및 항해 일지",status)
+	option("타이틀",title)
+
+func status():
+	var s=trip.state
+	var r=s.run
+	var systems=[]
+	for i in trip.arc.cfg.gear.size():
+		var k=trip.arc.cfg.gear[i]
+		if s.flags.get(k,false): systems.append(trip.arc.cfg.gear_names[i])
+		if r.locked.has(k): systems.append(trip.arc.cfg.gear_names[i]+" (해체)")
+	screen("HOMEWARD    /    LOG","이번 항해",trip.arc.summary(s))
+	label("장치    ·    "+("없음" if not systems else "   /   ".join(systems)),28,"ffcf93")
+	label("주요 성향    ·    "+("  /  ".join(trip.arc.events.leaders(r)) if r.recent else "형성 중"),27,"a7dedb")
+	if r.plan: label("약속    ·    "+{"exp":"회수선 접선","machine":"기계 신체 전환","rock":"성역 정착"}[r.plan],26,"c2c8e3")
+	if trip.preview:
+		label(str(r.traits)+"\n"+str(r.marks.keys()),21,"c2c8e3")
+	option("항해 일지",history.bind(0))
+	option("돌아가기",show_scene)

@@ -28,7 +28,7 @@ func load_section(folder, files):
 	return data
 
 func build(preview):
-	var book = load_section("main",["prologue","act1","act2","act3","act4"])
+	var book = load_section("main",["prologue","act1","act2","act3","act4","act5"])
 	for id in book:
 		var scene = book[id]
 		if not scene.get("options") is Array:

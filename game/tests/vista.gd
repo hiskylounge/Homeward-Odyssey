@@ -134,11 +134,14 @@ func run():
 	var old=ui.page.get_child(0)
 	var palette=old.accent
 	var endpoints=old.routes
+	var visible=[old.buttons[0].text,old.buttons[0].detail.text,old.target(0),old.guidance]
+	check(old.buttons.size()==1 and not t.options()[0].has("cost"),"one unpriced route")
 	s.run.offers[0].cost=3
 	s.run.offers[0].event="2막-S06"
 	ui.show_scene()
 	var art=ui.page.get_child(0)
 	check(art.accent==palette and art.routes==endpoints and art.index==0,"unknown route")
+	check(visible==[art.buttons[0].text,art.buttons[0].detail.text,art.target(0),art.guidance],"hidden cost has no effect on chart")
 	ui.apply_choice(0)
 	ui.finish_departure()
 	await shot("loss")

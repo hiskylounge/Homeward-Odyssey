@@ -15,10 +15,6 @@ var globe
 var crew=false
 var action=""
 var reward=0
-var selected=0
-var routes=[]
-var fuel=0
-var capacity=5
 var resource=-1
 var hostile=false
 var serial=0
@@ -26,7 +22,6 @@ var ending=""
 var flight=""
 var terrain=""
 var fast=false
-var launch_slot=0
 var map_intro=false
 var scene_id=""
 var device=0
@@ -51,7 +46,6 @@ func _init(style,s={},motion=""):
 	if motion=="result" and not s.log.is_empty(): outcome=1 if s.log[-1].success else -1
 	serial=int(r.get("jumps",0))
 	crew=s.get("flags",{}).get("together",false)
-	fuel=int(s.get("fuel",0))
 	resource=int(s.get("planet",-1))
 	ending=r.get("ending","")
 	flight=r.get("mode","")
@@ -107,9 +101,12 @@ func _process(delta):
 	queue_redraw()
 
 func make_globe():
+	return globe_texture(index,accent)
+
+func globe_texture(world,tint):
 	if DisplayServer.get_name()=="headless" or kind=="cross" or ending=="bad": return null
 	var noise=FastNoiseLite.new()
-	noise.seed=117+index
+	noise.seed=117+world
 	noise.frequency=0.029
 	noise.fractal_octaves=4
 	var img=Image.create(160,160,false,Image.FORMAT_RGBA8)
@@ -124,14 +121,14 @@ func make_globe():
 			var b=atan2(u,z)*66
 			var h=noise.get_noise_2d(b,a)
 			var cloud=noise.get_noise_2d(b+331,a*2.8+h*18)
-			var base=accent.darkened(0.28) if h<0 else accent.lightened(0.18)
+			var base=tint.darkened(0.28) if h<0 else tint.lightened(0.18)
 			if kind=="home" or ending in ["normal","true"]:
 				base=Color("398add") if h<0.06 else Color("76c69c")
 			if cloud>0.21 or abs(v)>0.92: base=base.lerp(ICE,0.72)
 			var lit=clampf(-u*0.6-v*0.72+z*0.26,0,1)
 			var c=INK.lerp(base,0.06+floor(lit*10)*0.094)
 			if lit==0 and h>0 and cloud>0.29 and (x*7+y*13)%9==0: c=GOLD
-			c=c.lerp(accent,pow(1-z,3)*0.85)
+			c=c.lerp(tint,pow(1-z,3)*0.85)
 			img.set_pixel(x,y,c)
 	return ImageTexture.create_from_image(img)
 
@@ -319,42 +316,6 @@ func surface():
 		for i in reward:
 			beam(p+Vector2(-27-i*12,13+sin(age*5+i)*4),GOLD,3)
 
-func target(i):
-	return Vector2(152,98 if i==0 else 137)
-
-func track(button,i):
-	routes.append(button.disabled)
-	button.mouse_entered.connect(highlight.bind(i))
-	button.focus_entered.connect(highlight.bind(i))
-	if button.has_focus(): selected=i
-
-func highlight(i):
-	selected=i
-
-func navigation():
-	planet(Vector2(41,139),62,false)
-	var p=Vector2(87,112+sin(age*1.7)*2)
-	if action=="return":
-		p=Vector2(32,168).lerp(p,smoothstep(0,1.5,age))
-		for j in reward: beam(p+Vector2(-12-j*6,6),GOLD,1.7)
-	for i in routes.size():
-		var end=target(i)
-		var c=RED if routes[i] else MINT if selected==i else ICE
-		for j in 14:
-			var t=fposmod(j/14.0+age*0.14,1)
-			var pos=p.lerp(end,t)-Vector2(0,sin(t*PI)*9)
-			draw_circle(pos,1.35,INK)
-			draw_circle(pos,0.9 if selected==i else 0.6,c)
-		draw_circle(end,10,INK)
-		draw_arc(end,10,0,TAU,48,c,1)
-		if selected==i: draw_arc(end,13+sin(age*4),0,TAU,48,c,0.7)
-	ship(p,0.74,-0.24 if selected==0 else 0.21)
-	for i in capacity:
-		var w=144.0/capacity
-		var filled=i<fuel
-		if action=="return" and i>=fuel-reward and age<0.65+i*0.18: filled=false
-		box(25+i*w,151,w-2,3,MINT if filled else Color("414a62"))
-
 func space():
 	var bad=ending=="bad"
 	if kind!="cross" and not bad:
@@ -400,23 +361,15 @@ func space():
 func _draw():
 	fast=action in ["depart","arrive"] and age<0.64
 	sky()
-	if kind=="launch":
-		var t=smoothstep(0,1.18,age)
-		planet(Vector2(41-200*t,139),62)
-		var dy=-42 if launch_slot==0 else 42
-		var p=Vector2(87+450*t*t,112+dy*t)
-		ship(p,0.74+sin(t*PI)*0.67,dy*0.005)
-		return
 	if cinematic and scene_id in ["A4-05J","A4-06J","A4-07"]: window_scene()
 	elif cinematic and scene_id in ["A3-05","A3-06","A3-06b"]: square()
 	elif kind=="meeting" and cinematic: encounter()
 	elif kind=="sand": desert()
-	elif kind=="bridge": navigation()
 	elif kind in ["surface","meeting","landing","city"] or ending in ["machine","rock","true"]:
 		surface()
 	else: space()
 	if outcome and age<1.6:
-		var center=Vector2(93,112) if kind=="bridge" else Vector2(354,143)
+		var center=Vector2(354,143)
 		for i in 20:
 			var dir=Vector2.from_angle(TAU*i/20)
 			var a=center+dir*(16+age*68)
@@ -435,14 +388,8 @@ func _draw():
 	if fast and kind=="surface":
 		box(0,0,480,270,Color(ICE,0.27*(1-age/0.64)))
 	if scene_id=="A5-01": watch(Vector2(393,196))
-	if kind=="bridge":
-		box(0,0,480,66,Color(INK,0.76))
-		box(0,158,480,112,Color(INK,0.88))
-		for i in 25: box(161+2*i,0,2,270,Color(INK,i*0.038))
-		box(211,0,269,270,Color(INK,0.95))
-	else:
-		box(0,0,201,270,Color(INK,0.96))
-		for i in 80: box(201+i,0,1,270,Color(INK,0.96-i*0.012))
+	box(0,0,201,270,Color(INK,0.96))
+	for i in 80: box(201+i,0,1,270,Color(INK,0.96-i*0.012))
 
 func watch(p):
 	draw_set_transform(p,-0.19,Vector2.ONE)

@@ -321,7 +321,9 @@ func options(s):
 				if o.cost>s.fuel: caption+="     ·     연료 부족 (%d 부족)"%(o.cost-s.fuel)
 				else: caption+="     →     도착 잔량 %d"%(s.fuel-o.cost)
 			elif not s.fuel: caption+="     ·     연료 없음"
-			list.append({"mode":"","label":caption,"key":"","blocked":o.cost>s.fuel and s.flags.compass or s.fuel==0})
+			var choice={"mode":"","label":caption,"key":"","blocked":o.cost>s.fuel and s.flags.compass or s.fuel==0}
+			if s.flags.compass: choice.cost=int(o.cost)
+			list.append(choice)
 		return list
 	if events.data.has(id): return events.options(s)
 	match id:

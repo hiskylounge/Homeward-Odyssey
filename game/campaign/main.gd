@@ -1,4 +1,5 @@
 extends Node
+const Orbit=preload("res://campaign/orbit.gd")
 const Vista=preload("res://campaign/vista.gd")
 const StoryStage=preload("res://campaign/story_stage.gd")
 const Journey = preload("res://campaign/journey.gd")
@@ -518,7 +519,7 @@ func apply_choice(i,success=true,details="",notice=""):
 				return
 		show_scene(notice,0,false,motion)
 		if motion in ["arrive","depart"] and origin!="CROSS":
-			play_departure(prior,i%2)
+			play_departure(prior,i)
 
 func look_up():
 	screen("","","")
@@ -550,15 +551,10 @@ func draw_horizon(canvas):
 
 func show_passage(note,offset,motion=""):
 	var s=trip.state
-	var r=s.run
-	var scene=trip.arc.present(s)
-	var tag=("TEST    /    " if trip.preview else "")+["","","2막   만남","3막   의문과 불안","4막   진실과 갈등","5막   귀환"][int(r.act)]
-	if s.has("fuel"):
-		tag+="      ·      연료 %d / %d      ·      자유 여행 완료 %d회"%[s.fuel,trip.arc.cfg.capacity,r.completed]
-		tag+="      ·      동행 중" if s.flags.together else "      ·      단독"
 	if trip.arc.cfg.legs.has(s.node):
-		show_bridge(tag,scene,note,offset,motion)
+		Orbit.new("bridge",s,motion).render(self,note,offset)
 		return
+	var scene=trip.arc.present(s)
 	screen("HOMEWARD    /    항해 결산",scene.title,scene.body)
 	if note: label(note,24,"ffcf93")
 	option("새로운 여행",trials if trip.preview else confirm_new)
@@ -634,14 +630,17 @@ func status():
 	var s=trip.state
 	var r=s.run
 	var systems=[]
+	var effects={"translator":"교신 해석","stabilizer":"위험 신호 제외","booster":"연료 1 절약, 최소 1 사용","compass":"항로별 연료 표시"}
 	for i in trip.arc.cfg.gear.size():
 		var k=trip.arc.cfg.gear[i]
-		if s.flags.get(k,false): systems.append(trip.arc.cfg.gear_names[i])
+		if s.flags.get(k,false): systems.append(trip.arc.cfg.gear_names[i]+" ("+effects[k]+")")
 		if r.locked.has(k): systems.append(trip.arc.cfg.gear_names[i]+" (해체)")
 	screen("HOMEWARD    /    LOG","이번 항해",trip.arc.summary(s))
 	stack.position.y=62
 	if s.has("fuel"): label("연료 %d / %d    ·    "%[s.fuel,trip.arc.cfg.capacity]+("동행 중" if s.flags.together else "단독"),27,"85dfda")
-	label("장치    ·    "+("없음" if not systems else "   /   ".join(systems)),28,"ffcf93")
+	var initial=trip.arc.cfg.gear.find(s.flags.get("initial_system",""))
+	if initial>=0: label("처음 발견한 장치    ·    "+trip.arc.cfg.gear_names[initial],24,"c2c8e3")
+	label("장치    ·    "+("없음" if not systems else "   /   ".join(systems)),25,"ffcf93")
 	label("주요 성향    ·    "+("  /  ".join(trip.arc.events.leaders(r)) if r.recent else "형성 중"),27,"a7dedb")
 	if r.plan: label("약속    ·    "+{"exp":"회수선 접선","machine":"기계 신체 전환","rock":"성역 정착"}[r.plan],26,"c2c8e3")
 	if trip.preview and r.recent:
@@ -655,90 +654,14 @@ func return_from_log():
 	if paused_view: pause_options()
 	else: show_scene()
 
-func show_bridge(tag,scene,note,offset,motion=""):
-	var s=trip.state
-	var r=s.run
-	var opts=trip.options()
-	screen(tag,scene.title,scene.body)
-	var vista=scenery("bridge",motion)
-	vista.capacity=int(trip.arc.cfg.capacity)
-	stack.position=Vector2(814,112)
-	stack.size=Vector2(1030,0)
-	stack.add_theme_constant_override("separation",10)
-	stack.get_child(1).add_theme_font_size_override("font_size",48)
-	stack.get_child(2).add_theme_font_size_override("font_size",28)
-	stack.get_child(2).custom_minimum_size.y=94
-	if s.message and not acknowledged: label(s.message,24,"ffcf93")
-	if note: label(note,24,"ffcf93")
-	label("01     /     다음 항로    ·    출발 시 연료 차감",24,"85dfda")
-	var end=mini(offset+2,opts.size())
-	for i in range(offset,end):
-		option(opts[i].label,choose.bind(i),opts[i].blocked)
-		route_marker(vista,stack.get_child(-1),i-offset,i)
-	if opts.size()>2: option("다른 항로 보기    ·    총 %d개"%opts.size(),show_scene.bind("",end%opts.size()))
-	label("02     /     현재 위치    ·    선택 탐험",24,"85dfda")
-	if trip.can_explore():
-		var res=trip.voyage.policy.exploration.resources[int(s.planet)]
-		option("무료 RUN    /    자원 %s    ·    최대 +%d    ·    1회 가능"%[res.name,res.rewards[-1]],choose.bind(EXPLORE))
-		label("Space 두 번 점프   ·   진행도에 따라 보급   ·   출발하면 기회 소멸",23,"ffcf93")
-	else:
-		label("행성에 도착하면 탐험할 수 있습니다." if not r.jumps else "남은 탐험 기회가 없습니다.",25,"c2c8e3")
-	menu_key()
-	var actions=stack
-	stack=VBoxContainer.new()
-	page.add_child(stack)
-	stack.position=Vector2(96,60)
-	stack.size=Vector2(600,0)
-	stack.add_theme_constant_override("separation",16)
-	label("HOMEWARD     /     NAVIGATION",24,"85dfda")
-	var location="출발 지점" if not r.jumps else "%d번째 도착지 궤도"%r.jumps
-	if r.step==0 and r.jumps: location="구간 진입 지점" if not trip.can_explore() else location
-	label(location,43,"f1eeff")
-	var chart=Control.new()
-	chart.custom_minimum_size.y=440
-	chart.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	stack.add_child(chart)
-	stack.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	label("연료    %d / %d       ·       이번 구간 완료 %d회"%[s.fuel,trip.arc.cfg.capacity,r.step],29,"ffcf93")
-	var cfg=trip.arc.cfg
-	var start=cfg.gear.find(s.flags.get("initial_system",""))
-	label("최초 장치    /    "+(cfg.gear_names[start] if start>=0 else "기록 없음"),24,"aab3d5")
-	var effects={"translator":"교신 해석","stabilizer":"위험 신호 필터링","booster":"연료 1 절감 · 최소 1","compass":"비용 및 잔량 표시"}
-	for i in cfg.gear.size():
-		var k=cfg.gear[i]
-		var active_now=s.flags[k]
-		var info=effects[k] if active_now else "해체" if r.locked.has(k) else "미보유"
-		label(cfg.gear_names[i]+"    /    "+info,26,"85dfda" if active_now else "929abe")
-	stack=actions
-	if trip.can_explore(): explore_marker(Vector2(202,457))
-
-
 func scenery(style,motion=""):
 	var vista=Vista.new(style,trip.state,motion)
 	page.add_child(vista)
 	page.move_child(vista,0)
-	if style!="bridge":
-		stack.position=Vector2(90,95)
-		stack.size=Vector2(940,0)
-		stack.get_child(2).add_theme_font_size_override("font_size",29)
+	stack.position=Vector2(90,95)
+	stack.size=Vector2(940,0)
+	stack.get_child(2).add_theme_font_size_override("font_size",29)
 	return vista
-
-func route_marker(vista,choice,slot,index):
-	vista.track(choice,slot)
-	var marker=Button.new()
-	marker.flat=true
-	marker.focus_mode=Control.FOCUS_NONE
-	marker.size=Vector2(72,72)
-	marker.position=vista.target(slot)*4-marker.size/2
-	marker.disabled=choice.disabled
-	marker.text=str(index+1) if trip.state.flags.compass else "?"
-	marker.tooltip_text=choice.text
-	marker.add_theme_font_size_override("font_size",31)
-	marker.add_theme_stylebox_override("hover",StyleBoxEmpty.new())
-	marker.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND if not marker.disabled else Control.CURSOR_FORBIDDEN
-	page.add_child(marker)
-	marker.mouse_entered.connect(vista.highlight.bind(slot))
-	marker.pressed.connect(invoke.bind(page.get_instance_id(),choose.bind(index)))
 
 func explore_marker(center):
 	var marker=Button.new()
@@ -750,7 +673,7 @@ func explore_marker(center):
 	marker.add_theme_font_override("font",font)
 	marker.add_theme_font_size_override("font_size",24)
 	marker.add_theme_color_override("font_color",Color("ffcf93"))
-	marker.tooltip_text="현재 행성에서 보급 RUN 시작"
+	marker.tooltip_text="이 행성을 탐험해 연료를 모읍니다."
 	page.add_child(marker)
 	marker.pressed.connect(invoke.bind(page.get_instance_id(),choose.bind(EXPLORE)))
 
@@ -770,10 +693,10 @@ func show_landing(player):
 	intro.add_child(caption)
 	caption.scale=Vector2.ONE/4
 
-func play_departure(prior,slot):
+func play_departure(prior,route):
 	if DisplayServer.get_name()=="headless": return
-	departure=Vista.new("launch",prior,"depart")
-	departure.launch_slot=slot
+	departure=Orbit.new("launch",prior,"depart")
+	departure.set_course(route,prior.run.offers.size())
 	page.add_child(departure)
 	var destination=page.get_child(0)
 	destination.set_process(false)

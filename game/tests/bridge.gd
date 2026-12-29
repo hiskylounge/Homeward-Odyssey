@@ -24,6 +24,25 @@ func fixture(compass,fuel,cost):
 	s.run.offers=[{"event":"2막-S08","cost":cost,"distance":cost,"flight":"FLAPPY"}]
 	return s
 
+func tap(code):
+	var key=InputEventKey.new()
+	key.keycode=code
+	key.pressed=true
+	root.push_input(key)
+	key=key.duplicate()
+	key.pressed=false
+	root.push_input(key)
+
+func click_at(point):
+	var e=InputEventMouseButton.new()
+	e.button_index=MOUSE_BUTTON_LEFT
+	e.position=point
+	e.pressed=true
+	root.push_input(e,true)
+	e=e.duplicate()
+	e.pressed=false
+	root.push_input(e,true)
+
 func run():
 	ui=Main.new()
 	root.add_child(ui)
@@ -76,42 +95,61 @@ func run():
 	ui.show_scene()
 	await process_frame
 	await process_frame
-	check(ui.stack.position.y+ui.stack.get_child(-1).get_rect().end.y<1080 and ui.first.text.contains("잔량 1"),"layout")
+	var chart=ui.page.get_child(0)
+	check(chart.buttons.size()==2 and ui.first.detail.text.contains("1 남음"),"route cost")
+	check(chart.survey.text=="이 행성 탐험하기" and chart.survey.detail.text.contains("+2") and chart.survey_hint.contains("3칸 중 2칸"),"survey")
+	for b in chart.buttons+[chart.survey]:
+		check(Rect2(0,0,1920,1080).encloses(b.get_global_rect()),"button fits")
+	check(chart.survey.get_rect().end.x<chart.buttons[0].position.x,"separate controls")
 	if DisplayServer.get_name()!="headless":
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("user://bridge.png")
-	var button=ui.menu_button
-	var old_focus=ui.first
-	var click=InputEventMouseButton.new()
-	click.button_index=MOUSE_BUTTON_LEFT
-	click.position=button.get_global_rect().get_center()
-	click.pressed=true
-	root.push_input(click,true)
-	click=click.duplicate()
-	click.pressed=false
-	root.push_input(click,true)
+	tap(KEY_DOWN)
+	check(chart.buttons[1].has_focus() and chart.selected==1,"aim lower")
+	tap(KEY_LEFT)
+	check(chart.survey.has_focus() and chart.selected==-1,"aim planet")
+	var old_focus=chart.survey
+	click_at(ui.menu_button.get_global_rect().get_center())
 	check(ui.stack.get_child(1).text=="잠시 멈춤","mouse")
 	ui.stack.get_child(4).pressed.emit()
 	check(ui.stack.get_child(1).text=="이번 항해","status")
 	ui.stack.get_child(-1).pressed.emit()
 	ui.first.pressed.emit()
 	check(t.state==prior and old_focus.has_focus(),"status focus")
+	ui.direct_play=true
+	click_at(Vector2(364,380))
+	check(ui.active and ui.active.map_id=="RUN_TRIAL","click planet surface")
+	if ui.active: ui.active.back()
+	await process_frame
+	await process_frame
+	check(t.state==prior and t.can_explore(),"abort keeps fuel and planet")
 	for i in 3: s.run.offers.append(s.run.offers[0].duplicate())
+	s.run.offers[2].flight="SHOOTING"
 	ui.show_scene()
 	await process_frame
 	await process_frame
-	check(ui.stack.position.y+ui.stack.get_child(-1).get_rect().end.y<1080,"many"+str(ui.stack.size))
-	ui.stack.get_child(7).pressed.emit()
-	check(ui.first.text.contains("항로 3"),"page")
-	var key=InputEventKey.new()
-	key.keycode=KEY_ENTER
-	key.pressed=true
-	root.push_input(key)
-	key=key.duplicate()
-	key.pressed=false
-	root.push_input(key)
+	for n in [2,3,1,2]:
+		ui.page.get_child(0).pager.pressed.emit()
+		chart=ui.page.get_child(0)
+		check(chart.pager.text.contains("%d / 3"%n),"page")
+		for b in chart.buttons: check(not b.get_rect().intersects(chart.pager.get_rect()),"page hit area")
+	tap(KEY_ENTER)
 	await process_frame
-	check(t.state.node=="CROSS" and t.state.fuel==1,"keyboard")
+	check(t.state.node=="CROSS" and t.state.fuel==1 and t.state.run.mode=="SHOOTING" and not t.can_explore(),"keyboard route 3")
+	ui.finish_departure()
+	s=fixture(true,0,2)
+	s.planet=2
+	ui.show_scene()
+	chart=ui.page.get_child(0)
+	click_at(chart.target(0)*4)
+	check(t.state.node=="LEG2" and chart.survey.has_focus() and chart.buttons[0].disabled,"blocked")
+	s.fuel=5
+	ui.show_scene()
+	chart=ui.page.get_child(0)
+	check(chart.survey.detail.text.contains("가득") and not chart.survey.disabled,"full tank")
+	click_at(chart.course(0,0.55)*4)
+	check(t.state.node=="CROSS" and t.state.fuel==3 and not t.can_explore(),"click route line")
+	ui.finish_departure()
 	for id in ["2막-S05","2막-S13","3막-S58"]:
 		s=fixture(false,4,1)
 		s.node=id

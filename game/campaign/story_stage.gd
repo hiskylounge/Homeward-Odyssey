@@ -234,14 +234,14 @@ func choices():
 	if survey_here:
 		var res=ui.trip.voyage.policy.exploration.resources[int(state.planet)]
 		ui.explore_marker(Vector2(1410,950))
-		ui.option("탐험    /    RUN     ·     자원 %s     ·     최대 +%d"%[res.name,res.rewards[-1]],ui.choose.bind(-1))
+		ui.option("이 행성 탐험하기     ·     자원 %s     ·     연료 최대 +%d"%[res.name,res.rewards[-1]],ui.choose.bind(-1))
 		var survey=box.get_child(-1)
 		survey.add_theme_color_override("font_color",Color("ffce90"))
 		explorer=survey
 		survey.mouse_entered.connect(highlight.bind(-1))
 		survey.mouse_exited.connect(focused_hint)
 		survey.focus_entered.connect(highlight.bind(-1))
-		ui.label("연료 %d    ·    사건 전후 한 번만 탐험 가능    ·    출발하면 기회 소멸"%state.fuel,23,"ffdcab")
+		ui.label("연료 %d    ·    떠나기 전까지 한 번만 탐험할 수 있습니다."%state.fuel,23,"ffdcab")
 	more=ui.label("",23,"b4cbe4")
 	focused_hint()
 	if note: ui.label(note,24,"ffdcab")
@@ -274,7 +274,7 @@ func highlight(i):
 		more.text="선택 시    /    "+options[i].hint if i>=0 else ""
 		more.add_theme_color_override("font_color",Color("ffd49b"))
 	else:
-		more.text=controls(options[i] if i>=0 else {"mode":"RUN"})
+		more.text=controls(options[i]) if i>=0 else MODES.RUN
 
 func forward():
 	if cursor+1<pages.size():

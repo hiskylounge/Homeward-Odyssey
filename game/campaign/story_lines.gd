@@ -98,8 +98,8 @@ static func pages(s,scene):
 	var id=s.node
 	var r=s.get("run",{})
 	if id=="A2-04" and r.has("reply"):
-		var guide="성간 나침반에 필요한 연료가 표시된다." if s.flags.compass else "나침반이 없어 연료가 얼마나 들지는 출발해 봐야 안다."
-		return [AFTER_ESCAPE[int(r.reply)],["항해도",guide+"\n행성에 도착하면 한 번씩 내려서 연료를 찾을 수 있다. 눈금이 0이 되어도 기회가 남았다면 보급할 수 있다."]]
+		var guide="성간 나침반에 신호와 필요한 연료가 뜬다. 어떤 신호를 따라갈지는 내가 정한다." if s.flags.compass else "나침반이 없어 연료가 얼마나 들지는 출발해 봐야 안다."
+		return [AFTER_ESCAPE[int(r.reply)],["조종석",guide+"\n행성에 도착하면 한 번씩 내려서 연료를 찾을 수 있다. 눈금이 0이 되어도 기회가 남았다면 보급할 수 있다."]]
 	if id=="A4-01" and s.flags.joined:
 		return [["동료","“저 배들은 전부 내 고향에서 나오고 있어.”"],["","동료가 창에 손을 댔다. 기계 행성에서 쏟아져 나온 함선들이 우리 배를 아슬아슬하게 비켜 간다."]]
 	if DIALOGUE.has(id) and not (id=="A5-02" and r.get("plan","")):

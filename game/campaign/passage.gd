@@ -1,6 +1,7 @@
 extends RefCounted
 const Encounters=preload("res://campaign/encounters.gd")
 var events=Encounters.new()
+var signals
 var cfg
 var book
 var voyage
@@ -9,7 +10,13 @@ func setup(source,stories,nav):
 	book=stories
 	voyage=nav
 	cfg=source.read("navigation/campaign")
+	signals=source.read("navigation/signals")
 	if source.error: return
+	for id in nav.events:
+		var cue=signals.get(id)
+		if not cue is Dictionary or not cue.get("action") is String or not cue.get("report") is String or not cue.action or not cue.report:
+			source.error="수신 신호 누락 "+id
+			return
 	if not nav.valid_exploration() or not nav.valid_fuel_rules():
 		source.error="항해 연료 설정 오류"
 		return
@@ -322,7 +329,12 @@ func options(s):
 				else: caption+="     →     도착 잔량 %d"%(s.fuel-o.cost)
 			elif not s.fuel: caption+="     ·     연료 없음"
 			var choice={"mode":"","label":caption,"key":"","blocked":o.cost>s.fuel and s.flags.compass or s.fuel==0}
-			if s.flags.compass: choice.cost=int(o.cost)
+			if s.flags.compass:
+				# The receiver reports a present observation, never the encounter record or flight roll.
+				choice.cost=int(o.cost)
+				choice.action=signals[o.event].action
+				choice.report=signals[o.event].report
+				choice.label+="     ·     "+choice.action
 			list.append(choice)
 		return list
 	if events.data.has(id): return events.options(s)
@@ -456,13 +468,13 @@ func present(s):
 	elif cfg.legs.has(id):
 		var leg=cfg.legs[id]
 		var phrase=leg.beats[r.step] if leg.has("beats") else "창 너머로 이동 가능한 항로가 보인다."
-		var info="나침반에 표시된 숫자는 항로별 필요 연료다." if s.flags.compass else "나침반이 없다. 도착하기 전까지 필요한 연료를 알 수 없다."
+		var info="성간 나침반에 잡힌 신호를 따라갈 수 있다." if s.flags.compass else "나침반이 없다. 도착하기 전까지 필요한 연료를 알 수 없다."
 		if s.fuel==0 or (s.flags.compass and options(s).all(func(o):return o.blocked)):
 			info="연료가 부족하다. 출발하기 전에 행성을 탐험할 수 있다."
 		scene.body=phrase+"\n"+info
 		scene.title="%s   ·   %d / %d"%[leg.group,r.step+1,steps(r)]
 	elif id=="CROSS":
-		scene.title="필수 비행    /    "+r.mode
+		scene.title="파편 접근" if r.mode=="FLAPPY" else "무인 포대 접근"
 		scene.body="전방에 파편이 밀려온다. 사이를 통과해야 한다." if r.mode=="FLAPPY" else "무인 포대가 항로를 막았다. 길을 열어야 한다."
 		scene.body+="\n기본 항해 중 기체를 잃으면 이번 여행이 끝납니다."
 	elif id=="SUMMARY":

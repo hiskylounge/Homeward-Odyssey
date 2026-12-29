@@ -97,16 +97,23 @@ func run():
 	await process_frame
 	var chart=ui.page.get_child(0)
 	check(chart.buttons.size()==2 and ui.first.detail.text.contains("1 남음"),"route cost")
-	check(chart.survey.text=="이 행성 탐험하기" and chart.survey.detail.text.contains("+2") and chart.survey_hint.contains("3칸 중 2칸"),"survey")
+	check(chart.survey.text=="착륙해 연료 찾기" and chart.survey.detail.text.contains("+2") and chart.survey.context.contains("3칸 중 2칸"),"survey")
 	for b in chart.buttons+[chart.survey]:
 		check(Rect2(0,0,1920,1080).encloses(b.get_global_rect()),"button fits")
-	check(chart.survey.get_rect().end.x<chart.buttons[0].position.x,"separate controls")
+	check(chart.survey.position.x>chart.buttons[0].get_rect().end.x,"separate controls")
+	check(chart.buttons[0].text!=chart.buttons[1].text and chart.buttons[0].report!=chart.buttons[1].report,"different contacts")
+	check(chart.text_body.text==chart.buttons[0].report and not chart.text_body.text.contains("FLAPPY"),"first contact")
+	check(t.arc.signals.size()==t.voyage.events.size(),"all signals mapped")
+	for id in t.voyage.events:
+		var cue=t.arc.signals[id]
+		check(not cue.action.contains(id) and not cue.report.contains(t.voyage.events[id].title),"unidentified "+id)
 	if DisplayServer.get_name()!="headless":
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("user://bridge.png")
 	tap(KEY_DOWN)
 	check(chart.buttons[1].has_focus() and chart.selected==1,"aim lower")
-	tap(KEY_LEFT)
+	check(chart.text_body.text==chart.buttons[1].report and t.state==prior,"tuning does not consume")
+	tap(KEY_RIGHT)
 	check(chart.survey.has_focus() and chart.selected==-1,"aim planet")
 	var old_focus=chart.survey
 	click_at(ui.menu_button.get_global_rect().get_center())
@@ -117,7 +124,11 @@ func run():
 	ui.first.pressed.emit()
 	check(t.state==prior and old_focus.has_focus(),"status focus")
 	ui.direct_play=true
-	click_at(Vector2(364,380))
+	click_at(chart.journal.get_global_rect().get_center())
+	check(ui.stack.get_child(1).text=="항해 기록","cockpit journal")
+	ui.stack.get_child(-1).pressed.emit()
+	check(t.state==prior and old_focus.has_focus(),"journal focus")
+	click_at(chart.survey.marker)
 	check(ui.active and ui.active.map_id=="RUN_TRIAL","click planet surface")
 	if ui.active: ui.active.back()
 	await process_frame
@@ -131,7 +142,7 @@ func run():
 	for n in [2,3,1,2]:
 		ui.page.get_child(0).pager.pressed.emit()
 		chart=ui.page.get_child(0)
-		check(chart.pager.text.contains("%d / 3"%n),"page")
+		check(chart.pager.detail.text.contains("%d / 3"%n),"page")
 		for b in chart.buttons: check(not b.get_rect().intersects(chart.pager.get_rect()),"page hit area")
 	tap(KEY_ENTER)
 	await process_frame
@@ -141,15 +152,27 @@ func run():
 	s.planet=2
 	ui.show_scene()
 	chart=ui.page.get_child(0)
-	click_at(chart.target(0)*4)
+	click_at(chart.buttons[0].get_global_rect().get_center())
 	check(t.state.node=="LEG2" and chart.survey.has_focus() and chart.buttons[0].disabled,"blocked")
 	s.fuel=5
 	ui.show_scene()
 	chart=ui.page.get_child(0)
 	check(chart.survey.detail.text.contains("가득") and not chart.survey.disabled,"full tank")
-	click_at(chart.course(0,0.55)*4)
-	check(t.state.node=="CROSS" and t.state.fuel==3 and not t.can_explore(),"click route line")
-	ui.finish_departure()
+	click_at(chart.buttons[0].get_global_rect().get_center())
+	check(t.state.node=="CROSS" and t.state.fuel==3 and not t.can_explore(),"click transmission")
+	if DisplayServer.get_name()!="headless":
+		ui.arrive_on_course()
+		check(ui.active and ui.active.map_id=="FLAPPY_TRIAL","launch after warning")
+		tap(KEY_ESCAPE)
+		await process_frame
+		await process_frame
+		check(t.state.node=="CROSS" and t.state.fuel==3 and not ui.active,"paid checkpoint")
+		ui.first.pressed.emit()
+		check(ui.active and t.state.fuel==3,"restart without paying")
+		tap(KEY_ENTER)
+		await process_frame
+		await process_frame
+		check(t.state.node=="2막-S08" and t.state.fuel==3 and t.can_explore(),"flight to correct contact")
 	for id in ["2막-S05","2막-S13","3막-S58"]:
 		s=fixture(false,4,1)
 		s.node=id

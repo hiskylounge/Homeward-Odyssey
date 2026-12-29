@@ -1,6 +1,7 @@
 extends RefCounted
 # Local reading position and uncommitted answers live here, never in Journey.state.
 const Lines=preload("res://campaign/story_lines.gd")
+const Cockpit=preload("res://campaign/cockpit.gd")
 const Chapter=preload("res://campaign/chapter_view.gd")
 const Vista=preload("res://campaign/vista.gd")
 const MODES={"RUN":"Space  점프 · 공중에서 한 번 더 점프","FLAPPY":"Space  상승","SHOOTING":"Space  상승과 발사"}
@@ -26,6 +27,7 @@ var reading=false
 var info=""
 var remembered=-1
 var survey_here=false
+var in_cockpit=false
 
 func _init(host,source,data,notice,again,animation,is_result=false):
 	ui=host
@@ -37,6 +39,7 @@ func _init(host,source,data,notice,again,animation,is_result=false):
 	receipt=is_result
 	options=ui.trip.options()
 	survey_here=ui.trip.can_explore() and source.get("run",{}).get("destination","")!=""
+	in_cockpit=state.has("run") and (state.run.destination!="" or state.node in ["A2-04","COMMS","E01","E02","E03","CONTACT"] or (is_result and motion=="return")) and not state.run.ending
 	pages=Lines.pages(state,scene)
 	if receipt:
 		var settled=ui.trip.state
@@ -61,19 +64,26 @@ func chapter():
 
 func render():
 	var old_art=art
-	if is_instance_valid(old_art): old_art.get_parent().remove_child(old_art)
+	if not in_cockpit and is_instance_valid(old_art): old_art.get_parent().remove_child(old_art)
 	var line=pages[cursor]
-	if deciding and Lines.COMPANION.has(state.node): line=pages[0]
+	if not in_cockpit and deciding and Lines.COMPANION.has(state.node): line=pages[0]
 	if pending>=0: line=Lines.RESPONSES[pending]
 	var title=scene.title
 	var nameplate=line[0] if line[0] else title
-	ui.screen("",nameplate,line[1])
+	if in_cockpit: ui.screen("","","")
+	else: ui.screen("",nameplate,line[1])
 	ui.stage=self
 	answers=[]
 	explorer=null
 	advance=null
 	more=null
+	if in_cockpit and not receipt and cursor==pages.size()-1 and (options.size()>1 or survey_here):
+		deciding=true
 	reading=not deciding or pending>=0
+	if in_cockpit:
+		art=Cockpit.new()
+		art.conversation(self,line)
+		return
 	if old_art:
 		art=old_art
 	elif state.node.begins_with("A1-"):
@@ -233,7 +243,6 @@ func choices():
 		ui.option("다른 행동 보기    ·    %d / %d"%[1+floori(start/4.0),ceili(options.size()/4.0)],turn.bind(limit%options.size()))
 	if survey_here:
 		var res=ui.trip.voyage.policy.exploration.resources[int(state.planet)]
-		ui.explore_marker(Vector2(1410,950))
 		ui.option("이 행성 탐험하기     ·     자원 %s     ·     연료 최대 +%d"%[res.name,res.rewards[-1]],ui.choose.bind(-1))
 		var survey=box.get_child(-1)
 		survey.add_theme_color_override("font_color",Color("ffce90"))
@@ -294,6 +303,9 @@ func previous():
 	if pending>=0:
 		pending=-1
 	elif deciding:
+		if in_cockpit:
+			if cursor==0: return
+			cursor-=1
 		deciding=false
 	elif cursor>0:
 		cursor-=1

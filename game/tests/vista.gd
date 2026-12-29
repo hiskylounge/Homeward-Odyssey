@@ -23,6 +23,12 @@ func shot(tag,seconds=1.8):
 	await process_frame
 	await process_frame
 	check(before==t.state,"visual side effect "+tag)
+	if art is Main.Cockpit:
+		check(art.text_body.get_rect().end.y<=art.buttons[0].position.y,"cockpit text "+tag+" "+str(art.text_body.get_rect()))
+		for b in art.buttons:
+			check(b.get_rect().end.y<=art.hint.position.y,"command bottom "+tag)
+			var width=ui.font.get_string_size(b.text,HORIZONTAL_ALIGNMENT_LEFT,-1,b.get_theme_font_size("font_size")).x
+			check(width+b.detail.get_combined_minimum_size().x+46<=b.size.x,"command width "+tag+" "+b.text)
 	var bottom=ui.stack.position.y+ui.stack.get_child(-1).get_rect().end.y
 	check(bottom<(968 if ui.stage else 1080),"layout "+tag+" "+str(bottom))
 	if DisplayServer.get_name()!="headless":
@@ -62,7 +68,7 @@ func run():
 	await shot("bridge")
 	var click=InputEventMouseButton.new()
 	click.button_index=MOUSE_BUTTON_LEFT
-	click.position=ui.page.get_child(0).target(1)*4
+	click.position=ui.page.get_child(0).buttons[1].get_global_rect().get_center()
 	click.pressed=true
 	root.push_input(click,true)
 	click=click.duplicate()
@@ -86,7 +92,7 @@ func run():
 	await shot("crystals")
 	check(t.state.run.completed==0 and t.can_explore(),"arrival only")
 	click=click.duplicate()
-	click.position=Vector2(1410,950)
+	click.position=ui.stage.explorer.get_global_rect().get_center()
 	click.pressed=true
 	root.push_input(click,true)
 	click=click.duplicate()
@@ -132,16 +138,13 @@ func run():
 	s.fuel=1
 	ui.show_scene()
 	var old=ui.page.get_child(0)
-	var palette=old.accent
-	var endpoints=old.routes
-	var visible=[old.buttons[0].text,old.buttons[0].detail.text,old.target(0),old.guidance]
-	check(old.buttons.size()==1 and not t.options()[0].has("cost"),"one unpriced route")
+	var visible=[old.buttons[0].text,old.buttons[0].detail.text,old.buttons[0].get_rect(),old.text_body.text,old.buttons[0].disabled]
+	check(old.buttons.size()==1 and not t.options()[0].has("cost") and not t.options()[0].has("report"),"one unpriced route")
 	s.run.offers[0].cost=3
 	s.run.offers[0].event="2막-S06"
 	ui.show_scene()
 	var art=ui.page.get_child(0)
-	check(art.accent==palette and art.routes==endpoints and art.index==0,"unknown route")
-	check(visible==[art.buttons[0].text,art.buttons[0].detail.text,art.target(0),art.guidance],"hidden cost has no effect on chart")
+	check(visible==[art.buttons[0].text,art.buttons[0].detail.text,art.buttons[0].get_rect(),art.text_body.text,art.buttons[0].disabled],"hidden cost and event do not affect cockpit")
 	ui.apply_choice(0)
 	ui.finish_departure()
 	await shot("loss")
@@ -162,7 +165,8 @@ func run():
 			s.message="자동 도착  ·  목적지 사건을 결정하세요."
 			ui.show_scene()
 			await shot(id)
-			for step in ui.stage.pages.size(): ui.first.pressed.emit()
+			for step in ui.stage.pages.size():
+				if ui.stage.reading: ui.first.pressed.emit()
 			check(ui.stage.deciding and ui.stage.answers.size()>0,"choice "+id)
 			await shot(id+" decisions")
 	print("VISTA checks ",count," errors ",errors)

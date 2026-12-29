@@ -1,5 +1,5 @@
 extends Node
-const Orbit=preload("res://campaign/orbit.gd")
+const Cockpit=preload("res://campaign/cockpit.gd")
 const Vista=preload("res://campaign/vista.gd")
 const StoryStage=preload("res://campaign/story_stage.gd")
 const Journey = preload("res://campaign/journey.gd")
@@ -242,7 +242,7 @@ func show_scene(note="",offset=0,retry=false,motion=""):
 	var state=trip.state
 	if record.warning: note+="  "+record.warning
 	if state.has("run") and (trip.arc.cfg.legs.has(state.node) or state.node=="SUMMARY"):
-		show_passage(note,offset,motion)
+		show_passage(note,offset)
 		return
 	if state.has("run") or state.node.begins_with("P0") or state.node.begins_with("A1-"):
 		StoryStage.new(self,state,PlayRecord.scene(trip),note,retry,motion).render()
@@ -426,7 +426,9 @@ func _input(event):
 	if is_instance_valid(departure):
 		if event is InputEventKey or event is InputEventMouseButton or event is InputEventJoypadButton:
 			get_viewport().set_input_as_handled()
-			if event.is_pressed(): finish_departure()
+			if event.is_pressed():
+				if event is InputEventKey and event.keycode==KEY_ESCAPE: finish_departure()
+				else: arrive_on_course()
 		return
 	if not active and event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode==KEY_ESCAPE and (paused_view or menu_button):
@@ -519,7 +521,7 @@ func apply_choice(i,success=true,details="",notice=""):
 				return
 		show_scene(notice,0,false,motion)
 		if motion in ["arrive","depart"] and origin!="CROSS":
-			play_departure(prior,i)
+			play_departure()
 
 func look_up():
 	screen("","","")
@@ -549,10 +551,10 @@ func draw_horizon(canvas):
 	canvas.draw_colored_polygon(PackedVector2Array([Vector2(0,658),Vector2(290,696),Vector2(595,793),Vector2(1180,708),Vector2(1450,718),Vector2(1920,851),Vector2(1920,1080),Vector2(0,1080)]),Color("392b56"))
 	canvas.draw_colored_polygon(PackedVector2Array([Vector2(0,925),Vector2(300,842),Vector2(650,880),Vector2(900,960),Vector2(1420,885),Vector2(1920,800),Vector2(1920,1080),Vector2(0,1080)]),Color("231c3c"))
 
-func show_passage(note,offset,motion=""):
+func show_passage(note,offset):
 	var s=trip.state
 	if trip.arc.cfg.legs.has(s.node):
-		Orbit.new("bridge",s,motion).render(self,note,offset)
+		Cockpit.new().navigate(self,note,offset)
 		return
 	var scene=trip.arc.present(s)
 	screen("HOMEWARD    /    항해 결산",scene.title,scene.body)
@@ -564,7 +566,7 @@ func show_passage(note,offset,motion=""):
 	option("타이틀",title)
 
 func show_receipt(prior,notice,motion):
-	action_view={}
+	if motion!="return": action_view={}
 	var scene=trip.arc.present(prior)
 	# The action has already committed. The panel only dismisses its result.
 	var view=prior.duplicate(false)
@@ -573,7 +575,9 @@ func show_receipt(prior,notice,motion):
 
 func after_receipt():
 	acknowledged=true
-	show_scene()
+	if action_view and stage and stage.motion=="return":
+		cancel_action()
+	else: show_scene()
 
 func menu_key():
 	menu_button=Button.new()
@@ -595,6 +599,12 @@ func pause_game():
 	page.process_mode=Node.PROCESS_MODE_DISABLED
 	page=null
 	pause_options()
+
+func cockpit_log():
+	pause_game()
+	if paused_view:
+		paused_view.journal=true
+		history(0)
 
 func pause_options():
 	screen("HOMEWARD    /    MENU","잠시 멈춤","장면으로 돌아가려면 Esc를 누르세요.")
@@ -630,7 +640,7 @@ func status():
 	var s=trip.state
 	var r=s.run
 	var systems=[]
-	var effects={"translator":"교신 해석","stabilizer":"위험 신호 제외","booster":"연료 1 절약, 최소 1 사용","compass":"항로별 연료 표시"}
+	var effects={"translator":"교신 해석","stabilizer":"위험 신호 제외","booster":"연료 1 절약, 최소 1 사용","compass":"신호와 필요 연료 표시"}
 	for i in trip.arc.cfg.gear.size():
 		var k=trip.arc.cfg.gear[i]
 		if s.flags.get(k,false): systems.append(trip.arc.cfg.gear_names[i]+" ("+effects[k]+")")
@@ -651,7 +661,8 @@ func status():
 	option("돌아가기",return_from_log)
 
 func return_from_log():
-	if paused_view: pause_options()
+	if paused_view.get("journal",false): resume_view()
+	elif paused_view: pause_options()
 	else: show_scene()
 
 func scenery(style,motion=""):
@@ -662,20 +673,6 @@ func scenery(style,motion=""):
 	stack.size=Vector2(940,0)
 	stack.get_child(2).add_theme_font_size_override("font_size",29)
 	return vista
-
-func explore_marker(center):
-	var marker=Button.new()
-	marker.text="◆  탐험"
-	marker.position=center-Vector2(74,29)
-	marker.custom_minimum_size=Vector2(148,58)
-	marker.focus_mode=Control.FOCUS_NONE
-	marker.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-	marker.add_theme_font_override("font",font)
-	marker.add_theme_font_size_override("font_size",24)
-	marker.add_theme_color_override("font_color",Color("ffcf93"))
-	marker.tooltip_text="이 행성을 탐험해 연료를 모읍니다."
-	page.add_child(marker)
-	marker.pressed.connect(invoke.bind(page.get_instance_id(),choose.bind(EXPLORE)))
 
 func show_landing(player):
 	# Freeze simulation ticks, not wall time, so that the first playable frame
@@ -693,21 +690,25 @@ func show_landing(player):
 	intro.add_child(caption)
 	caption.scale=Vector2.ONE/4
 
-func play_departure(prior,route):
+func play_departure():
 	if DisplayServer.get_name()=="headless": return
-	departure=Orbit.new("launch",prior,"depart")
-	departure.set_course(route,prior.run.offers.size())
-	page.add_child(departure)
-	var destination=page.get_child(0)
-	destination.set_process(false)
+	var flight=trip.state.node=="CROSS"
+	departure=Cockpit.new()
+	departure.transit(self,flight)
 	var tween=departure.create_tween()
-	tween.tween_interval(0.88)
-	tween.tween_property(departure,"modulate:a",0.0,0.28)
-	tween.tween_callback(finish_departure)
+	tween.tween_interval(2.8 if flight else 0.85)
+	if not flight or (trip.preview and not direct_play): tween.tween_property(departure,"modulate:a",0.0,0.2)
+	tween.tween_callback(arrive_on_course)
+
+func arrive_on_course():
+	if not is_instance_valid(departure): return
+	finish_departure()
+	# Only a fresh departure starts the flight. Resume and Esc keep the paid checkpoint.
+	if trip.state.node=="CROSS" and (not trip.preview or direct_play):
+		choose(0)
 
 func finish_departure():
 	if not is_instance_valid(departure): return
 	departure.hide()
 	departure.queue_free()
 	departure=null
-	page.get_child(0).set_process(true)

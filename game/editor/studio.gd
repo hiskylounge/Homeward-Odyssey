@@ -16,6 +16,24 @@ var sort_id=0
 var search:LineEdit
 var name_box:LineEdit
 var dialog=""
+var backup=preload("res://editor/backup_panel.gd").new()
+var backup_queue=[]
+
+func save_copy(dir="drafts"):
+	if not super.save_copy(dir): return false
+	if backup.vault.settings.get("auto",false) and not group in backup_queue:
+		backup_queue.append(group)
+		flush_backup.call_deferred()
+	return true
+
+func flush_backup():
+	if not backup_queue or backup.active or playing or dialog!="" or campaign.active or exporting: return
+	var folder=backup_queue.pop_front()
+	backup.request(self,folder.trim_prefix(Catalog.ROOT),true)
+
+func _process(_delta):
+	if backup_queue: flush_backup()
+
 var target=""
 var message=""
 var grades=preload("res://editor/grade_panel.gd").new()
@@ -71,7 +89,7 @@ func _ready():
 	search=input_box()
 	search.position=Vector2(472,305)
 	search.size=Vector2(530,52)
-	search.placeholder_text="이름 또는 번호 검색"
+	search.placeholder_text="스테이지 이름 검색"
 	search.text_changed.connect(func(_s):filter_rows())
 	name_box=input_box()
 	name_box.position=Vector2(545,463)
@@ -374,6 +392,9 @@ func sky_motion(pos):
 
 func _draw():
 	buttons=[]
+	if backup.active:
+		backup.draw(self)
+		return
 	if playing: return
 	if campaign.active:
 		campaign.draw(self)
@@ -401,7 +422,8 @@ func _draw():
 		return
 	props()
 	txt(48,62,"ODYSSEY    /    STAGE STUDIO",30,A)
-	txt(490,47,(group.get_file() if group!="" else d.id+"  /  "+proposed),22,W,525)
+	buttons.append([Rect2(490,18,525,40),"name"])
+	txt(490,47,(Catalog.label(group) if group!="" else proposed),22,W,525)
 	txt(490,77,("고속" if d.fast_speed else "일반")+"   ·   %d초"%d.duration+("   ·   미저장" if dirty else ""),19,S)
 	btn(882,112,136,"이름 변경","name")
 	for i in 5: btn(1044+i*169,22,156,["목록 / 열기","새 작업","복제","저장","PNG 출력"][i],["open","new","copy","save","png"][i],i==3)
@@ -507,15 +529,17 @@ func input_box():
 
 func refresh_library():
 	rows=Catalog.entries(tab)
+	var names=Catalog.display_names(rows.map(func(row):return row.folder))
+	for row in rows: row.display_name=names[row.folder]
 	filter_rows()
 
 func filter_rows():
 	var query=search.text.strip_edges().to_lower()
-	library=rows.duplicate() if query.is_empty() else rows.filter(func(row):return row.folder.get_file().to_lower().contains(query))
+	library=rows.duplicate() if query.is_empty() else rows.filter(func(row):return row.name.to_lower().contains(query))
 	library.sort_custom(func(a,b):
-		if sort_id==1 and a.name!=b.name: return a.name.naturalnocasecmp_to(b.name)<0
-		if sort_id==2 and a.date!=b.date: return a.date>b.date
-		return a.number<b.number)
+		if sort_id==1 and a.date!=b.date: return a.date>b.date
+		var order=a.name.naturalnocasecmp_to(b.name)
+		return order<0 if order!=0 else a.folder<b.folder)
 	page=0
 	queue_redraw()
 
@@ -526,36 +550,37 @@ func library_draw():
 	txt(116,111,"스테이지 관리",38,A)
 	for i in 3: btn(478+i*200,70,190,Modes[i],"tab"+str(i),tab==i)
 	btn(1082,70,181,"본편 관리","campaign",true)
-	btn(1280,70,285,"저장 폴더 열기","root")
-	btn(1585,70,208,"닫기","close")
+	btn(1275,70,176,"백업 / 복원","backup")
+	btn(1463,70,180,"저장 폴더","root")
+	btn(1655,70,138,"닫기","close")
 	txt(116,193,"원본",25,O)
 	for k in 2:
 		txt(212,193+k*61,"고속" if k else "일반",22,S)
 		for j in (8 if tab==0 else 12):
 			btn(311+j*124,158+k*61,111,"%02d"%(j+1),"load%d"%(tab*100+j*2+k))
 	txt(116,341,"내 스테이지   ·   %d개"%library.size(),28,A)
-	btn(1030,304,282,"정렬   /   "+["번호순","이름순","최근 저장순"][sort_id],"sort")
+	btn(1030,304,282,"정렬   /   "+["이름순","최근 저장순"][sort_id],"sort")
 	btn(1352,304,105,"이전","prev")
 	txt(1490,340,"%d / %d"%[page+1,maxi(1,ceili(library.size()/7.0))],23)
 	btn(1680,304,112,"다음","next")
-	for x in [[115,"번호"],[237,"스테이지 이름"],[819,"일반  /  승인본"],[1149,"고속  /  승인본"],[1516,"묶음 관리"]]: txt(x[0],412,x[1],21,S)
+	for x in [[116,"스테이지 이름"],[819,"일반  /  승인본"],[1149,"고속  /  승인본"],[1516,"묶음 관리"]]: txt(x[0],412,x[1],21,S)
 	for i in mini(7,library.size()-page*7):
 		var idx=i+page*7
 		var row=library[idx]
 		var y=434+76*i
 		var ref=":"+str(idx)
-		txt(116,y+35,"%03d"%row.number,25,O)
-		txt(237,y+35,row.name,24,A if row.folder==group else W,548)
+		txt(116,y+35,row.display_name,21 if row.display_name!=row.name else 24,A if row.folder==group else W,680)
+		buttons.append([Rect2(108,y,688,52),"rename"+ref])
 		for k in 2:
 			var lvl=row.levels[k]
 			var x=806+320*k
 			btn(x,y,199,status[lvl] if lvl>=0 else "+ 만들기","variant"+str(k)+ref,lvl==4)
-			if row.approved[k]: btn(x+207,y,90,"승인","approved"+str(k)+ref)
+			if row.approved[k]: btn(x+207,y,90,"사본","approved"+str(k)+ref)
 		btn(1460,y,102,"이름","rename"+ref)
 		btn(1572,y,102,"폴더","dir"+ref)
 		btn(1684,y,106,"삭제","trash"+ref)
 	if not library: txt(528,644,"저장한 스테이지가 없거나 검색 결과가 없습니다.",31,S)
-	txt(116,1008,message if message!="" else "상태 버튼으로 열기   ·   + 만들기는 반대 속도의 배치를 복사합니다.   ·   승인 버튼은 별도 사본을 엽니다.",22,S)
+	txt(116,1008,message if message!="" else "상태 버튼으로 열기   ·   + 만들기는 반대 속도의 배치를 복사합니다.   ·   이름 클릭으로 변경   ·   사본 버튼은 승인본을 복사해 엽니다.",22,S)
 
 func prompt(kind,folder=""):
 	dialog=kind
@@ -580,22 +605,23 @@ func draw_dialog():
 		txt(545,463,("고속" if d.fast_speed else "일반")+"   ·   선택한 시간만큼 평지가 만들어집니다.",24,W)
 		for i in RUN_TIMES.size():
 			var seconds=RUN_TIMES[i]
-			var x=545+i*282
-			btn(x,510,256,"%d초   ·   %d구간"%[seconds,seconds/5],"time"+str(seconds))
-			txt(x+52,605,"%d px"%run_width(seconds,d.fast_speed),23,S)
-		btn(1156,649,205,"취소","cancel")
+			var x=545+(i%3)*282
+			var y=482+(i/3)*103
+			btn(x,y,256,"%d초   ·   %d구간"%[seconds,seconds/5],"time"+str(seconds))
+			txt(x+52,y+80,"%d px"%run_width(seconds,d.fast_speed),23,S)
+		btn(1156,680,205,"취소","cancel")
 		return
 	txt(545,412,numeric[0]+" 직접 입력" if dialog=="numeric" else "스테이지 묶음 삭제" if dialog=="trash" else "스테이지 이름   /   최대 28자",34,A)
 	if dialog=="numeric":
 		var hint=("정수" if integer_value() else "숫자")+"   %s ~ %s"%[numeric[4],numeric[5]]
 		if numeric[0]=="맵 길이(초)":
-			hint="60, 75, 90 중 하나를 입력하세요."
+			hint="15, 30, 45, 60, 75, 90 중 하나를 입력하세요."
 			txt(545,452,"끝부분만 변경됩니다. 줄인 구간은 다시 늘리면 복원됩니다.",21,S)
 		txt(545,583,("다시 입력하세요    ·    " if invalid else "")+hint+"      /      Enter 적용     Esc 취소",23,O if invalid else S)
 	elif dialog=="trash":
-		txt(545,505,target.get_file(),25,W,816)
+		txt(545,505,Catalog.label(target),25,W,816)
 		txt(545,573,"일반·고속과 승인본을 함께 Workshop/Trash로 옮깁니다.",24,O)
-	else: txt(545,583,"일반·고속에 같은 이름을 사용합니다. 번호는 자동으로 붙습니다.",22,S)
+	else: txt(545,583,"한글·영문·숫자·_ 사용 가능   ·   폴더와 파일 이름을 함께 변경합니다.",22,S)
 	btn(953,649,184,"취소","cancel")
 	btn(1156,649,205,"적용" if dialog=="numeric" else "삭제 확인" if dialog=="trash" else "이름 적용","apply",true)
 
@@ -660,9 +686,13 @@ func apply_dialog():
 	elif title=="": return
 	elif target!="":
 		var renamed=Catalog.rename(target,title)
-		if renamed=="": message="이름 변경 실패   ·   파일 사용 여부를 확인하세요."
+		if renamed=="": message="이름 변경 실패   ·   중복 이름 또는 사용 중인 파일을 확인하세요."
 		else:
-			if group==target: group=renamed
+			if group==target:
+				group=renamed
+				proposed=title
+			if backup.vault.settings.get("auto",false) and renamed not in backup_queue: backup_queue.append(renamed)
+			if browser and search.text!="": search.clear()
 			message="이름 변경 완료"
 	else:
 		proposed=title
@@ -709,7 +739,8 @@ func manage(cmd):
 		"apply": apply_dialog()
 		"cancel": close_dialog()
 		"name": prompt("rename",group)
-		"sort": sort_id=(sort_id+1)%3; filter_rows()
+		"sort": sort_id=1-sort_id; filter_rows()
+		"backup": backup.open(self)
 		"campaign":
 			browser=false
 			campaign.open(self)
@@ -790,7 +821,7 @@ func act(cmd):
 		close_dialog()
 		cmd="new"
 	if cmd=="duration":
-		numeric=["맵 길이(초)",d,"duration",15,60,90]
+		numeric=["맵 길이(초)",d,"duration",15,15,90]
 		invalid=false
 		prompt("numeric")
 		return
@@ -885,7 +916,7 @@ func act(cmd):
 					open_data(prev,group)
 					edited=true
 					undo=history
-					section=pos
+					section=mini(pos,ceili(d.duration/5.0)-1)
 					d.review=0
 					dirty=true
 					rebuild()
@@ -939,7 +970,7 @@ func export_maps():
 		overview=i<0
 		section=maxi(i,0)
 		if d.mode==0: frame_run()
-		note=("전체 지도   ·   " if overview else "구간 %02d   ·   "%(section+1))+group.get_file()
+		note=("전체 지도   ·   " if overview else "구간 %02d   ·   "%(section+1))+Catalog.label(group)
 		queue_redraw()
 		await RenderingServer.frame_post_draw
 		var img=get_viewport().get_texture().get_image()
@@ -1074,7 +1105,10 @@ func back():
 	rebuild()
 
 func _notification(what):
-	if what==NOTIFICATION_WM_CLOSE_REQUEST and edited and not d.is_empty(): save()
+	if what==NOTIFICATION_WM_CLOSE_REQUEST:
+		if edited and not d.is_empty(): save()
+		flush_backup()
+		if backup.auto_prompt: backup.vault.record("종료 시 덮어쓰기 보류   ·   수동 백업 필요")
 
 # Temporary vertical drop for the Studio preview only.
 func probe_meteor():
@@ -1091,6 +1125,9 @@ func probe_meteor():
 	full=false
 
 func _input(e):
+	if backup.active:
+		backup.handle(self,e)
+		return
 	if campaign.active:
 		campaign.handle(self,e)
 		return

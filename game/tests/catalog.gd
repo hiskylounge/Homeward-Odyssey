@@ -15,6 +15,15 @@ func snap(id):
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png(OS.get_environment("FLIGHT_SHOTS")+"/Catalog_"+id+".png")
 
+func click_at(x,y):
+	await process_frame
+	await process_frame
+	var e=InputEventMouseButton.new()
+	e.position=Vector2(x,y)
+	e.button_index=MOUSE_BUTTON_LEFT
+	e.pressed=true
+	ui._input(e)
+
 func run():
 	if OS.get_environment("FLIGHT_SHOTS")=="" or not OS.get_environment("APPDATA").contains("catalog-test"): quit(2); return
 	ui=load("res://editor/studio.tscn").instantiate()
@@ -38,11 +47,19 @@ func run():
 			check(ui.group.contains("_%03d_"%(i+count+1)),"auto number "+ui.group)
 		ui.act("open")
 		check(ui.library.size()==count+12,"count")
+		check(ui.sort_id==0,"default sort")
+		for j in range(1,ui.library.size()):
+			check(ui.library[j-1].name.naturalnocasecmp_to(ui.library[j].name)<=0,"title order")
+		ui.search.text="001"
+		ui.filter_rows()
+		check(ui.library.is_empty(),"no internal number search")
+		ui.search.clear()
+		ui.filter_rows()
 		ui.act("next")
 		check(ui.page==1,"page")
 		ui.act("prev")
 		ui.act("sort")
-		ui.act("sort")
+		check(ui.sort_id==1,"recent")
 		ui.act("sort")
 		ui.act("close")
 	ui.act("open")
@@ -58,10 +75,16 @@ func run():
 	ui.act("open")
 	ui.search.text="귀환"
 	ui.filter_rows()
-	ui.act("rename:0")
-	ui.name_box.text="귀환_최종"
+	# Exercise a legacy bare filename alongside newly named variants.
+	check(DirAccess.rename_absolute(Catalog.variant(folder,false),folder+"/normal.json")==OK,"old format")
+	await click_at(320,455)
+	check(ui.dialog=="rename","click title")
+	ui.name_box.text="귀환_A01_최종"
 	ui.act("apply")
-	check(ui.group.ends_with("귀환_최종") and Catalog.fetch(Catalog.variant(ui.group,false)).uid==uid and FileAccess.file_exists(Catalog.variant(ui.group,true,true)),"rename")
+	check(ui.group.ends_with("귀환_A01_최종") and Catalog.fetch(Catalog.variant(ui.group,false)).uid==uid and FileAccess.file_exists(Catalog.variant(ui.group,true,true)),"rename")
+	for suffix in ["normal.json","fast.json","fast_approved.json"]:
+		check(FileAccess.file_exists(ui.group+"/귀환_A01_최종_"+suffix),"filename "+suffix)
+		check(not FileAccess.file_exists(ui.group+"/"+suffix),"legacy moved")
 	ui.search.clear()
 	ui.filter_rows()
 	ui.act("next")
@@ -80,5 +103,23 @@ func run():
 	check(ui.save() and ui.group.contains("_013_"),"no reuse")
 	ui.act("open")
 	await snap("home")
+	ui.act("close")
+	ui.d.review=4
+	ui.save_copy("approved")
+	ui.save()
+	var approved_uid=ui.d.uid
+	var saved=Catalog.variant(ui.group,false,true)
+	ui.act("open")
+	ui.search.text=Catalog.label(ui.group)
+	ui.filter_rows()
+	await click_at(1050,456)
+	check(not ui.browser and ui.group=="" and ui.d.uid!=approved_uid and ui.d.review==0,"copy from approval")
+	check(Catalog.fetch(saved).uid==approved_uid and Catalog.fetch(saved).review==4,"approval intact")
+	var first=Catalog.make(0,"RUN_002_N")
+	var second=Catalog.make(0,"run_002_n")
+	check(Catalog.label(first)=="RUN_002_N" and Catalog.label(second)=="run_002_n_2","new duplicate")
+	check(Catalog.rename(second,"RUN_002_N")=="","reject collision")
+	var names=Catalog.display_names(["RUN_001_같은 이름","RUN_046_같은 이름"])
+	check(names.values()[0]!=names.values()[1],"old duplicates")
 	print("CATALOG ERRORS ",errors)
 	quit(errors)

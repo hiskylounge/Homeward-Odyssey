@@ -53,10 +53,10 @@ func save_copy(dir="drafts"):
 
 func save():
 	var ok=save_copy()
-	note="저장 완료   ·   "+group.get_file() if ok else "저장 실패   ·   폴더와 여유 공간 확인"
+	note="저장 완료   ·   "+Catalog.label(group) if ok else "저장 실패   ·   폴더와 여유 공간 확인"
 	return ok
 
-const RUN_TIMES=[60,75,90]
+const RUN_TIMES=[15,30,45,60,75,90]
 
 func run_width(seconds,fast):
 	return Course.base_speed*(Course.fast_ratio if fast else 1.0)*seconds

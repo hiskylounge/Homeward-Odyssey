@@ -30,7 +30,18 @@ static func environment(m,b:Dictionary):
 	for s in m.track.parts:
 		if s.right<left: continue
 		if s.left>right: break
-		var count:=maxi(1,ceili((s.right-s.left)/8)) if s.change!=0 else 1
+		# Tiny round-off in an otherwise flat strip must not create hundreds of chords.
+		var width:float=s.right-s.left
+		var curved:bool=absf(s.change)*width*width*0.125>1e-8
+		var count:=maxi(1,ceili(width/8)) if curved else 1
+		# Once a falling ray is below the entire quadratic it can still hit
+		# a cliff face, but cannot hit any of the top edges.
+		if curved and b.vy<0:
+			var low:float=minf(s.start,s.end)
+			if s.change>0: low=minf(low,s.height(s.left-s.grade/s.change))
+			var last:=minf(until,(low-b.r-b.y)/b.vy)
+			if last<0 or maxf(b.x,b.x+b.vx*last)+b.r<s.left or minf(b.x,b.x+b.vx*last)-b.r>s.right:
+				count=0
 		var x:float=s.left
 		var y:float=s.start
 		for j in range(1,count+1):
@@ -47,16 +58,6 @@ static func environment(m,b:Dictionary):
 			if t<until:
 				until=t
 				name="T%02d"%(s.id+1)
-	if m.get("ledge_field"):
-		for block in m.ledge_field.blocks:
-			var s=block.floor
-			if block.gone or not block.shield or s.right<left or s.left>right: continue
-			var t=edge(b.x-s.left,b.y-s.start,b.vx,b.vy,b.r,s.right-s.left,0)
-			for side in [s.left,s.right]:
-				t=minf(t,edge(b.x-side,b.y-s.start,b.vx,b.vy,b.r,0,block.bottom-s.start))
-			if t<until:
-				until=t
-				name="LEDGE_%d"%s.id
 	if m.obstacles:
 		for o in m.obstacles.items:
 			if o.left>right: break
@@ -70,6 +71,33 @@ static func environment(m,b:Dictionary):
 					name=o.id
 	b.stop=b.at+until
 	b.surface=name
+	if m.get("ledge_field"):
+		# Only ledges change during flight. Keep the static hit on the ray so
+		# prediction forks can share it even when a shield moves or vanishes.
+		b.static_stop=b.stop
+		b.static_surface=name
+		refresh_ledges(m,b,b.at)
+
+static func refresh_ledges(m,ray:Dictionary,now:float):
+	var b:=ray.duplicate()
+	b.x+=b.vx*(now-b.at)
+	b.y+=b.vy*(now-b.at)
+	b.at=now
+	var until:float=b.static_stop-now
+	var name:String=b.static_surface
+	var left:=minf(b.x,b.x+b.vx*until)-float(b.r)
+	var right:=maxf(b.x,b.x+b.vx*until)+float(b.r)
+	for block in m.ledge_field.blocks:
+		var s=block.floor
+		if block.gone or not block.shield or s.right<left or s.left>right: continue
+		var t=edge(b.x-s.left,b.y-s.start,b.vx,b.vy,b.r,s.right-s.left,0)
+		for side in [s.left,s.right]:
+			t=minf(t,edge(b.x-side,b.y-s.start,b.vx,b.vy,b.r,0,block.bottom-s.start))
+		if t<until:
+			until=t
+			name="LEDGE_%d"%s.id
+	ray.stop=now+until
+	ray.surface=name
 
 static func strike(m,b:Dictionary,dt:float,dx:float,flying:bool) -> float:
 	var age:float=m.now-b.at

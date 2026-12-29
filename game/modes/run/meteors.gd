@@ -26,11 +26,73 @@ var zone_key=""
 var zone_end=INF
 var zone={}
 
+# Keep the forecast off the live movement model. A suspended solver owns
+# only a snapshot, and the live clock decides when to resume it.
+signal forecast_tick
+var worker
+var resume_on:Signal
+var deadline:=0
+var done:=false
+var cancelled:=false
+var start_view:float
+var start_base:float
+const SLICE_US=3500
+
+func stop_worker():
+	if worker:
+		worker.cancelled=true
+		forecast_tick.emit()
+		worker=null
+
+func solve(snapshot,slot):
+	await attempt(snapshot,slot)
+	done=true
+
+func slice(m,slot,until):
+	if worker:
+		worker.deadline=until
+		forecast_tick.emit()
+	else:
+		var snapshot=m.fork_motion()
+		worker=snapshot.skyfall
+		worker.start_view=m.view_x()
+		worker.start_base=m.camera.base
+		worker.active=active.duplicate(true)
+		worker.zone_key=zone_key
+		worker.zone_end=zone_end
+		worker.rng=rng
+		worker.resume_on=forecast_tick
+		worker.deadline=until
+		worker.solve(snapshot,slot)
+	if not worker.done: return false
+	for event in worker.logbook:
+		if event.event=="spawn":
+			var b=event.body
+			# Launch from the edge now, never partway down an old trajectory.
+			var age=m.now-b.at
+			if age>0:
+				b.at=m.now
+				if b.aim>0: b.aim+=age
+				b.x+=m.view_x()-worker.start_view
+				b.y+=m.camera.base-worker.start_base
+				Geo.environment(m,b)
+				var reason=blocked(m,b)
+				if age>0.5 or reason!="" or (b.kind=="target" and (m.camera.locked>=0 or m.available()==0)):
+					logbook.append({"event":"cancel","time":m.now,"id":slot.id,"reason":"stale"})
+					continue
+			proof=event.route
+			active.append(b)
+			event.time=m.now
+		logbook.append(event)
+	worker=null
+	return true
+
 func select_zone(m):
 	var key=str(floori(m.x/(5*m.speed)))
 	var zones=cfg.get("zones",{})
 	if not zones.has(key) or m.x>=m.speed*m.track.seconds: key=""
 	if key==zone_key: return
+	stop_worker()
 	zone_key=key
 	zone=zones.get(key,{})
 	zone_end=(int(key)+1)*5*m.speed if key!="" else INF
@@ -61,7 +123,8 @@ func drop_pins(m):
 		Geo.environment(m,b)
 		# Authored drops are deterministic. Use the solver for input hints only.
 		proof=[]
-		var reason=reject(m,b)
+		var reason="manual"
+		if not (m.finish_x>0 and m.get("ledge_field")!=null): reason=await reject(m,b)
 		active.append(b)
 		logbook.append({"event":"spawn","time":m.now,"body":b,"trial":1,
 			"route":proof if reason=="" else []})
@@ -132,16 +195,25 @@ func advance(m):
 	if zone_key=="" and not cfg.get("global_enabled",true): return
 	if next_cycle==0: next_cycle=m.clock.safety/1e6
 	if m.now+1e-7>=next_cycle: reserve(m)
+	var sliced=m.finish_x>0 and m.get("ledge_field")!=null
+	var until:=Time.get_ticks_usec()+SLICE_US
 	while pending and pending[0].due<=m.tick:
-		var slot:Dictionary=pending.pop_front()
+		var slot:Dictionary=pending[0]
 		var started:=Time.get_ticks_usec()
-		attempt(m,slot)
+		if sliced:
+			if started>=until: break
+			if not slice(m,slot,until):
+				peak_us=maxi(peak_us,Time.get_ticks_usec()-started)
+				break
+		else: attempt(m,slot)
+		pending.pop_front()
 		var cost:=Time.get_ticks_usec()-started
 		peak_us=maxi(peak_us,cost)
 		if cost>10000 and "--stress" in OS.get_cmdline_user_args(): print("SLOW ",m.clock.stage_id," ",seed_value," ",slot.kind," ",m.now," ",cost," ",logbook.back().event)
 		checks+=1
 
 func finish(m):
+	stop_worker()
 	if testing: return
 	logbook.append({"event":"end","time":m.now,"reason":m.fail,"cancelled":pending.size(),"hit":victim if m.fail=="METEOR" else {}})
 	pending.clear()
@@ -151,11 +223,12 @@ func attempt(m,slot:Dictionary):
 		logbook.append({"event":"cancel","time":m.now,"id":slot.id,"reason":"control"})
 		return
 	for trial in int(cfg.attempts):
-		var b:=candidate(m,slot)
+		if cancelled: return
+		var b:Dictionary=await candidate(m,slot)
 		var why:="aim"
 		if b:
 			Geo.environment(m,b)
-			why=reject(m,b)
+			why=await reject(m,b)
 			if why=="":
 				active.append(b)
 				logbook.append({"event":"spawn","time":m.now,"body":b,"trial":trial+1,"route":proof})
@@ -188,7 +261,6 @@ func candidate(m,slot:Dictionary) -> Dictionary:
 		x=dest-vx*t
 		y=m.camera.base-vy*t
 	else:
-		var q=m.fork_motion()
 		var hz:=Engine.physics_ticks_per_second
 		var second:bool=rng.randf()<cfg.path_double_chance
 		var jump_at:=INF
@@ -197,12 +269,16 @@ func candidate(m,slot:Dictionary) -> Dictionary:
 			if feature==INF: return {}
 			jump_at=feature-m.speed*rng.randf_range(.34,.84)
 			if jump_at<m.x or jump_at>m.x+m.speed*1.8: return {}
+		var q=m.fork_motion()
 		var start:=roundi(hz*(1.23 if kind=="path" else 1.57))
 		for j in range(1,hz*3):
 			if kind=="path" and jump_tick<0 and q.x>=jump_at and q.available()>0:
 				if q.press(): jump_tick=j-1
 			if kind=="path" and second and jump_tick>=0 and j-1-jump_tick==roundi(cfg.double_delay*hz) and q.air and q.available()==1:
 				if q.press(): double_tick=j-1
+			if deadline and Time.get_ticks_usec()>=deadline:
+				await resume_on
+				if cancelled: return {}
 			q.predict()
 			if q.fail or q.clock.result or q.clock.paused: return {}
 			if j<start or (kind=="path" and second and double_tick<0) or (kind=="path" and (jump_tick<0 or not q.air or j-jump_tick<hz*.12)): continue
@@ -242,7 +318,7 @@ func next_feature(m) -> float:
 		if s.right>m.x and (s.rise>0 or s.gap>0): next=minf(next,s.right)
 	return next
 
-func reject(m,b:Dictionary) -> String:
+func blocked(m,b:Dictionary) -> String:
 	if zone_key!="" and not b.get("fixed",false):
 		var landing:float=b.x+b.vx*(b.stop-b.at)
 		if landing<zone_end-5*m.speed or landing>=zone_end: return "outside_zone"
@@ -262,6 +338,12 @@ func reject(m,b:Dictionary) -> String:
 		var enter:=Geo.circle(dx,dy,vx,vy,r)
 		var leave:=span-Geo.circle(dx+span*vx,dy+span*vy,-vx,-vy,r)
 		if leave-enter>=cfg.overlap_seconds: return "overlap"
+	return ""
+
+func reject(m,b:Dictionary) -> String:
+	var reason:=blocked(m,b)
+	if reason!="": return reason
+	var guarded:bool=m.is_fast and m.track.label in ["RUN_07","RUN_08"]
 	# Search for a witness with the real physics including all visible hazards.
 	# No new input before reaction time. When controls are spent, wait until
 	# landing plus the reaction time before allowing an input.
@@ -274,6 +356,9 @@ func reject(m,b:Dictionary) -> String:
 	root.skyfall.active.append(b.duplicate() if moving else b)
 	var wait:float=cfg.reaction if m.available()>0 else INF
 	while root.now-m.now+1e-7<wait:
+		if deadline and Time.get_ticks_usec()>=deadline:
+			await resume_on
+			if cancelled: return "cancel"
 		root.predict(stride)
 		if root.fail or (guarded and (root.step_speed>0 or root.wall_speed>0)): return "reaction"
 		if root.clock.result:
@@ -281,6 +366,7 @@ func reject(m,b:Dictionary) -> String:
 			return ""
 		if wait==INF and not root.air: wait=root.now-m.now+cfg.reaction
 	for delay in [-1.0,1.12,1.32,1.0,1.52,1.72]:
+		if cancelled: return "cancel"
 		var q=root.fork_motion()
 		q.skyfall.active=root.skyfall.active.duplicate(moving)
 		var path:=[]
@@ -298,17 +384,20 @@ func reject(m,b:Dictionary) -> String:
 				if (chosen or must) and q.press():
 					path.append(q.tick-m.tick)
 					if chosen: fired=true
+			if deadline and Time.get_ticks_usec()>=deadline:
+				await resume_on
+				if cancelled: return "cancel"
 			q.predict(stride)
 			if q.fail or (guarded and (q.step_speed>0 or q.wall_speed>0)): break
 			if q.x>feature+120: feature=next_feature(q)
 			if not q.skyfall.active and not q.air and feature-q.x>q.speed*1.8:
-				if guarded and not timing_room(root,m.tick,path,limit,stride):
+				if guarded and not await timing_room(root,m.tick,path,limit,stride):
 					if b.kind=="path": break
 					return "timing"
 				proof=path
 				return ""
 		if q.fail and path.is_empty() and q.now-m.now<=wait: break
-		if q.clock.result.get("success",false) and (not guarded or timing_room(root,m.tick,path,limit,stride)):
+		if q.clock.result.get("success",false) and (not guarded or await timing_room(root,m.tick,path,limit,stride)):
 			proof=path
 			return ""
 	return "no_escape"
@@ -325,10 +414,11 @@ func timing_room(root,start:int,path:Array,limit:float,stride:int) -> bool:
 	var middle:=roundi(width*.5/stride)*stride
 	var previous:=-1
 	for shift:int in [middle,width,0]:
+		if cancelled: return false
 		var first:=maxi(root.tick,at-shift)
 		if first==previous: continue
 		previous=first
-		if test_window(root,start,path,limit,stride,at,first,width): return true
+		if await test_window(root,start,path,limit,stride,at,first,width): return true
 		if at==root.tick: break
 	return false
 
@@ -345,6 +435,9 @@ func test_window(root,start:int,path:Array,limit:float,stride:int,at:int,first:i
 				if q.tick>=due:
 					if q.tick!=due or not q.press(): return false
 					index+=1
+			if deadline and Time.get_ticks_usec()>=deadline:
+				await resume_on
+				if cancelled: return false
 			q.predict(stride)
 			if q.fail or q.step_speed>0 or q.wall_speed>0: return false
 			if index==path.size() and not q.air and not q.skyfall.active: break

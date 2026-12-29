@@ -11,6 +11,9 @@ func check(ok,what):
 func snap(label):
 	ui.queue_redraw()
 	await process_frame
+	if DisplayServer.get_name()=="headless":
+		await process_frame
+		return
 	await RenderingServer.frame_post_draw
 	if label!="": root.get_texture().get_image().save_png(OS.get_environment("FLIGHT_SHOTS")+"/Fixed_"+label+".png")
 
@@ -38,7 +41,7 @@ func click(action):
 	check(false,action)
 
 func run():
-	if OS.get_environment("FLIGHT_SHOTS")=="" or DisplayServer.get_name()=="headless": quit(2); return
+	if OS.get_environment("FLIGHT_SHOTS")=="" or not ProjectSettings.globalize_path("user://").contains("-test-"): quit(2); return
 	ui=load("res://editor/studio.tscn").instantiate()
 	root.add_child(ui)
 	for fast in [false,true]:
@@ -51,7 +54,7 @@ func run():
 				var x=minf(original.length,ui.total)*i/128
 				var track=ui.model.track
 				check(absf(original.parts[original.index(x)].height(x)-track.parts[track.index(x)].height(x))<0.001,"legacy shape")
-		for seconds in [60,75,90]:
+		for seconds in [15,30,45,60,75,90]:
 			await snap("")
 			click("new")
 			await snap("times" if seconds==75 and not fast else "")

@@ -3,6 +3,7 @@ const ROOT="user://Workshop/"
 const MODES=["RUN","FLAPPY","SHOOTING"]
 const BIN=ROOT+"Trash/"
 const SPEEDS=["normal","fast"]
+const FILES=["normal.json","normal_approved.json","fast.json","fast_approved.json","legacy.json"]
 
 static func folders(path):
 	return DirAccess.get_directories_at(path) if DirAccess.dir_exists_absolute(path) else PackedStringArray()
@@ -22,13 +23,48 @@ static func store(path,obj):
 	file.close()
 	return valid and DirAccess.rename_absolute(path+".tmp",path)==OK
 
+# Speed and review are logical slots. Old folders keep their bare names until renamed.
+static func slot(folder,suffix):
+	var bare=folder.path_join(suffix)
+	if suffix=="legacy.json": return bare
+	var named=folder.path_join(label(folder)+"_"+suffix)
+	if FileAccess.file_exists(bare) and not FileAccess.file_exists(named): return bare
+	return named
+
 static func variant(folder,fast,approved=false):
-	return folder+"/"+SPEEDS[int(fast)]+("_approved" if approved else "")+".json"
+	return slot(folder,SPEEDS[int(fast)]+("_approved" if approved else "")+".json")
 
 static func clean(value):
 	var label=value.strip_edges().validate_filename().left(28)
 	while label.ends_with("."): label=label.left(-1).strip_edges()
 	return label
+
+static func unique_title(base,title,exclude=""):
+	var used={}
+	for item in folders(base):
+		if item!=exclude and item.count("_")>=2:
+			used[label(item).to_lower()]=true
+	var candidate=title
+	var i=2
+	while used.has(candidate.to_lower()):
+		var suffix="_"+str(i)
+		candidate=title.left(28-suffix.length())+suffix
+		i+=1
+	return candidate
+
+# Distinguish old same-name folders without changing any saved data.
+static func display_names(paths):
+	var seen={}
+	var result={}
+	for path in paths:
+		var title=label(path)
+		var key=title.to_lower()
+		result[path]=title
+		if seen.has(key):
+			for other in [seen[key],path]:
+				result[other]=label(other)+"   ·   동명 폴더 "+other.get_file().get_slice("_",1)
+		seen[key]=path
+	return result
 
 static func make(mode,title):
 	var prefix=MODES[mode]
@@ -41,6 +77,7 @@ static func make(mode,title):
 				number=maxi(number,int(item.get_slice("_",1)))
 	var label=clean(title)
 	if label.is_empty(): label="새 스테이지"
+	label=unique_title(base,label)
 	var folder=base+prefix+"_%03d_"%(number+1)+label
 	return folder if DirAccess.make_dir_absolute(folder)==OK else ""
 
@@ -50,10 +87,39 @@ static func label(folder):
 static func rename(folder,title):
 	var name=clean(title)
 	if name.is_empty(): return ""
+	if name!=label(folder) and unique_title(folder.get_base_dir(),name,folder.get_file())!=name: return ""
 	var target=folder.left(-label(folder).length())+name
-	if target==folder: return folder
-	if DirAccess.dir_exists_absolute(target): return ""
-	return target if DirAccess.rename_absolute(folder,target)==OK else ""
+	var case_only=OS.get_name()=="Windows" and target.to_lower()==folder.to_lower()
+	if target!=folder and not case_only and DirAccess.dir_exists_absolute(target): return ""
+	var moves={}
+	for suffix in FILES:
+		if suffix=="legacy.json": continue
+		var source=slot(folder,suffix)
+		var dest=folder.path_join(name+"_"+suffix)
+		if not FileAccess.file_exists(source): continue
+		if source!=folder.path_join(suffix) and FileAccess.file_exists(folder.path_join(suffix)): return ""
+		if source==dest: continue
+		if FileAccess.file_exists(dest) and not (case_only and source.to_lower()==dest.to_lower()): return ""
+		moves[source]=dest
+	if target!=folder: moves[folder]=target
+	var done=[]
+	for source in moves:
+		if not move_path(source,moves[source]):
+			done.reverse()
+			for prior in done: move_path(moves[prior],prior)
+			return ""
+		done.append(source)
+	return target
+
+static func move_path(source,dest):
+	if OS.get_name()=="Windows" and source.to_lower()==dest.to_lower():
+		var temp=source+".rename_tmp"
+		if FileAccess.file_exists(temp) or DirAccess.dir_exists_absolute(temp): return false
+		if DirAccess.rename_absolute(source,temp)!=OK: return false
+		if DirAccess.rename_absolute(temp,dest)==OK: return true
+		DirAccess.rename_absolute(temp,source)
+		return false
+	return not FileAccess.file_exists(dest) and not DirAccess.dir_exists_absolute(dest) and DirAccess.rename_absolute(source,dest)==OK
 
 static func discard(folder):
 	if not folder.get_base_dir().get_file() in MODES or folder.get_base_dir().get_base_dir()!=ROOT.trim_suffix("/"): return false

@@ -275,13 +275,8 @@ func advance(m,dt):
 	if changed and m.skyfall:
 		for ray in m.skyfall.active:
 			if ray.stop<=m.now: continue
-			var future=ray.duplicate()
-			future.x+=ray.vx*(m.now-ray.at)
-			future.y+=ray.vy*(m.now-ray.at)
-			future.at=m.now
-			m.Geo.environment(m,future)
-			ray.stop=future.stop
-			ray.surface=future.surface
+			if not ray.has("static_stop"): m.Geo.environment(m,ray)
+			m.Geo.refresh_ledges(m,ray,m.now)
 
 func vertical(m,b,target,dt):
 	var s=b.floor

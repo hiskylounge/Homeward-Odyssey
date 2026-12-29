@@ -11,6 +11,9 @@ func check(ok,what):
 func snap(label):
 	ui.queue_redraw()
 	await process_frame
+	if DisplayServer.get_name()=="headless":
+		await process_frame
+		return
 	await RenderingServer.frame_post_draw
 	if label!="": root.get_texture().get_image().save_png(OS.get_environment("FLIGHT_SHOTS")+"/Resize_"+label+".png")
 
@@ -49,7 +52,7 @@ func enter_time(value):
 	check(ui.run_length==ui.speed*value and ui.model.clock.target==value*1000000,"length & timer")
 
 func run():
-	if OS.get_environment("FLIGHT_SHOTS")=="" or DisplayServer.get_name()=="headless": quit(2); return
+	if OS.get_environment("FLIGHT_SHOTS")=="" or not ProjectSettings.globalize_path("user://").contains("-test-"): quit(2); return
 	ui=load("res://editor/studio.tscn").instantiate()
 	root.add_child(ui)
 	for fast in [false,true]:
@@ -67,6 +70,8 @@ func run():
 		check(ui.dialog=="numeric" and ui.invalid and ui.d.duration==60,"invalid")
 		ui.close_dialog()
 		await snap("")
+		for length in [15,30,45,60]:
+			await enter_time(length)
 		var old=ui.d.items.duplicate(true)
 		await enter_time(75)
 		check(old.all(func(o):return o in ui.d.items),"preserve rocks")

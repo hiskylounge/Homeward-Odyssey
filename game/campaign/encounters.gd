@@ -54,7 +54,7 @@ func context(s):
 	if id=="4막-S72" and state.marks.has("pulse"): t+="\n항해 일지에 적어 둔 두 박동의 간격과 같다."
 	if id=="4막-S84" and state.marks.has("saved_ark"): t+="\n방주에서 구조했던 이들이 내 신호를 알아봤다."
 	if id=="3막-S53" and state.done.has("2막-S25"): t+="\n기억 제한 구역에서 내렸던 판단이 떠오른다."
-	if id in ["4막-S72","4막-S76","3막-S37","3막-S51"] and s.flags.get("stabilizer",false): t+="\n장치가 잡음을 줄인다. 그 아래서 같은 파형이 계속된다."
+	if id in ["4막-S72","4막-S76","3막-S37","3막-S51"] and s.flags.get("stabilizer",false): t+="\n정신 안정 장치가 잡음을 줄인다. 그 아래서 같은 파형이 계속된다."
 	if id in ["2막-S05","2막-S13","3막-S58"]: t+="\n"+("번역기가 대화의 뜻을 짚어 낸다." if s.flags.get("translator",false) else "소리는 들리지만 뜻을 알아들을 수 없다.")
 	if state.phase=="post" and id in ["2막-S07","2막-S08","2막-S14","4막-S70","4막-S79"]: t="위기를 넘긴 이들이 내게 다음 행동을 묻는다."
 	if state.phase=="fallback": t="응답이 끊겼다. 다른 방법을 골라야 한다."
@@ -82,6 +82,7 @@ func options(s):
 		if not allowed(s,o): continue
 		var item=o.duplicate()
 		if item.mode in ["선택","협상"]: item.mode=""
+		if item.choice.begins_with("ML"): item.hint="번역기 대응"
 		if item.choice=="E02-1": item.label="태양계 확인 후 기계 신체로 전환하기로 합의한다"
 		if item.choice=="E03-1": item.label="회수선에 신원을 보내고 접선에 동의한다"
 		if item.choice=="EX04-1" and not s.run.marks.has("R_MID"): continue
@@ -196,7 +197,8 @@ func resolve(s,o,won):
 	if delta:
 		var before=s.fuel
 		s.fuel=clampi(s.fuel+delta,0,config.capacity)
-		s.message+="  ·  연료 %+d"%(s.fuel-before)
+		s.message+="  ·  연료 %d → %d (%+d)"%[before,s.fuel,s.fuel-before]
+		if before+delta>config.capacity: s.message+="  ·  초과 %d"%(before+delta-config.capacity)
 	if won:
 		var prior_plan=r.plan
 		r.rep+=2 if choice=="ML02-3" else int(o.get("reputation_proposal","0"))

@@ -70,7 +70,7 @@ func run():
 	seed(313)
 	ui.first.pressed.emit()
 	ui.trip.book["P03-RUN"].hold_seconds=0.02
-	for n in 240:
+	for n in 480:
 		await process_frame
 		await process_frame
 		if errors: break
@@ -88,6 +88,11 @@ func run():
 			check(s.run.completed==s.run.jumps and s.run.completed==(21 if s.run.path=="A" else 22),"completed trips")
 			check(s.run.counts[0]==8 and s.run.counts[1]==5 and s.run.counts[2]==s.run.completed-13,"one event per arrival")
 			break
+		# A page turn, outcome or reply preview is not an action.
+		var stage=ui.stage
+		if stage and stage.reading and stage.pending<0 and (stage.receipt or stage.cursor+1<stage.pages.size() or stage.options.size()>1 or stage.survey_here):
+			ui.first.pressed.emit()
+			continue
 		var index=0
 		var opts=ui.trip.options()
 		if id=="P03-OPEN": index=1
@@ -105,7 +110,12 @@ func run():
 			ui.trip.resolve(id,0)
 			ui.show_scene()
 			continue
-		if index==0: ui.first.pressed.emit()
+		if stage and not stage.reading and index>=0:
+			stage.answers[index].pressed.emit()
+			if id=="A2-03":
+				check(ui.stage.pending==index and not ui.active,"preview before committing")
+				continue
+		elif index==0 or (stage and stage.pending>=0): ui.first.pressed.emit()
 		else: ui.choose(index)
 		if id=="P03-FOUND": await create_timer(0.04).timeout
 		if ui.active: play(ui.active)

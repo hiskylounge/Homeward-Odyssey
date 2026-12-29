@@ -160,6 +160,7 @@ func explore(success,seconds,duration):
 	var gain=next.fuel-state.fuel
 	var summary="자원 %s   ·   %d%%   ·   연료 +%d" % [resource.name,progress,gain]
 	if gain<reward: summary+="   (저장 한도 초과 %d)" % [reward-gain]
+	if next.has("run"): summary+="   ·   잔량 %d → %d   ·   기회 소진"%[state.fuel,next.fuel]
 	next.message="탐험 결과   ·   "+summary
 	next.log.append({"node":state.node,"key":"PLANET-RUN","choice":"일반 행성 탐험","success":success,"result":summary,"progress":progress,"gain":gain})
 	if next.has("run") and arc.cfg.legs.has(next.node) and arc.options(next).all(func(o):return o.blocked):

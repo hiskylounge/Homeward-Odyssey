@@ -71,6 +71,8 @@ func run():
 	for step in 3: ui.apply_choice(0)
 	check(ui.trip.state.node=="P03-OPEN","open discovery")
 	ui.first.pressed.emit()
+	check(ui.stage.deciding and ui.stage.answers.size()==4,"device choices")
+	ui.first.pressed.emit()
 	check(ui.trip.state.node=="P03-FOUND","device revealed")
 	check(Storage.store(ui.links_path,{"P-03":"RUN_001_N"}),"second tutorial fixture")
 	ui.trip.book["P03-RUN"].hold_seconds=0.05

@@ -1,5 +1,6 @@
 extends RefCounted
 # Debug-only, local and append-only. The game never restores state from a report.
+const Lines=preload("res://campaign/story_lines.gd")
 const ROOT="user://campaign/playtests"
 var path=""
 var number=0
@@ -95,20 +96,26 @@ func capture(trip,index):
 	var choice=choices[-1] if index<0 else choices[index]
 	var key="PLANET-RUN" if index<0 else opts[index].get("key","")
 	var detail=[]
+	var verdict=""
 	if s.has("run") and s.run.leg and (s.run.destination or s.node==s.run.leg):
 		detail.append("여행  %s · 구간 %d / %d · 누적 완료 %d회"%[s.run.leg,s.run.step+1,trip.arc.steps(s.run),s.run.completed])
 	if s.message: detail.append("직전 안내  "+s.message)
-	if here.body: detail.append("장면  "+here.body.replace("\n","  "))
+	if s.node.begins_with("P0") or s.node.begins_with("A1-") or (s.has("run") and s.node!="SUMMARY" and not trip.arc.cfg.legs.has(s.node)):
+		for line in Lines.pages(s,here):
+			detail.append((line[0] if line[0] else "장면")+"  "+line[1].replace("\n","  "))
+		if s.node=="A2-03" and s.has("run") and index>=0:
+			detail.append("응답 장면  "+Lines.RESPONSES[index][1].replace("\n","  "))
+	elif here.body: detail.append("장면  "+here.body.replace("\n","  "))
 	detail.append("선택지  "+"  |  ".join(choices))
 	detail.append("선택  "+choice+("  ["+key+"]" if key else ""))
 	if index>=0 and s.has("run") and trip.arc.cfg.legs.has(s.node):
 		var offer=s.run.offers[index]
 		var method="자동 도착 예정" if not offer.flight else offer.flight
-		detail.append("선택 항로  %s · 거리 %d · 필요 연료 %d · %s"%[offer.event,offer.get("distance",offer.cost),offer.cost,method])
+		verdict="출발 판정  ·  선택 항로  %s · 거리 %d · 필요 연료 %d · %s"%[offer.event,offer.get("distance",offer.cost),offer.cost,method]
 	elif s.node=="CROSS": detail.append("목적지  "+s.run.destination)
 	if s.has("planet"):
 		detail.append("탐험 가능  자원 "+trip.voyage.policy.exploration.resources[int(s.planet)].name)
-	return {"node":s.node,"title":here.title,"detail":detail,"fuel":s.get("fuel"),"log_size":s.log.size()}
+	return {"node":s.node,"title":here.title,"verdict":verdict,"detail":detail,"fuel":s.get("fuel"),"log_size":s.log.size()}
 
 static func status(trip):
 	var s=trip.state
@@ -144,6 +151,7 @@ func write(trip,before,label,extra=""):
 	if before: rows.append_array(before.detail)
 	if extra: rows.append(extra)
 	if before and s.log.size()>before.log_size:
+		if before.get("verdict",""): rows.append(before.verdict)
 		var entry=s.log[-1]
 		var outcome="진행" if entry.success else "실패"
 		if s.node=="END-bad": outcome="배드 엔딩"

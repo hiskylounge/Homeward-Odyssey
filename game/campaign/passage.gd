@@ -233,20 +233,22 @@ func start_event(s,id):
 func depart(s,index):
 	var r=s.run
 	var offer=r.offers[index]
+	var before=s.fuel
 	r.jumps+=1
 	s.erase("planet")
 	r.offers=[]
 	if s.fuel<offer.cost:
 		s.fuel=0
-		lose(s,"항해 도중 연료가 떨어졌다. 목적지까지 닿지 못했다.")
+		lose(s,"항해 도중 연료가 떨어졌다. 목적지까지 닿지 못했다.  ·  필요 %d  /  연료 %d → 0"%[offer.cost,before])
 		return
 	s.fuel-=offer.cost
 	r.mode=offer.flight
 	r.destination=offer.event
-	s.message="항로를 바꿨다.  ·  연료 -%d"%offer.cost
+	s.message="출발  ·  연료 %d → %d  (−%d)"%[before,s.fuel,offer.cost]
+	if s.flags.booster: s.message+="  ·  추진기 절감 %d"%(offer.get("distance",offer.cost)-offer.cost)
 	if r.mode!="": s.node="CROSS"
 	else:
-		s.message+="  ·  무사히 도착했다."
+		s.message+="  ·  자동 도착  ·  목적지 사건을 결정하세요."
 		arrive(s)
 
 func arrive(s):
@@ -316,7 +318,9 @@ func options(s):
 			var caption="미확인 항로로 출발    ·    연료 ?"
 			if s.flags.compass:
 				caption="항로 %d     /     필요 연료 %d"%[i+1,o.cost]
-				if o.cost>s.fuel: caption+="     ·     연료 부족"
+				if o.cost>s.fuel: caption+="     ·     연료 부족 (%d 부족)"%(o.cost-s.fuel)
+				else: caption+="     →     도착 잔량 %d"%(s.fuel-o.cost)
+			elif not s.fuel: caption+="     ·     연료 없음"
 			list.append({"mode":"","label":caption,"key":"","blocked":o.cost>s.fuel and s.flags.compass or s.fuel==0})
 		return list
 	if events.data.has(id): return events.options(s)
@@ -339,6 +343,8 @@ func options(s):
 func resolve(s,index,won):
 	var id=s.node
 	var r=s.run
+	var old_fuel=s.get("fuel",0)
+	var completed=r.completed
 	var o=options(s)[index]
 	s.message=""
 	if cfg.legs.has(id):
@@ -359,7 +365,7 @@ func resolve(s,index,won):
 		finish_event(s)
 	elif id=="CROSS":
 		if won:
-			s.message="통과에 성공했다."
+			s.message="필수 비행 성공  ·  도착  /  사건을 마치면 여행 완료"
 			arrive(s)
 		else: lose(s,"항해 중 기체를 잃었다. 다음 행성에 도착하지 못했다.")
 	elif id=="A5-02":
@@ -387,6 +393,7 @@ func resolve(s,index,won):
 				"A2-05": r.act=3
 				"A3-06","A3-06b":
 					s.fuel=mini(s.fuel+2,cfg.capacity)
+					s.message+="  ·  보급 %d → %d  (실제 +%d, 초과 %d)"%[old_fuel,s.fuel,s.fuel-old_fuel,old_fuel+2-s.fuel]
 					s.erase("planet")
 				"A3-09": r.act=4
 				"A4-02": r.hid=index==1
@@ -401,6 +408,7 @@ func resolve(s,index,won):
 					for k in cfg.gear:
 						if s.flags[k]:
 							r.locked[k]=true
+							s.message+="  ·  "+cfg.gear_names[cfg.gear.find(k)]+" 해체"
 							s.flags[k]=false
 				"A4-06R":
 					s.flags.merge(r.locked,true)
@@ -414,7 +422,13 @@ func resolve(s,index,won):
 				"A4-12":
 					s.erase("planet")
 					r.act=5
-	if cfg.legs.has(s.node): prepare(s)
+	if not won and o.mode:
+		s.message=o.mode+" 실패  ·  "+s.message+("  /  회차 종료" if r.loss else "  /  진행 계속")
+	if r.completed>completed: s.message+="  ·  여행 완료 %d회"%r.completed
+	if cfg.legs.has(s.node):
+		var prior=s.message
+		prepare(s)
+		if r.loss: s.message=prior+"  /  "+r.loss
 	var record=s.message
 	if id.begins_with("END-"): record=book[id].title
 	if id=="A5-02": record=book[s.node].title
@@ -446,6 +460,7 @@ func present(s):
 		scene.body=phrase+"\n"+info
 		scene.title="%s   ·   %d / %d"%[leg.group,r.step+1,steps(r)]
 	elif id=="CROSS":
+		scene.title="필수 비행    /    "+r.mode
 		scene.body="전방에 파편이 밀려온다. 사이를 통과해야 한다." if r.mode=="FLAPPY" else "무인 포대가 항로를 막았다. 길을 열어야 한다."
 		scene.body+="\n기본 항해 중 기체를 잃으면 이번 여행이 끝납니다."
 	elif id=="SUMMARY":

@@ -7,6 +7,7 @@ var seen={}
 var paths={}
 var covered={}
 var sample={}
+var completed=0
 var branches={}
 
 func check(ok,what):
@@ -31,6 +32,8 @@ func _init():
 	report.store_string(JSON.stringify({"samples":sample,"totals":seen,"seeds":paths,"paths":branches,"coverage":covered.keys()}))
 	report.close()
 	print("simulated ",seen," reproduce ",paths," covered ",covered.size())
+	check(completed+seen.get("bad",0)==315,"all simulations reached a result")
+	print("Completed ",completed," branches ",branches)
 	print("CAMPAIGN ENDINGS errors ",errors)
 	quit(int(errors>0))
 
@@ -44,17 +47,23 @@ func travel(aim):
 		var r=s.run
 		if id=="SUMMARY":
 			if not sample.has(aim) and aim==r.ending:
-				sample[aim]={"history":s.log,"path":r.path,"totals":r.counts,"jumps":r.jumps,"marks":r.marks,"traits":r.traits}
+				sample[aim]={"history":s.log,"path":r.path,"totals":r.counts,"jumps":r.jumps,"completed":r.completed,"marks":r.marks,"traits":r.traits}
 			if r.ending!="bad":
+				completed+=1
 				branches[r.path]=branches.get(r.path,0)+1
 				for leg in a.cfg.legs:
-					var spec=a.cfg.legs[leg]
-					var n=spec.paths[r.path].size() if leg=="LEG43" else spec.sizes.size()
+					var n={"LEG2":8,"LEG31":2,"LEG32":3,"LEG41":2,"LEG42":3,"LEG43":3 if r.path=="A" else 4}[leg]
 					check(legs.get(leg,0)==n,leg+" "+str(legs))
 				var sequence=s.log.filter(func(x):return x.node=="LEG43")
 				for i in sequence.size(): check(sequence[i].arrival==a.event_id(4,a.cfg.legs.LEG43.paths[r.path][i]),"arrival")
-				check(r.counts[0]>=15 and r.counts[1]>=15 and r.counts[2]>=12,"event counts "+str(r.counts))
-				check(r.jumps==(18 if r.path=="A" else 19),"travel counts "+str(r.jumps))
+				check(r.counts[0]==8 and r.counts[1]==5 and r.counts[2]==(8 if r.path=="A" else 9),"event counts "+str(r.counts))
+				check(r.completed==r.jumps and r.jumps==(21 if r.path=="A" else 22),"travel counts "+str(r.jumps))
+				if r.marks.has("beacon"): check(r.done.has("2막-S14"),"missing beacon")
+				if r.done.has("2막-S25"): check(r.done.has("3막-S53"),"missing memory")
+				if r.done.has("2막-S10") or r.marks.has("R_FIRST"): check(r.done.has("3막-S58"),"missing sanctuary")
+				if r.marks.has("X_TRACK"): check(r.done.has("4막-S68"),"missing checkpoint")
+				check(a.transmissions(r).is_empty(),"unanswered call")
+				check(r.destination=="","unfinished destination")
 				check(s.flags.solar_coords,"coordinates")
 			return r.ending
 		check(a.valid(s),"state "+id)
@@ -91,10 +100,17 @@ func travel(aim):
 			check(false,"all blocked "+id)
 			return "stuck"
 		if id in a.events.data: covered[id]=true
-		var arrival=r.offers[ix].event if id=="LEG43" else ""
+		var arrival=r.offers[ix].event if id in a.cfg.legs else ""
+		var before=r.completed
+		var current=r.destination
+		if arrival!="": check(not r.done.has(arrival) and not current,"duplicate or stacked "+arrival)
 		a.resolve(s,ix,not (aim=="bad" and id=="A2-03"))
 		if id in a.cfg.legs: legs[id]=legs.get(id,0)+1
 		if arrival: s.log[-1].arrival=arrival
+		if current!="" and r.done.has(current):
+			check(r.completed==before+1 and not r.destination,"trip not closed once "+current)
+			check(not (s.node in a.voyage.events),"second event after "+current)
+		else: check(r.completed==before,"non-trip counted "+id)
 		if errors: return "error"
 	check(false,"loop "+s.node)
 	return "stuck"

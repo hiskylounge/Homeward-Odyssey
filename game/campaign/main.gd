@@ -380,8 +380,9 @@ func show_passage(note,offset):
 	var scene=trip.arc.present(s)
 	var tag=("TEST    /    " if trip.preview else "")+["","","2막   만남","3막   의문과 불안","4막   진실과 갈등","5막   귀환"][int(r.act)]
 	if s.has("fuel"):
-		tag+="      ·      연료 %d / %d      ·      항해 %d회"%[s.fuel,trip.arc.cfg.capacity,r.jumps]
+		tag+="      ·      연료 %d / %d      ·      자유 여행 완료 %d회"%[s.fuel,trip.arc.cfg.capacity,r.completed]
 		tag+="      ·      동행 중" if s.flags.together else "      ·      단독"
+	if s.node=="COMMS" or s.node in ["E01","E02","E03"]: tag+="      ·      선내 교신"
 	if trip.arc.cfg.legs.has(s.node): tag+="      ·      "+trip.book[s.node].title
 	if s.node=="SUMMARY": tag="HOMEWARD    /    항해 결산"
 	elif s.node.begins_with("END-"): tag="HOMEWARD    /    에필로그"

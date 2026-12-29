@@ -37,7 +37,7 @@ func restore():
 	if not book.has(saved.node): return false
 	if not saved.has("run") and not preview and saved.node.begins_with("A2-"): arc.initialize(saved)
 	if saved.has("run"):
-		if not arc.valid(saved): return false
+		if not arc.upgrade_trip(saved) or not arc.valid(saved): return false
 	elif not voyage.valid_checkpoint(saved,book): return false
 	state = saved
 	return true

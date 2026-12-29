@@ -85,6 +85,8 @@ func run():
 		if id=="SUMMARY":
 			print("summary ",s.run.ending," travel ",s.run.jumps," events ",s.run.counts," route ",s.run.path)
 			check(s.run.ending!="bad","failure "+s.run.loss)
+			check(s.run.completed==s.run.jumps and s.run.completed==(21 if s.run.path=="A" else 22),"completed trips")
+			check(s.run.counts[0]==8 and s.run.counts[1]==5 and s.run.counts[2]==s.run.completed-13,"one event per arrival")
 			break
 		var index=0
 		var opts=ui.trip.options()

@@ -1,0 +1,67 @@
+{
+  "P01": {
+    "body": "눈을 뜬다. 조종석 유리 너머로 보랏빛 모래가 날린다.\n멈춰 버린 회중시계의 뚜껑 안에 가족사진이 있다.",
+    "options": [
+      {
+        "flags": {},
+        "key": "",
+        "label": "기체 밖으로 나간다",
+        "mode": "",
+        "target": "P02"
+      }
+    ],
+    "title": "생존과 희망"
+  },
+  "P02": {
+    "body": "발밑에서 지평선까지 모래 언덕이 이어진다.\n회중시계를 주머니에 넣고 걷기 시작한다.",
+    "options": [
+      {
+        "flags": {},
+        "key": "P-02",
+        "label": "황무지를 건넌다",
+        "mode": "RUN",
+        "target": "P03"
+      }
+    ],
+    "title": "황혼의 행성"
+  },
+  "P03": {
+    "title": "모래 속에서",
+    "body": "발끝에 무언가 걸렸다.\n모래를 걷어 내자 작은 상자가 드러났다.",
+    "options": [{"label":"상자를 연다","target":"P03-OPEN"}]
+  },
+  "P03-OPEN": {
+    "title": "상자 안에는……",
+    "body": "조심스럽게 뚜껑을 열어 보니……",
+    "options": [
+      {"system":"translator","label":"번역기","hint":"낯선 종족의 말을 이해한다.","success":"번역기가 들어 있었다.","target":"P03-FOUND"},
+      {"system":"compass","label":"성간 나침반","hint":"필요한 연료를 확인하고 항로를 고른다.","success":"성간 나침반이 들어 있었다.","target":"P03-FOUND"},
+      {"system":"stabilizer","label":"정신 안정 장치","hint":"정신적 불안을 덜어 준다.","success":"정신 안정 장치가 들어 있었다.","target":"P03-FOUND"},
+      {"system":"booster","label":"보조 추진기","hint":"한 번에 더 먼 거리까지 항해한다.","success":"보조 추진기가 들어 있었다.","target":"P03-FOUND"}
+    ]
+  },
+  "P03-FOUND": {
+    "title": "뜻밖의 발견",
+    "body": "가져가야겠다.",
+    "options": [{"label":"챙겨서 고개를 든다","target":"P03-RUN"}]
+  },
+  "P03-RUN": {
+    "title": "멀리 보이는 우주선",
+    "body": "모래 언덕 너머에 우주선이 보인다.",
+    "hold_seconds": 2.5,
+    "options": [{"key":"P-03","label":"우주선으로 향한다","mode":"RUN","target":"P04"}]
+  },
+  "P04": {
+    "body": "추락한 우주선을 발견했다. 조종석에 앉아 가족사진을 바라본다.",
+    "options": [
+      {
+        "flags": {},
+        "key": "",
+        "label": "이륙한다",
+        "mode": "",
+        "target": "A1-01"
+      }
+    ],
+    "title": "다시 조종석으로"
+  }
+}

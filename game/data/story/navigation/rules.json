@@ -1,0 +1,20 @@
+{
+  "fuel_trial": { "start": 3, "capacity": 5, "costs": [1, 2, 3], "success_delta": {"2막-S01 / 기본 1": 1} },
+  "exploration": {
+    "thresholds": [33, 67, 100],
+    "resources": [
+      {"name":"부족", "weight":5, "rewards":[0,0,0,1]},
+      {"name":"일반", "weight":15, "rewards":[0,1,1,2]},
+      {"name":"풍부", "weight":80, "rewards":[0,1,2,3]}
+    ]
+  },
+  "default_candidates": 2,
+  "candidates_by_act": {
+    "act2": null,
+    "act3": null,
+    "act4": null
+  },
+  "repeat": false,
+  "show_remaining": true,
+  "count_failure": true
+}

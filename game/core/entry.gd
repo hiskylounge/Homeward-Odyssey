@@ -1,11 +1,11 @@
 extends Node
 
-# Keep the original mode entry unless a campaign map is requested.
+# Keep CLI map checks independent of campaign saves.
 func _ready():
 	var args=OS.get_cmdline_user_args()
 	var index=args.find("--map-id")
 	if index<0:
-		get_tree().change_scene_to_file.call_deferred("res://modes/shooting/shooting.tscn")
+		add_child(preload("res://campaign/main.gd").new())
 		return
 	var player=preload("res://core/map_player.gd").new()
 	add_child(player)

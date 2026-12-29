@@ -37,6 +37,45 @@ var done_age := 0.0
 var selected := 0
 var board
 var fast := false
+var exit_pose:Dictionary={}
+
+# Animate a separate pose against the locked camera. Keep an airborne
+# finish ballistic until the runner reaches the ground beyond the goal.
+func advance_exit(delta:float) -> bool:
+	if exit_pose.is_empty():
+		refresh()
+		exit_pose={
+			"course":sim.course,"is_fast":sim.is_fast,"track":sim.track,
+			"clock":{"elapsed":sim.clock.elapsed},"zoom_out":sim.zoom_out,
+			"camera":{"base":sim.camera.base},"pushed":sim.pushed,"facing":1,
+			"speed":sim.speed,"vx":sim.speed,"vy":sim.vy,"x":sim.x,"y":sim.y,
+			"angle":sim.angle,"extra":0.0,"air":sim.air,"auto":false,
+			"jumps":sim.jumps,"landed_us":sim.landed_us,"sliding":false,"finish_x":sim.finish_x
+		}
+		fx.clear()
+	var p:=exit_pose
+	p.clock.elapsed+=roundi(delta*1e6)
+	p.x+=p.speed*delta
+	p.pushed=sim.pushed-(p.x-sim.x)/sim.zoom_out
+	var strip=sim.track.parts[sim.track.index(p.x)]
+	var floor_y:float=strip.height(p.x)
+	if sim.get("support")!=null and not sim.air:
+		floor_y=sim.y
+		p.track=null
+	if p.air:
+		var gravity:=sim.course.gravity()
+		p.y+=p.vy*delta-0.5*gravity*delta*delta
+		p.vy-=gravity*delta
+		if p.vy<=0 and p.y<=floor_y:
+			p.air=false
+			p.landed_us=p.clock.elapsed
+	if not p.air:
+		p.y=floor_y
+		p.angle=strip.angle(p.x) if p.track else 0.0
+	runner.pose(p,false)
+	runner.show()
+	queue_redraw()
+	return runner.position.x-100.0/sim.zoom_out>1920.0
 
 func _ready():
 	board = get_parent()
@@ -530,17 +569,13 @@ func _draw():
 	if studio:
 		caption(48,62,("FREE   /   직접 이동" if manual and not auto_distance else "AUTO   /   자동 전진"),26,TEAL)
 	if manual:
-		var goal:=world(sim.finish_x,0).x
-		if goal<1920:
-			draw_dashed_line(Vector2(goal,130),Vector2(goal,1080),TEAL,4,16)
-			caption(goal-42,114,"도착",24,TEAL)
 		caption(1350,62,"%.0f / %.0f px    %.1f초"%[sim.x,sim.finish_x,maxf(0,t)],24)
 	if t>=0:
 		var progress:=sim.x/sim.finish_x if manual else sim.clock.progress()
 		draw_rect(Rect2(747,42,360,12),Color("819aba69"))
 		draw_rect(Rect2(747,42,360*progress,12),TEAL)
 		caption(1124,59,"%d%%" % floori(progress*100),28)
-		if icons and sim.air: icons_at(a)
+		if icons and sim.air and not exit_pose: icons_at(a)
 		if t<.4:
 			center(450,"GO!",110,Color(TEAL,clampf((.4-t)/.15,0,1)))
 	else:
@@ -561,6 +596,7 @@ func _draw():
 		center(210,"충돌  "+" · ".join(sim.obstacles.contact.ids)+"     %.3f ms" % (sim.obstacles.contact.hit_us/1000),28,TEAL)
 	if board.settings.show_fps:
 		caption(1750,62,"%d FPS" % Engine.get_frames_per_second(),24)
+	if exit_pose: return
 	if frozen(): SkyView.freeze(self,sim,done_age)
 	elif sim.clock.paused or not sim.clock.result.is_empty():
 		if blurred: draw_texture_rect(blurred,Rect2(0,0,1920,1080),false)

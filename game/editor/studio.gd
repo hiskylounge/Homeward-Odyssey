@@ -1125,6 +1125,7 @@ func probe_meteor():
 	full=false
 
 func _input(e):
+	if exiting: return
 	if backup.active:
 		backup.handle(self,e)
 		return

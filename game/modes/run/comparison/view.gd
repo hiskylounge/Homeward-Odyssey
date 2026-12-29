@@ -427,10 +427,6 @@ func _draw():
 	draw_rect(Rect2(652,48,580*progress,12),tint)
 	caption(1250,67,"%d%%"%floori(progress*100),26)
 	caption(1440,67,"%.1f초    /    남은 거리  %d px"%[sim.now,ceili(sim.finish_x-sim.x)],26)
-	var goal=world(sim.finish_x,0).x
-	if goal<1920:
-		draw_dashed_line(Vector2(goal,180),Vector2(goal,1080),TEAL,5,14)
-		caption(goal-28,160,"도착",26,TEAL)
 	if sim.air: icons_at(runner.position)
 	if board.paused:
 		draw_rect(Rect2(0,0,1920,1080),Color("071328aa"))

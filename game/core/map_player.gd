@@ -10,6 +10,7 @@ var playing
 var tick=0
 var freeze=0
 var full=false
+var exiting=false
 
 func play_id(id,registry=Registry.new()):
 	if playing: return "이미 플레이 중입니다."
@@ -37,6 +38,7 @@ func play_id(id,registry=Registry.new()):
 	return ""
 
 func start_view():
+	exiting=false
 	if d.mode==0:
 		playing=preload("res://modes/run/comparison/view.gd").new()
 		playing.runner.free()
@@ -80,14 +82,20 @@ func back():
 	finished.emit(result)
 
 func _input(e):
-	if not playing or not e is InputEventKey or not e.pressed or e.echo: return
+	if exiting or not playing or not e is InputEventKey or not e.pressed or e.echo: return
 	if e.keycode==KEY_ESCAPE:
 		get_viewport().set_input_as_handled()
 		back()
 	elif e.keycode==KEY_SPACE and freeze==0: pending+=1
 
-func _physics_process(_delta):
+func _physics_process(delta):
 	if not playing: return
+	# The simulation and completion time stay frozen during the visual exit.
+	if exiting:
+		if playing.advance_exit(delta):
+			exiting=false
+			back()
+		return
 	if freeze>0:
 		freeze-=1
 		if d.mode!=0:
@@ -102,6 +110,14 @@ func _physics_process(_delta):
 		model.press()
 		pending-=1
 	advance()
-	if ended(): back(); return
+	if ended():
+		var success=model.clock.result.get("success",false) if d.mode==0 else model.outcome=="success"
+		if not success:
+			back()
+			return
+		exiting=true
+		pending=0
+		playing.advance_exit(0.0)
+		return
 	if d.mode==0: playing.refresh()
 	else: playing.queue_redraw()

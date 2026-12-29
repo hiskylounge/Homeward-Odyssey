@@ -32,6 +32,12 @@ var review=""
 var dim=0.0
 var age=0.0
 var count=3
+var exit_offset=0.0
+
+func advance_exit(delta):
+	exit_offset+=maxf(1100.0,m.vx)*delta
+	queue_redraw()
+	return m.x+exit_offset-m.size.x*0.5>SCREEN.end.x
 var debug_mode=0
 var selection=0
 var saved={}
@@ -165,7 +171,7 @@ func _draw():
 			var col=Color(1,0.02,0.06,intensity)
 			var clear=Color(1,0.02,0.06,0)
 			draw_polygon([Vector2(0,y),Vector2(1920,y),Vector2(1920,y+d),Vector2(0,y+d)],[col,col,clear,clear])
-		ship(Vector2(m.x,m.y),1,m.flame())
+		ship(Vector2(m.x+exit_offset,m.y),1,m.flame())
 		if debug_mode>=2 or mode=="frame": diagnostics()
 		if m.outcome in ["machine","enemy_shot","predator","top","bottom","crack","meteor","gate","floor","ceiling"]:
 			draw_circle(m.contact,9,RED)

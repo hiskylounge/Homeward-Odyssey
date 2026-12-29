@@ -314,6 +314,19 @@ func launch(i,id,store):
 		active=null
 		show_scene(problem)
 
+# TEMP: remove this handler after campaign flow testing.
+func _input(event):
+	if not OS.is_debug_build() or not active or not active.playing: return
+	if not event is InputEventKey or event.keycode not in [KEY_ENTER,KEY_KP_ENTER]: return
+	get_viewport().set_input_as_handled()
+	if not event.pressed or event.echo: return
+	# Use MapPlayer's normal completion path, including exploration rewards.
+	if active.d.mode==0:
+		active.model.clock.result={"success":true}
+	else:
+		active.model.outcome="success"
+	active.back()
+
 func returned(result,player,id,origin,i):
 	if not is_instance_valid(player) or player!=active: return
 	active=null

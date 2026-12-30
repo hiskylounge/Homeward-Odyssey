@@ -283,19 +283,41 @@ func show_scene(note="",offset=0,retry=false,motion=""):
 
 func history(offset,from_title=false):
 	var logbook=trip.state.log
-	screen("HOMEWARD    /    LOG","항해 기록","최근 선택부터 표시합니다." if logbook else "아직 기록된 선택이 없습니다.")
-	stack.position.y=70
-	stack.add_theme_constant_override("separation",10)
-	stack.get_child(2).custom_minimum_size.y=60
+	screen("HOMEWARD    /    LOG","항해 기록","나중에 적은 쪽부터 읽는다." if logbook else "아직 기록된 선택이 없습니다.")
+	stack.position=Vector2(142,48)
+	stack.size.x=1636
+	stack.add_theme_constant_override("separation",8)
+	stack.get_child(1).add_theme_font_size_override("font_size",46)
+	stack.get_child(2).custom_minimum_size.y=47
+	stack.get_child(2).add_theme_font_size_override("font_size",25)
 	for i in range(offset,mini(offset+3,logbook.size())):
 		var row=logbook[-1-i]
-		label(trip.book.get(row.node,{}).get("title",row.node)+"    ·    "+row.choice,26,"90e2dc")
-		if row.result: label(row.result,24,"d9dffa")
+		var heading=trip.book.get(row.node,{}).get("title","항해 중")
+		var action=row.choice
+		if row.get("key")=="PLANET-RUN":
+			heading="지표 탐험"
+			action="끝까지 달렸다" if row.success else "도중에 돌아왔다"
+		elif row.node.begins_with("LEG"):
+			action=action.get_slice("     ·     ",1) if action.contains("     ·     ") else "신호를 향해 출발했다"
+		elif row.node.begins_with("END-"): action="마지막 장"
+		label("%03d    %s     /     %s"%[logbook.size()-i,heading,action],26,"90e2dc")
+		var outcome=row.result.replace("\n"," ")
+		if row.node.begins_with("LEG"):
+			outcome=outcome.get_slice("  ·  자동 도착",0)
+		for mode in ["RUN","FLAPPY","SHOOTING"]: outcome=outcome.trim_prefix(mode+" 실패  ·  ")
+		var thought=row.get("thought","")
+		if row.get("reply",""): thought+=("      " if thought else "")+"동료   "+row.reply
+		var prose=label(outcome,24,"e3e7fa")
+		if thought:
+			label(thought,23,"ffcf93")
+		else:
+			prose.custom_minimum_size.y=76
 	if offset+3<logbook.size(): option("이전 기록",history.bind(offset+3,from_title))
 	if offset>0: option("최근 기록",history.bind(offset-3,from_title))
 	if OS.is_debug_build():
 		option("플레이 기록",play_records.bind(history.bind(offset,from_title),PlayRecord.filename(trip.state)))
 	option("복귀",title if from_title else return_from_log)
+	stack.set_deferred("size",Vector2(1636,0))
 
 func planet_trial():
 	var planet=trip.voyage.policy.exploration.resources[int(trip.state.planet)]
@@ -441,6 +463,7 @@ func _input(event):
 				get_viewport().set_input_as_handled()
 				stage.advance.pressed.emit()
 				return
+		if stage and event.keycode==KEY_LEFT and stage.in_cockpit and stage.explorer and stage.explorer.has_focus(): return
 		if stage and event.keycode in [KEY_BACKSPACE,KEY_LEFT]:
 			get_viewport().set_input_as_handled()
 			stage.previous()
@@ -527,6 +550,14 @@ func look_up():
 	screen("","","")
 	stack.hide()
 	page.draw.connect(draw_horizon.bind(page))
+	var guide=Label.new()
+	guide.text="저 배까지 달리자      ·      ← → 또는 A D 이동      ·      Space 점프, 공중에서 한 번 더"
+	guide.position=Vector2(100,885)
+	guide.size=Vector2(1720,74)
+	guide.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	guide.add_theme_font_override("font",font)
+	guide.add_theme_font_size_override("font_size",34)
+	page.add_child(guide)
 	var token=generation
 	await get_tree().create_timer(trip.book[trip.state.node].hold_seconds).timeout
 	if token==generation and not active and trip.state.node=="P03-RUN":
@@ -651,7 +682,7 @@ func status():
 	var initial=trip.arc.cfg.gear.find(s.flags.get("initial_system",""))
 	if initial>=0: label("처음 발견한 장치    ·    "+trip.arc.cfg.gear_names[initial],24,"c2c8e3")
 	label("장치    ·    "+("없음" if not systems else "   /   ".join(systems)),25,"ffcf93")
-	label("주요 성향    ·    "+("  /  ".join(trip.arc.events.leaders(r)) if r.recent else "형성 중"),27,"a7dedb")
+	if trip.preview: label("주요 성향    ·    "+("  /  ".join(trip.arc.events.leaders(r)) if r.recent else "형성 중")+"    ·    평판 %+d"%r.rep,27,"a7dedb")
 	if r.plan: label("약속    ·    "+{"exp":"회수선 접선","machine":"기계 신체 전환","rock":"성역 정착"}[r.plan],26,"c2c8e3")
 	if trip.preview and r.recent:
 		var totals=[]
@@ -686,7 +717,8 @@ func show_landing(player):
 	caption.add_theme_font_size_override("font_size",38)
 	caption.position=Vector2(130,415)/4
 	var res=trip.voyage.policy.exploration.resources[int(trip.state.planet)]
-	caption.text="착륙 중   /   자원 %s\n최대 +%d   ·   Space로 점프"%[res.name,res.rewards[-1]]
+	var room=trip.arc.cfg.capacity-trip.state.fuel
+	caption.text="연료를 찾아 지표를 건넌다   /   자원 %s\n최대 +%d   ·   Space로 두 번까지 점프"%[res.name,mini(room,res.rewards[-1])]
 	intro.add_child(caption)
 	caption.scale=Vector2.ONE/4
 

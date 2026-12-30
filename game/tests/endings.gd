@@ -1,4 +1,6 @@
 extends SceneTree
+const Lines=preload("res://campaign/story_lines.gd")
+const Memory=preload("res://campaign/memory.gd")
 const Journey=preload("res://campaign/journey.gd")
 const TARGETS=["normal","true","dark","exp","machine","rock","bad"]
 var trip=Journey.new(true)
@@ -66,6 +68,14 @@ func travel(aim):
 				check(r.destination=="","unfinished destination")
 				check(s.flags.solar_coords,"coordinates")
 			return r.ending
+		if id.begins_with("END-"):
+			var final=a.present(s)
+			var pages=Lines.pages(s,final)
+			check(pages.back()[1]==final.body,"closing line "+id)
+			var recalled=Memory.milestone(s,r.ending)
+			if r.ending!="bad": check(recalled and pages.front()[1].contains(recalled),"earned recollection "+id)
+			if r.ending=="bad": check(str(pages).contains(r.loss),"loss cause")
+			for page in pages: check(page[0]!="동료","crew after ending")
 		check(a.valid(s),"state "+id)
 		if s.has('planet'):
 			s.fuel=mini(5,s.fuel+trip.voyage.policy.exploration.resources[s.planet].rewards[-1])

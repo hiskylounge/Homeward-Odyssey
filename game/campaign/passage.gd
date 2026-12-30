@@ -1,4 +1,5 @@
 extends RefCounted
+const Memory=preload("res://campaign/memory.gd")
 const Encounters=preload("res://campaign/encounters.gd")
 var events=Encounters.new()
 var signals
@@ -47,7 +48,7 @@ func setup(source,stories,nav):
 		if leg.has("beats") and leg.beats.size()!=leg.trips:
 			source.error="자유 여행 도입 문장 수 오류 "+key
 			return
-	book["COMMS"]={"title":"선내 통신함","body":"기계 행성으로 입항하기 전, 수신된 교신을 확인한다.","icon":"signal","options":[]}
+	book["COMMS"]={"title":"선내 통신함","body":"입항 허가를 기다리는 동안 수신함이 켜졌다. 내가 남긴 기록에 누군가 답을 보내왔다.","memory":"입항을 기다리며 밀린 교신을 열었다.","icon":"signal","options":[]}
 	cfg.capacity=nav.policy.fuel_trial.capacity
 	events.setup(source,book,nav,cfg)
 
@@ -343,11 +344,11 @@ func options(s):
 			var calls=transmissions(r)
 			return [{"label":book[calls[0]].title+"  ·  교신 확인","mode":"","key":""}]
 		"A4-04":
-			if s.flags.joined: return [{"label":"동료의 뒤를 따라간다","mode":"","key":"","flags":{},"target":"A4-05J"}]
+			if s.flags.joined: return [{"label":"동료의 뒤를 따라간다","memory":"문을 열어 주던 그를 따라 소독약 냄새가 나는 복도로 들어갔다.","mode":"","key":"","flags":{},"target":"A4-05J"}]
 		"CROSS":
 			return [{"label":"운석 지대를 통과한다" if r.mode=="FLAPPY" else "차단선을 돌파한다","mode":r.mode,"key":"CROSS-"+r.mode}]
 		"CONTACT":
-			return [{"label":"식별값을 공유한다","mode":"","key":""},{"label":"송신을 차단한다","mode":"","key":""}]
+			return [{"label":"추적을 감수하고 식별값을 보낸다","mode":"","key":""},{"label":"송신을 차단한다","mode":"","key":""}]
 		"A5-02":
 			var action={"rock":"지구를 눈에 담고 성역으로 돌아간다","machine":"기계 행성으로 돌아가 신체 전환을 마친다","exp":"접선 좌표에 정박해 회수선에 오른다"}
 			if r.plan in action:
@@ -359,6 +360,7 @@ func resolve(s,index,won):
 	var r=s.run
 	var old_fuel=s.get("fuel",0)
 	var completed=r.completed
+	var phase=r.phase
 	var o=options(s)[index]
 	s.message=""
 	if cfg.legs.has(id):
@@ -374,12 +376,12 @@ func resolve(s,index,won):
 		elif r.phase=="fallback": won=false
 	elif id=="CONTACT":
 		if index==0: r.marks.X_TRACK=true
-		s.message="식별값을 보냈다." if index==0 else "기록 공유를 거부했다."
+		s.message="식별값을 보냈다. 저쪽 화면에도 내 위치가 찍혔다." if index==0 else "요청을 거절하고 송신기를 껐다. 내 식별값은 보내지 않았다."
 		s.node=r.return_event
 		finish_event(s)
 	elif id=="CROSS":
 		if won:
-			s.message="필수 비행 성공  ·  도착  /  사건을 마치면 여행 완료"
+			s.message="파편 지대를 빠져나왔다. 끊겼던 신호가 돌아온다." if r.mode=="FLAPPY" else "차단선을 넘었다. 포성 너머로 교신이 잡힌다."
 			arrive(s)
 		else: lose(s,"항해 중 기체를 잃었다. 다음 행성에 도착하지 못했다.")
 	elif id=="A5-02":
@@ -394,7 +396,7 @@ func resolve(s,index,won):
 			s.message=o.get("success","")
 		elif o.has("on_loss"):
 			s.node=o.on_loss
-			s.message="조사를 끝내지 못했다. 항구로 돌아왔다."
+			s.message="수레를 놓쳤다. 노인과 더 이야기하지 못하고 항구로 돌아왔다."
 		else: lose(s,"탈출에 실패했다. 마지막 응답은 여기서 끊겼다.")
 		r.resolved.append(id)
 		if won:
@@ -407,6 +409,7 @@ func resolve(s,index,won):
 				"A2-05": r.act=3
 				"A3-06","A3-06b":
 					s.fuel=mini(s.fuel+2,cfg.capacity)
+					if id=="A3-06b": s.message="광장을 뒤로하고 항구에서 연료를 받았다."
 					s.message+="  ·  보급 %d → %d  (실제 +%d, 초과 %d)"%[old_fuel,s.fuel,s.fuel-old_fuel,old_fuel+2-s.fuel]
 					s.erase("planet")
 				"A3-09": r.act=4
@@ -419,6 +422,7 @@ func resolve(s,index,won):
 					else: r.path="C"
 				"A4-05R": start_event(s,"M4-검문")
 				"A4-CHASE":
+					s.message="호송대를 따돌렸다. 압류장에서 항해 장치를 떼어 내고 있다."
 					for k in cfg.gear:
 						if s.flags[k]:
 							r.locked[k]=true
@@ -437,17 +441,23 @@ func resolve(s,index,won):
 					s.erase("planet")
 					r.act=5
 	if not won and o.mode:
-		s.message=o.mode+" 실패  ·  "+s.message+("  /  회차 종료" if r.loss else "  /  진행 계속")
+		s.message+=("  /  회차 종료" if r.loss else "  /  진행 계속")
 	if r.completed>completed: s.message+="  ·  여행 완료 %d회"%r.completed
 	if cfg.legs.has(s.node):
 		var prior=s.message
 		prepare(s)
 		if r.loss: s.message=prior+"  /  "+r.loss
 	var record=s.message
-	if id.begins_with("END-"): record=book[id].title
+	if not record and won: record=o.get("memory",book[id].get("memory",""))
+	if id.begins_with("END-"): record=book[id].body.replace("\n"," ")
 	if id=="A5-02": record=book[s.node].title
-	if not won and record=="": record="실패"
-	s.log.append({"node":id,"choice":o.label,"key":o.key,"success":won,"result":record,"traits":events.leaders(r)})
+	if not won and not record: record="실패"
+	var row={"node":id,"choice":o.label,"key":o.key,"success":won,"result":record,"traits":events.leaders(r)}
+	Memory.annotate(s,row,o,events.data.get(id,{}),phase)
+	if id=="A2-03" and won: row.thought=["이 배에 돌아갈 집이 둘이 됐다.","믿음의 값을 한 칸 더 요구했다.","그가 시설 전력으로 얼마나 버틸지는 모른다."][index]
+	if id=="A4-11" and r.get("hid",false): row.thought="그때도 나를 보고 지나친 걸까?"
+	if id in ["A2-05","A3-07","A5-02"]: row.thought=Memory.voice(s,["A2-05","A3-07","A5-02"].find(id))
+	s.log.append(row)
 
 func summary(s):
 	var r=s.run
@@ -455,7 +465,7 @@ func summary(s):
 	var feeling={"이타성":"먼저 손을 내민 순간들이 떠오른다.","자기 보존":"다음 날까지 살아남는 일이 가장 중요했다.","탐구심":"이해하지 못한 것들에 자꾸 눈이 갔다.","자주성":"마지막까지 내 길은 내가 정했다.","냉혹함":"돌아갈 수 있다면 대가는 감수할 생각이었다."}
 	var text="아직 이 항해에 대해 할 말이 없다."
 	if major: text=feeling[major[0]]
-	return "%s\n항로 출발 %d회   ·   자유 여행 완료 %d회   ·   행성 탐험 %d회\n막별 목적지 사건 %d / %d / %d   ·   평판 %+d"%[text,r.jumps,r.completed,r.visits,r.counts[0],r.counts[1],r.counts[2],r.rep]
+	return "%s\n항로 출발 %d회   ·   자유 여행 완료 %d회   ·   행성 탐험 %d회\n막별 목적지 사건 %d / %d / %d"%[text,r.jumps,r.completed,r.visits,r.counts[0],r.counts[1],r.counts[2]]
 
 func present(s):
 	var r=s.run
@@ -477,6 +487,8 @@ func present(s):
 		scene.title="파편 접근" if r.mode=="FLAPPY" else "무인 포대 접근"
 		scene.body="전방에 파편이 밀려온다. 사이를 통과해야 한다." if r.mode=="FLAPPY" else "무인 포대가 항로를 막았다. 길을 열어야 한다."
 		scene.body+="\n기본 항해 중 기체를 잃으면 이번 여행이 끝납니다."
+	elif id=="A4-03":
+		scene.body=("잔해에서 빠져나와" if r.get("hid",false) else "포화에서 빠져나와")+" 오래된 시설에 불시착했다. 수조의 표본마다 같은 기록이 붙어 있다."
 	elif id=="SUMMARY":
 		scene.title=book["END-"+r.ending].title
 		scene.body=summary(s)

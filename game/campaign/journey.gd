@@ -133,7 +133,7 @@ func resolve(origin,index,success=true):
 			next.fuel=clampi(next.fuel+delta,0,rule.capacity)
 		next.visited.append(opt.port)
 		next.ports=[]
-	var log_text = opt.get("log_success" if success else "log_failure",next.message)
+	var log_text = opt.get("log_success" if success else "log_failure",next.message if next.message else book[origin].get("memory",""))
 	next.log.append({"node":origin,"choice":opt.label,"key":opt.key,"success":success,"result":log_text})
 	return commit(next)
 
@@ -162,7 +162,7 @@ func explore(success,seconds,duration):
 	if gain<reward: summary+="   (저장 한도 초과 %d)" % [reward-gain]
 	if next.has("run"): summary+="   ·   잔량 %d → %d   ·   기회 소진"%[state.fuel,next.fuel]
 	next.message="탐험 결과   ·   "+summary
-	next.log.append({"node":state.node,"key":"PLANET-RUN","choice":"일반 행성 탐험","success":success,"result":summary,"progress":progress,"gain":gain})
+	next.log.append({"node":state.node,"key":"PLANET-RUN","choice":"일반 행성 탐험","success":success,"result":summary,"thought":("끝까지 달렸지만 탱크에 빈자리가 없었다." if success and not gain else "지표 끝에서 돌아보니 내 발자국이 배까지 이어져 있었다." if success else "끝까지 닿지 못했다. 돌아올 때는 남은 연료부터 살폈다."),"progress":progress,"gain":gain})
 	if next.has("run") and arc.cfg.legs.has(next.node) and arc.options(next).all(func(o):return o.blocked):
 		arc.lose(next,summary+"  ·  출발 가능한 항로가 없다.")
 	return commit(next)

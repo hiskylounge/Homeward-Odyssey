@@ -4,7 +4,7 @@ const Lines=preload("res://campaign/story_lines.gd")
 const Cockpit=preload("res://campaign/cockpit.gd")
 const Chapter=preload("res://campaign/chapter_view.gd")
 const Vista=preload("res://campaign/vista.gd")
-const MODES={"RUN":"Space  점프 · 공중에서 한 번 더 점프","FLAPPY":"Space  상승","SHOOTING":"Space  상승과 발사"}
+const MODES=Cockpit.COMMANDS
 var ui
 var state
 var scene
@@ -25,6 +25,7 @@ var more
 var answers=[]
 var reading=false
 var info=""
+var facts=""
 var remembered=-1
 var survey_here=false
 var in_cockpit=false
@@ -46,8 +47,23 @@ func _init(host,source,data,notice,again,animation,is_result=false):
 		var entry=settled.log.back()
 		var heading="탐험 결과" if motion=="return" else "선택의 결과"
 		var report=settled.message.trim_prefix("탐험 결과   ·   ")
-		pages=[[heading,report if report else entry.result]]
-	elif state.message and not ui.acknowledged:
+		if motion=="return":
+			heading="지표를 끝까지 달렸다" if entry.success else "중간에 돌아왔다"
+		elif not entry.success:
+			heading="협상 결렬" if settled.run.phase=="fallback" else "목표를 놓쳤다"
+		elif entry.key.ends_with(" / 관찰"):
+			heading="항해 일지"
+		var line=report if report else entry.result
+		if in_cockpit and motion!="return":
+			var split=line.find("  ·  ")
+			if split>=0:
+				facts=line.substr(split+5).strip_edges()
+				line=line.left(split)
+		if motion=="return": line=entry.thought+"\n"+line
+		if entry.get("reply",""): line+="\n동료    "+entry.reply
+		elif entry.key.ends_with(" / 관찰"): line+="\n"+entry.get("thought","")
+		pages=[[heading,line]]
+	elif state.message and not ui.acknowledged and not state.node.begins_with("END-"):
 		info=state.message.trim_suffix("  ·  목적지 사건을 결정하세요.").trim_suffix("  /  사건을 마치면 여행 완료")
 		if state.node=="A2-04" and state.has("fuel"):
 			info=("동행" if state.flags.together else "단독")+"    ·    연료 %d    ·    기계 행성 좌표 수신"%state.fuel
@@ -113,6 +129,8 @@ func render():
 	box.get_child(2).custom_minimum_size.y=0
 	box.add_theme_constant_override("separation",11)
 	if reading:
+		var body=box.get_child(2)
+		body.text=Cockpit.wrap_words(ui.font,body.text,1610,36)
 		dialogue()
 	else:
 		choices()
@@ -159,7 +177,7 @@ func dialogue():
 	elif pending>=0:
 		caption="탈출한다"
 		go=ui.choose.bind(pending)
-		hint=options[pending].hint+"    /    "+controls(options[pending])
+		hint=options[pending].hint+"    ·    "+controls(options[pending])
 	elif cursor+1<pages.size():
 		caption="다음"
 		go=forward
@@ -193,11 +211,13 @@ func dialogue():
 	if pending>=0 or cursor>0:
 		previous_button(Vector2(136,970),"‹    답변 변경" if pending>=0 else "‹    이전")
 	if hint:
-		tag(hint,Vector2(395,987),1100,23,"ffcf93" if Lines.risk(scene) else "aabfda")
+		var tip=tag(hint,Vector2(370,970),advance.position.x-392,22,"ffcf93" if Lines.risk(scene) else "aabfda")
+		tip.custom_minimum_size.y=68
+		tip.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	elif pages.size()>1 and pending<0:
 		var indicator=""
 		for i in pages.size(): indicator+=("●   " if cursor==i else "○   ")
-		tag(indicator,Vector2(845,990),430,20,"8bc8cb")
+		tag(indicator,Vector2(845,990),235,20,"8bc8cb")
 	# Large click area only for reading. Never start a map or commit a reply
 	# with an arbitrary click on the illustration.
 	if pending<0 and not receipt and (cursor+1<pages.size() or options.size()>1 or survey_here):
@@ -212,9 +232,11 @@ func dialogue():
 
 func controls(option):
 	if not option.mode: return ""
-	var text=option.mode+"    /    "+MODES[option.mode]
+	var text=MODES[option.mode]
 	if state.node in ["P02","P03-RUN"]: text="← → 또는 A D  이동     ·     "+text
-	if Lines.risk(scene): text+="     ·     실패하면 이번 항해 종료"
+	if Lines.risk(scene): text+="    ·    실패 시 항해 종료"
+	elif state.node=="A3-05": text+="    ·    실패하면 대화 없이 항구로 복귀"
+	elif state.node.begins_with("P0") or state.node.begins_with("A1-"): text+="    ·    재도전 가능"
 	return text
 
 func choices():
@@ -229,7 +251,7 @@ func choices():
 		var o=options[i]
 		var text=o.label
 		if state.node!="A2-03" and o.get("hint",""): text+="     ·     "+o.hint
-		if o.mode and state.node!="A2-03": text+="     /     "+o.mode
+		if o.mode and state.node!="A2-03": text+="     ·     "+Cockpit.ACTION[o.mode]
 		ui.option(text,pick.bind(i),o.get("blocked",false))
 		var b=box.get_child(-1)
 		b.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
@@ -254,6 +276,7 @@ func choices():
 	more=ui.label("",23,"b4cbe4")
 	focused_hint()
 	if note: ui.label(note,24,"ffdcab")
+	box.set_deferred("size",Vector2(965,0))
 	previous_button(Vector2(98,970),"‹    다시 읽기")
 
 func previous_button(at,text):

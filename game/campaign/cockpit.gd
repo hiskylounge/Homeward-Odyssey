@@ -7,10 +7,11 @@ const GOLD=Color("ffcf87")
 const WARN=Color("ffa091")
 const DIM=Color("aebeca")
 const INK=Color("08141f")
+const ACTION={"RUN":"지표 이동","FLAPPY":"회피 비행","SHOOTING":"교전"}
 const COMMANDS={
-	"RUN":"지표 탐험    ·    Space로 점프, 공중에서 한 번 더 점프",
-	"FLAPPY":"회피 비행    ·    Space로 상승",
-	"SHOOTING":"교전    ·    Space로 상승과 발사"
+	"RUN":"Space로 점프 · 공중에서 한 번 더 점프",
+	"FLAPPY":"Space를 누를 때마다 상승 · 틈새로 비행",
+	"SHOOTING":"Space로 상승과 발사 · 공격을 피해 돌파"
 }
 const CHAPTER=["","","만남","의문과 불안","진실과 갈등","귀환"]
 var age=0.0
@@ -63,12 +64,30 @@ func caption(value,x,y,w,h,px,tint=ICE,parent=self):
 	parent.add_child(l)
 	return l
 
+# Korean autowrap may split off a final syllable. Prefer whole words,
+# keeping explicit dialogue breaks and letting the font set the line width.
+static func wrap_words(font,text,width,px):
+	var lines=PackedStringArray()
+	for paragraph in text.split("\n"):
+		var row=""
+		for word in paragraph.split(" ",false):
+			var longer=word if not row else row+" "+word
+			if row and font.get_string_size(longer,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>width:
+				lines.append(row)
+				row=word
+			else: row=longer
+		lines.append(row)
+	return "\n".join(lines)
+
 func fit(line,max_height):
 	line.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	var original=line.text
 	var px=line.get_theme_font_size("font_size")
+	if not receiver: line.text=wrap_words(ui.font,original,line.size.x-6,px)
 	while line.get_combined_minimum_size().y>max_height and px>22:
 		px-=1
 		line.add_theme_font_size_override("font_size",px)
+		if not receiver: line.text=wrap_words(ui.font,original,line.size.x-6,px)
 	line.size.y=max_height
 
 func panel(edge,fill):
@@ -153,11 +172,14 @@ func begin(host):
 	text_body.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	hint=caption("",278,746,1375,50,25,DIM)
 
+func banner(note):
+	var l=caption(note,355,196,1210,86,26,GOLD)
+	l.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_stylebox_override("normal",panel(Color(GOLD,0.42),Color("091520eb")))
+	fit(l,86)
+
 func finish(note):
-	if note:
-		var warning=caption(note,330,143,1260,86,25,GOLD)
-		warning.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		fit(warning,86)
+	if note: banner(note)
 	if ui.first: ui.first.grab_focus()
 
 func landing():
@@ -188,6 +210,10 @@ func navigate(host,note,offset):
 	var opts=ui.trip.options()
 	var end=mini(offset+2,opts.size())
 	var can_land=ui.trip.can_explore()
+	var leg=ui.trip.arc.cfg.legs[s.node]
+	var beat=leg.beats[s.run.step] if leg.has("beats") else ("태양계 좌표에 기수를 맞춘다." if s.flags.get("solar_coords",false) else "태양계로 돌아갈 단서를 찾는다.")
+	if note: beat=note
+	banner(beat)
 	for i in range(offset,end):
 		var o=opts[i]
 		var cost="연료 미확인" if fuel else "연료 없음"
@@ -202,15 +228,24 @@ func navigate(host,note,offset):
 	if can_land: landing()
 	elif s.run.jumps and s.run.step: caption("지표 탐사 완료",1350,635,350,60,28,GOLD)
 	if opts.size()>2: turn_page(1+floori(offset/2.0),ceili(opts.size()/2.0),ui.show_scene.bind("",end%opts.size()))
-	finish(note)
+	finish("")
+
+func guidance(o,id):
+	var text=COMMANDS.get(o.mode,"")
+	if id=="CROSS": return text+"    ·    기체를 잃으면 이번 여행이 끝납니다."
+	if o.get("risk",""): return text+"    ·    "+o.risk
+	if o.mode: return text+"    ·    실패해도 항해 계속"
+	if o.get("pending",false):
+		return "교섭이 결렬되면 다른 행동을 선택합니다." if id=="2막-S13" else "지금까지의 구조 기록을 제시합니다."
+	return ""
 
 func conversation(stage,line):
 	begin(stage.ui)
 	var id=stage.state.node
 	voice.text=line[0] if line[0] else stage.scene.title
-	text_body.text=line[1].replace(". ",".\n")
+	text_body.text=line[1]
 	if stage.receipt:
-		text_body.text=text_body.text.replace("\n ·  ","\n").replace("  ·  여행 완료","\n여행 완료").replace("   ·   잔량","\n잔량")
+		# Keep fuel and the travel counter separate from the response.
 		voice.add_theme_color_override("font_color",GOLD)
 	elif id=="CROSS":
 		voice.add_theme_color_override("font_color",WARN)
@@ -224,12 +259,12 @@ func conversation(stage,line):
 		if stage.receipt:
 			label="다음 신호를 확인한다" if ui.trip.arc.cfg.legs.has(ui.trip.state.node) else "계속"
 			go=ui.after_receipt
+			help=stage.facts
 		elif stage.cursor==stage.pages.size()-1:
 			var o=stage.options[0]
 			label=o.label
 			go=ui.choose.bind(0)
-			help=COMMANDS.get(o.mode,"")
-			if id=="CROSS": help+="    ·    기체를 잃으면 이번 여행이 끝납니다."
+			help=guidance(o,id)
 		var b=command(label,"›",Rect2(278,618,910,78),go)
 		buttons.append(b)
 		b.context=help
@@ -238,9 +273,9 @@ func conversation(stage,line):
 		var end=mini(stage.start+3,stage.options.size())
 		for i in range(stage.start,end):
 			var o=stage.options[i]
-			var mode={"RUN":"지표 이동","FLAPPY":"회피 비행","SHOOTING":"교전"}.get(o.mode,o.get("hint",""))
+			var mode=ACTION.get(o.mode,o.get("hint",""))
 			var b=command(o.label,mode,Rect2(278,495+(i-stage.start)*78,922,68),stage.pick.bind(i),o.get("blocked",false),AQUA,29)
-			b.context=COMMANDS.get(o.mode,"")
+			b.context=guidance(o,id)
 			buttons.append(b)
 			stage.answers.append(b)
 			if stage.remembered==i and not b.disabled: ui.first=b
@@ -255,6 +290,7 @@ func conversation(stage,line):
 	if not note and stage.info and stage.cursor==0 and not stage.receipt:
 		if stage.info.begins_with("출발") or stage.info.begins_with("필수 비행"):
 			if id!="CROSS" and not line[0]: voice.text="도착    /    "+stage.scene.title
+			note=stage.info.split("  ·  자동 도착")[0]
 		else: note=stage.info
 	finish(note)
 

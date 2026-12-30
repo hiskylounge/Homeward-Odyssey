@@ -48,6 +48,7 @@ func _init(style,s={},motion=""):
 	crew=s.get("flags",{}).get("together",false)
 	resource=int(s.get("planet",-1))
 	ending=r.get("ending","")
+	if ending: crew=false
 	flight=r.get("mode","")
 	if motion=="return": reward=s.log[-1].get("gain",0)
 	# Only use the current or previously visited planet. Never read pending offers.
@@ -72,7 +73,10 @@ func _init(style,s={},motion=""):
 		elif id.begins_with("A5-"): kind="home"
 		elif id in ["CONTACT","COMMS","E01","E02","E03"]: kind="radio"
 		elif id=="4막-S71": kind="surface"; terrain="lab"
-		elif current: kind="surface"
+		elif id in ["A4-01","A4-02","A4-09","A4-10","A4-11"]: kind="fleet"
+		elif id=="A4-03": kind="surface"; terrain="lab"
+		elif id=="A4-12": kind="home"
+		elif id.contains("막-S"): kind="surface"
 		elif id.begins_with("A4-"): kind="city"; terrain="city"
 		elif id.begins_with("A3-"): kind="echo"
 	hostile=kind=="cross" or terrain=="battle" or ending in ["bad","dark"]
@@ -262,7 +266,7 @@ func crystal(x,y,h):
 	beam(Vector2(x+3,y-h),accent,2)
 
 func surface():
-	planet(Vector2(387,80),63,index%2==0)
+	planet(Vector2(387,80),63,index%2==0 and not ending)
 	mountains()
 	match terrain:
 		"sea":
@@ -296,6 +300,12 @@ func surface():
 	box(0,214,480,56,INK)
 	box(0,214,480,2,accent)
 	for i in 16: box(i*32,225,16,2,Color("2b3950"))
+	if ending=="true":
+		for i in 38:
+			box(i*13,136+sin(i*6.1)*4,14,60,Color("236580"))
+			box(i*13,138+sin(i*6.1)*4,12,1,Color("74d7da"))
+		pilot(Vector2(283,166))
+		return
 	if ending=="machine": robot(Vector2(357,178),1.02)
 	elif action!="return" and (action not in ["land","arrive"] or age>1.1):
 		pilot(Vector2(353+minf(0,age-1.6)*16 if action in ["land","arrive"] else 353,214))
@@ -315,6 +325,34 @@ func surface():
 	if action=="return":
 		for i in reward:
 			beam(p+Vector2(-27-i*12,13+sin(age*5+i)*4),GOLD,3)
+
+# One silent shot for the flight from the planet, the swarm and the empty sky.
+func fleet():
+	var distance=smoothstep(0,4,age) if scene_id=="A4-10" else 1.0
+	var center=Vector2(365 if decision else 241,97)
+	planet(Vector2(-40,154),119)
+	var alone=scene_id=="A4-11"
+	var passing=scene_id=="A4-10"
+	var k=lerpf(2.2,0.46,distance) if passing else (0.55 if alone else 1.15)
+	if not alone:
+		if scene_id in ["A4-01","A4-09","A4-02"]:
+			for i in 8:
+				var x=fposmod(i*71+age*(34+i*4),550)-30
+				ship(Vector2(x,37+i*19+sin(i+age)*5),0.26+i*0.04)
+				if scene_id=="A4-09":
+					box(x+24,40+i*19,18,1,GOLD)
+					beam(Vector2(x+26,40+i*19),GOLD,1)
+		if scene_id!="A4-01":
+			for i in (74 if passing else 12):
+				var x=523-fposmod(i*177+age*(43+i%8*9),562)
+				var y=fposmod(i*71,196)
+				var deflect=1-smoothstep(0,108,absf(x-center.x))
+				var offset=deflect*(23+16*k)*(-1 if y<center.y else 1)
+				var length=(9+i%7)*k
+				y+=offset
+				poly([x-length,y,x+length,y-length*0.43,x+length*0.38,y,x+length,y+length*0.43],INK)
+				beam(Vector2(x-length*0.4,y),RED,0.86*k)
+	ship(center,k,0.04*sin(age),not (passing or alone))
 
 func space():
 	var bad=ending=="bad"
@@ -361,7 +399,8 @@ func space():
 func _draw():
 	fast=action in ["depart","arrive"] and age<0.64
 	sky()
-	if cinematic and scene_id in ["A4-05J","A4-06J","A4-07"]: window_scene()
+	if kind=="fleet": fleet()
+	elif cinematic and scene_id in ["A4-05J","A4-06J","A4-07"]: window_scene()
 	elif cinematic and scene_id in ["A3-05","A3-06","A3-06b"]: square()
 	elif kind=="meeting" and cinematic: encounter()
 	elif kind=="sand": desert()
@@ -377,7 +416,15 @@ func _draw():
 	if map_intro:
 		return
 	if cinematic:
-		if scene_id in ["A5-01","A3-PHOTO"]: watch(Vector2(263,138))
+		if scene_id in ["A5-01","A3-PHOTO"]: watch(Vector2(148,104))
+		if ending in ["normal","true"]:
+			if ending=="true":
+				poly([78,180,94,94,118,76,159,102,184,184],Color("41506d"))
+				for i in 4: box(104+16*i,78-3*i,13,65,ICE)
+			else:
+				box(0,151,480,33,INK)
+				box(0,151,480,2,Color("50667d"))
+			watch(Vector2(95,117))
 		if decision:
 			box(0,0,203,270,Color(INK,0.96))
 			for x in range(203,304):
@@ -409,6 +456,13 @@ func watch(p):
 		var c=GOLD if x==70 else ICE
 		draw_circle(Vector2(x,y),6,c)
 		box(x-6,y+7,12,14,c)
+	if scene_id=="A3-PHOTO" and beat>0:
+		# Touch the adult on the left, keeping all three faces visible.
+		var hand=Vector2(55,8+maxf(0,14-age*16))
+		draw_line(hand+Vector2(-15,85),hand,INK,15)
+		draw_line(hand+Vector2(-15,85),hand,Color("efb08b"),10)
+		draw_circle(hand,5,Color("ffd1ac"))
+		box(35,44,43,54,Color("c47c69"))
 	draw_set_transform(Vector2.ZERO)
 
 func desert():
@@ -425,6 +479,7 @@ func desert():
 		watch(Vector2(339,191))
 	else:
 		pilot(Vector2(314,210))
+		if scene_id=="P02": watch(Vector2(108,148))
 		if scene_id=="P03-RUN": ship(Vector2(418,146),0.55,0.1,false)
 		if scene_id.begins_with("P03") and scene_id!="P03-RUN":
 			box(367,185,48,25,Color("485878"))
@@ -600,7 +655,7 @@ func window_scene():
 		poly([14+i*99,0,43+i*99,0,-25+i*99,152,-54+i*99,152],Color("ffffff0c"))
 	box(0,158,480,50,INK)
 	for i in 12: box(10+i*40,164,29,2,Color("418494"))
-	if scene_id=="A4-07" and beat==1:
+	if scene_id=="A4-07" and beat>=1:
 		draw_set_transform(Vector2(168,153-17*smoothstep(0,1,age)),0.13,Vector2.ONE)
 		box(-16,-23,31,73,INK)
 		for i in 4: box(-16+8*i,-43-4*sin(i),6,25,INK)

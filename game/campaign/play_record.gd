@@ -89,6 +89,7 @@ func capture(trip,index):
 		var label=o.label
 		if o.get("hint",""): label+=" ("+o.hint+")"
 		if o.get("mode",""): label+=" / "+o.mode
+		if o.get("risk",""): label+=" / "+o.risk
 		if o.get("blocked",false): label+=" [선택 불가]"
 		choices.append("%d. %s"%[i+1,label])
 	if trip.can_explore(): choices.append("탐험. 일반 행성 탐험 / RUN")
@@ -156,6 +157,8 @@ func write(trip,before,label,extra=""):
 		var outcome="진행" if entry.success else "실패"
 		if s.node=="END-bad": outcome="배드 엔딩"
 		rows.append("결과  "+outcome+("  ·  "+entry.result if entry.result else ""))
+		if entry.get("reply",""): rows.append("동료  "+entry.reply)
+		if entry.get("thought",""): rows.append("회고  "+entry.thought)
 		rows.append("이동  "+origin+" → "+s.node+"  "+current.title)
 	if s.has("fuel"):
 		var old=before.get("fuel")

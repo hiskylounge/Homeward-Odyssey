@@ -3,6 +3,7 @@ extends RefCounted
 var data={}
 var config
 var observed={}
+const Memory=preload("res://campaign/memory.gd")
 
 func setup(source,book,voyage,cfg):
 	config=cfg
@@ -22,42 +23,45 @@ func setup(source,book,voyage,cfg):
 		for o in e.options:
 			if o.mode not in ["선택","협상","RUN","FLAPPY","SHOOTING"]:
 				source.error="알 수 없는 행동 "+o.key
-	data["E01"].body="수신한 파형과 연구 기록이 맞아떨어진다. 모체가 보내는 지시를 차단할 수 있을 것 같다."
-	data["E02"].body="기계 병동에서 내 기억을 옮길 빈 몸을 준비할 수 있다는 답신이 왔다."
-	data["E03"].body="검문 때 남긴 식별값을 확인한 회수선이 접선을 제안한다. 나를 연구 대상으로 삼을 생각이다."
-	data["4막-S71"].body="수조의 생체 파형이 내 손끝에서 측정된 파형과 겹친다. 실험실의 마지막 단말이 아직 작동한다."
-	data["4막-S72"].body="피난선이 가까워질수록 두 번째 심장이 빠르게 뛴다. 표본실의 포식체 파형과 정확히 겹친다."
-	data["4막-S84"].body="돌과 돌 사이로 신호가 번진다. “우리는 네 허기의 대상이 아니다. 여기서 함께 살 수도 있다.”"
-	data["4막-S79"].body="정찰선에서 구조 요청이 온다. 포화 너머로 정체를 알 수 없는 파동이 번진다."
-	data["3막-S43"].body="갱단이 인질의 위치를 보내왔다. 고철을 쌓아 올린 요새가 도킹 통로를 가로막고 있다."
-	data["4막-S66"].body="정화기가 협곡으로 들어왔다. 수신기에는 경고음만 울린다."
-	data["4막-S68"].body="기계 연합이 외곽의 피난 통로를 봉쇄했다. 초소 뒤편으로 방어 포탑이 고개를 든다."
-	data["4막-S75"].body="팔이 내 의지와 다르게 움직인다. 손가락이 조종간을 움켜쥔다."
-	data["4막-S80"].body="미끼에 복사된 인류 탐사선의 원래 항적을 발견했다. 태양계 좌표를 먼저 저장했다."
+	data["E01"].body="기록해 둔 신호와 표본실 자료를 포개니 지시가 끊기는 짧은 틈이 보인다. 지구에 접근할 때 쓸 차단 순서를 만들 수 있다."
+	data["E02"].body="“기억을 옮길 몸을 준비할까요?” 병동에서 도면과 내 이름이 적힌 예약표가 왔다. 먼저 지구를 확인할 시간은 있다고 한다."
+	data["E03"].body="“식별값이 일치합니다. 지구 근처에 회수선을 보내겠습니다.” 승선 조건은 내 몸을 연구용으로 제공하는 것이다."
+	data["M4-검문"].body="기록에 뜬 두 번호가 같다. “소유자를 어디에 두고 왔습니까?” 어떤 답을 하든 심사 중에는 배를 돌려받지 못한다."
 	for key in data:
-		var title=data[key].title.split(" (")[0].replace(" ★","")
-		book[key].title=title
+		book[key].title=data[key].title.split(" (")[0].replace(" ★","")
+		if key=="3막-S40": book[key].title="잡음 차단 벙커"
+		if voyage.events.has(key) and (not data[key].get("thought","") or not data[key].body):
+			source.error="사건 본문 또는 회고 누락 "+key
+			return
 
+# A later stage replaces the original question, including after a reload.
 func context(s):
 	var id=s.node
-	var state=s.run
-	var t=observed.get(id,config.lines.get(id,data[id].body))
-	if id=="M4-검문": return "실종된 기계의 이름이 붉게 깜빡인다. “마지막으로 본 곳이 어디입니까?”"
-	if id=="2막-S03" and state.phase=="post": t="전력선 끝에서 희미한 목소리가 들렸다. “이제 전원을 끊어 줘.”"
-	if id=="3막-S43": t+="\n"+("동료가 묶여 있다." if s.flags.together else "내 배를 손봐 준 정비공이 묶여 있다.")
-	if id=="4막-S75": t+="\n"+("동료의 코어 쪽으로 팔이 뻗는다." if s.flags.together else "민간선을 향해 기수가 돌아간다.")
-	if id=="4막-S71" and state.marks.has("research"): t+="\n해부 기록실에서 회수한 자료와 같은 일련번호다."
+	var r=s.run
+	if r.phase=="post": return data[id].post
+	if r.phase=="fallback": return "도시가 내 지난 행적을 들며 교섭을 거절했다. 포문이 다시 열린다. 피난민을 엄호할지, 도시의 포격을 도울지 정해야 한다."
+	var t=data[id].body
+	var together=s.flags.together
+	if id=="3막-S43":
+		t=("동료가 잡혔다. " if together else "내 배를 살피던 현지 정비공이 잡혔다. ")+t
+	if id=="4막-S66": t+=" "+("동료가 나간 쪽이다." if together else "피난선이 사정권에 들었다.")
+	if id=="4막-S75": t+=" "+("손이 동료의 코어 쪽으로 뻗는다." if together else "손이 기수를 민간선 쪽으로 꺾는다.")
+	if id=="4막-S71" and r.marks.has("research"): t+=" 해부 기록실의 일련번호다."
 	if id=="4막-S73":
-		t="무장을 끝낸 복수귀가 측정값을 보냈다. "
-		t+="파형이 표본실 기록과 맞아떨어진다. 내 몸은 포식자의 것이었다." if state.path=="B" else "기억은 먹힌 뒤에도 남았다. 내 안에 있는 건 사진 속 남자의 기억이었다."
-	if id=="4막-S63": t="아이를 안아 올린 날을 기억한다. 그런데 그날 거기 있던 사람과 이곳까지 온 나는 서로 다르다.\n조종간을 쥔 손이 떨린다."
-	if id=="4막-S72" and state.marks.has("pulse"): t+="\n항해 일지에 적어 둔 두 박동의 간격과 같다."
-	if id=="4막-S84" and state.marks.has("saved_ark"): t+="\n방주에서 구조했던 이들이 내 신호를 알아봤다."
-	if id=="3막-S53" and state.done.has("2막-S25"): t+="\n기억 제한 구역에서 내렸던 판단이 떠오른다."
-	if id in ["4막-S72","4막-S76","3막-S37","3막-S51"] and s.flags.get("stabilizer",false): t+="\n정신 안정 장치가 잡음을 줄인다. 그 아래서 같은 파형이 계속된다."
-	if id in ["2막-S05","2막-S13","3막-S58"]: t+="\n"+("번역기가 대화의 뜻을 짚어 낸다." if s.flags.get("translator",false) else "소리는 들리지만 뜻을 알아들을 수 없다.")
-	if state.phase=="post" and id in ["2막-S07","2막-S08","2막-S14","4막-S70","4막-S79"]: t="위기를 넘긴 이들이 내게 다음 행동을 묻는다."
-	if state.phase=="fallback": t="응답이 끊겼다. 다른 방법을 골라야 한다."
+		t+="\n"+("보조 박동이 표본실의 파형과 같다. 내 몸은 포식체의 몸이다." if r.path=="B" else "흡수한 기억 특유의 파형이다. 내 가족의 기억은 사진 속 아버지에게서 왔다.")
+	if id=="4막-S72" and Memory.chose(s,"3막-S51 / 기본 2"): t+=" 일지에 적은 간격이다."
+	if id=="4막-S84" and r.marks.has("saved_ark"): t+=" 방주에서 구한 이들의 목소리다."
+	if id=="3막-S53" and r.done.has("2막-S25"):
+		if Memory.chose(s,"2막-S25 / 기본 1"): t+=" 물에 뜨는 법만 남았던 그가 생각난다."
+		elif Memory.chose(s,"2막-S25 / 기본 2"): t+=" 그때도 기억을 지우는 건 거절했다."
+	if id=="3막-S58" and r.done.has("2막-S10"):
+		t+=" 저번에 부순 것과 같은 드릴이다." if Memory.chose(s,"2막-S10 / 기본 1") else "산맥에서 듣던 비명이다."
+	if id in ["4막-S72","4막-S76","3막-S37","3막-S51"] and s.flags.stabilizer:
+		t+=" 안정 장치가 잡음만 걷어 낸다."
+	if id in ["2막-S05","2막-S13","3막-S58"]:
+		t+=" 번역기가 켜진다." if s.flags.translator else "말뜻은 알 수 없다."
+	if id in ["E03","4막-S84"] and r.plan and (id=="E03" or r.marks.has("R_MID")):
+		t+="\n새 약속을 하면 "+("병동 예약을" if r.plan=="machine" else "회수선 접선을")+" 취소해야 한다."
 	return t
 
 func allowed(s,o):
@@ -83,12 +87,14 @@ func options(s):
 		var item=o.duplicate()
 		if item.mode in ["선택","협상"]: item.mode=""
 		if item.choice.begins_with("ML"): item.hint="번역기 대응"
-		if item.choice=="E02-1": item.label="태양계 확인 후 기계 신체로 전환하기로 합의한다"
-		if item.choice=="E03-1": item.label="회수선에 신원을 보내고 접선에 동의한다"
 		if item.choice=="EX04-1" and not s.run.marks.has("R_MID"): continue
 		if item.key in ["2막-S21 / 기본 1","2막-S22 / 기본 1","3막-S50 / 기본 1","3막-S55 / 기본 1","3막-S57 / 기본 1"]:
 			item.blocked=s.fuel<1
 			item.label+="    ·    연료 1"
+		var fuel=config.fuel.get(item.key,[0,0])
+		if fuel[1]<0: item.risk="실패 시 연료 최대 %d칸 소모"%(-fuel[1])
+		elif fuel[0]<0 and not item.has("blocked"): item.risk="성공 시 연료 최대 %d칸 소모"%(-fuel[0])
+		if item.get("blocked",false): item.label+=" 부족"
 		result.append(item)
 	if result.is_empty():
 		result.append({"choice":"관찰","key":s.node+" / 관찰","label":"일지에 남기고 떠난다","mode":"","log_success":observed.get(s.node,"주변을 살피고 떠났다.")})
@@ -179,7 +185,7 @@ func impact(s,o):
 		"E02","E03":
 			if c.ends_with("-1"):
 				r.plan="machine" if s.node=="E02" else "exp"
-				s.message="전환 절차에 동의했다." if r.plan=="machine" else "회수선과 만날 좌표를 정했다."
+				s.message="지구를 본 뒤 병동으로 돌아와 몸을 옮기기로 했다." if r.plan=="machine" else "내 신원을 보냈다. 지구 근처에서 회수선과 만나기로 했다."
 
 # Returns true only after the complete choice chain.
 func resolve(s,o,won):
@@ -191,7 +197,7 @@ func resolve(s,o,won):
 	if o.get("pending",false) and r.phase!="fallback":
 		if r.snapshot<0:
 			r.phase="fallback"
-			s.message="협상이 결렬됐다. 다른 길을 찾아야 한다."
+			s.message=o.log_failure
 			return false
 	var delta=config.fuel.get(o.key,[0,0])[0 if won else 1]
 	if delta:

@@ -60,7 +60,7 @@ func top_bar(allow_log=true):
 	ring(98,55,16,MINT,3)
 	draw_line(Vector2(72,75),Vector2(126,35),MINT,4,true)
 	glow(Vector2(118,40),4,MINT)
-	text(145,34,"⑦  보답 테스트     /     v0.14" if practice else "H O M E W A R D    O D Y S S E Y     /     v0.14",24,ICE,-1,true)
+	text(145,34,"⑦  보답 테스트     /     v0.14.1" if practice else "H O M E W A R D    O D Y S S E Y     /     v0.14.1",24,ICE,-1,true)
 	for j in 8:
 		box(720+j*58,50,50,9,MINT if j<s.journal.size() else (GOLD if j==s.i-1 else Color("455872")))
 	text(1210,35,"%02d   /   08" % s.i,24,MINT,-1,true)
@@ -95,7 +95,7 @@ func options(list,start_y):
 	for j in list.size():
 		var entry = list[j]
 		var index = "%02d" % (j+1)
-		if entry.key in ["furrow","bench","upper","knock","voice","high","tension","burst","outer","dive","compare","story","ask"]:
+		if entry.key in ["bench","upper","knock","voice","tension","burst","dive","compare","story","ask"]:
 			index = "◆"
 		row(100,y,916,h,entry.key,entry.text,entry.help,index,29 if multi else 31)
 		y += pitch
@@ -104,7 +104,7 @@ func home():
 	field(true)
 	text(110,98,"H O M E W A R D     /     O D Y S S E Y",28,MINT,-1,true)
 	text(102,206,"수송선 구조 직후" if practice else "여덟 번의 항해",76,ICE,-1,true)
-	text(110,339,"v0.14    /    "+("보답 테스트    ·    일반 항해와 별도 저장" if practice else "프롤로그 장치 4종      ·      지구 귀환 항로"),30,DIM)
+	text(110,339,"v0.14.1    /    "+("보답 테스트    ·    일반 항해와 별도 저장" if practice else "프롤로그 장치 4종      ·      지구 귀환 항로"),30,DIM)
 	var s = model.s
 	if store.note: para(110,420,store.note,26,944,GOLD)
 	elif practice: para(110,420,"⑦ 구조에 성공한 뒤부터 다시 선택할 수 있습니다.\n일반 항해의 기록은 바뀌지 않습니다.",30,880)
@@ -168,8 +168,9 @@ func equipment():
 				draw_polyline(curve,MINT if j==1 else Color(GOLD,0.62),3,true)
 	text(1138,547,details[0],40,MINT,-1,true)
 	para(1140,627,details[2],27,608,ICE)
-	box(1141,791,4,75,GOLD)
-	para(1164,790,details[3],24,588,GOLD)
+	if details[3]:
+		box(1141,791,4,75,GOLD)
+		para(1164,790,details[3],24,588,GOLD)
 	text(110,989,"↑ ↓   장치 살펴보기        Enter   연결 확인        Esc   돌아가기",24,DIM)
 	text(1115,989,"한 번 연결하면 귀환할 때까지 함께합니다.",24,GOLD,695,false,HORIZONTAL_ALIGNMENT_RIGHT)
 
@@ -204,9 +205,6 @@ func open_encounter(port, first):
 			scene_id = "21"
 			caption = "견인 중    /    인계소까지 표지 두 개"
 			list = [model.option(port,"뒤 배를 끌고 첫 표지로 내려간다","두 척이 함께 수로를 지난다.")]
-			if "high" in f:
-				body = "위쪽 물길에 두 표지가 나란히 떠 있다. 좁은 첫 표지에 들어가기 전에 높이부터 맞춰야 한다."
-				list = [model.option(port,"뒤 배를 끌고 위쪽 물길로 오른다","좁은 입구를 넘은 뒤 비슷한 높이를 유지한다.")]
 		elif "theft" in f:
 			body = "표류선에서 가져온 유도기가 벽 사이에 숨은 길을 비춘다. 그 너머에서 작은 드론이 주인을 부른다."
 			list = [model.option(port,"유도기를 켜고 지름길로 건너간다")]
@@ -241,18 +239,18 @@ func open_encounter(port, first):
 			body += " “좋아!” “나도!”" if consent=="yes" else " 한쪽이 물결을 가로젓는다. “그냥 여기 두면 안 돼?”"
 		caption = {"05":"번역기   /   가까운 신호 감지","voice":"번역기   /   두 목소리 수신","explore":"번역기   /   작업대 쪽의 목소리","rig":"표류선   /   조향 신호 불안정","pay":"조종석   /   수송선 구조 확인","09":"대열과 출구를 따로 조준","16":"문장 끝의 간격","video":"수송선   /   첫 포격 영상","26":"광장    /    대피 신호 대기 중","30":"공방    /    날개 확대"}.get(p,caption)
 		if p=="video": scene_id="video"
+		if p=="explore" and s.gear=="compass": caption="냉각 결정 밭   /   반대편 둔덕"
 		if p=="05" and s.gear!="translator": caption="은빛 바다   /   마르는 웅덩이"
 	if first and s.i==8:
 		note = Scenes.preview(s,port) if "waive" in f else Scenes.reminder(s)
 		if "video" in f: note = "선장이 보내 준 영상이 이 포대의 위치와 일치한다." if port=="16" else "수송선이 보낸 포격 영상은 이 길에서 쓸 수 없다."
-	if p in ["explore","approach","echo"]:
+	if s.gear!="compass" and p in ["explore","approach","echo"]:
 		caption = "◆  "+model.devices[s.gear]+"    /    "+{"approach":"수신기 앞","echo":"끝음 대조","explore":"둑 너머"}[p]
 	var location = {"26":"도시 광장","30":"날개 공방","31":"수로 입구","09":"조립 공장","17":"냉각 결정 밭"}.get(port,event.location)
 	if port=="31" and not first: location = "수로 출구"
-	if first and s.gear=="compass":
-		var scan = Gear.SCANS[port]
-		if port=="31" and "theft" in f: scan = "지름길 · 자동 통과"
-		location += "      /      "+scan
+	if first:
+		var hour = model.planet_hour(port)
+		if hour: location += "      /      다음 행성   %d시 방향" % hour
 	var y = headline("%02d번째 항해    /    "%s.i+location,title,body,note)
 	if p=="handoff": convoy()
 	elif p=="rig": tow_plan(list[clampi(focus,0,list.size()-1)].key)
@@ -261,7 +259,6 @@ func open_encounter(port, first):
 	if first and s.offered.size()==2:
 		var other = s.offered[1-signal_index]
 		var tag = "선장의 정찰" if s.i==8 and "waive" in f else "동시 교신"
-		if s.gear=="compass": tag = Gear.SCANS[other]
 		var here = Rect2(1056,865,767,117)
 		box(1056,865,767,117,Color("0b2336fc"),STEEL)
 		text(1080,873,tag+"   /   "+model.data.signals[other].location,23,MINT,-1,true)

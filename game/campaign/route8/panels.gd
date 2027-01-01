@@ -195,12 +195,11 @@ func display_visit(id,caption,keys,resolved,flags):
 # Preview the actual two markers while the pilot can still change their mind.
 func tow_plan(method):
 	panel_start()
-	var high = method=="high"
-	var y = 194 if high else 347
-	var end = 178 if high else 198
-	var label = {"voice":"후미 구령에 맞춰 상승","high":"좁은 입구부터 높은 길로","tension":"줄이 당길 때 상승","burst":"첫 표지 뒤 한 번 분사","beep":"표지음에 맞춰 상승","cancel":"연결 전으로 돌아가기"}[method]
+	var y = 347
+	var end = 198
+	var label = {"voice":"후미 구령에 맞춰 상승","tension":"줄이 당길 때 상승","burst":"첫 표지 뒤 한 번 분사","beep":"표지음에 맞춰 상승","cancel":"연결 전으로 돌아가기"}[method]
 	text(39,32,"수로     /     표지 두 곳",25,MINT,-1,true)
-	for marker in [[280,y,42 if high else 66,"1"],[551,end,68,"2"]]:
+	for marker in [[280,y,66,"1"],[551,end,68,"2"]]:
 		var x=marker[0]
 		var h=marker[1]
 		var r=marker[2]

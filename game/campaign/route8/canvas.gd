@@ -149,9 +149,6 @@ func ground(c):
 			for j in 3: draw_line(Vector2(goal-95+j*80,604),Vector2(goal-95+j*80,814),GOLD,13)
 			draw_line(Vector2(goal-129,648),Vector2(goal+107,648),GOLD,13)
 			ring(goal+46*sin(c.time*6),704,39,MINT,8)
-		elif c.phase=="bench" and c.device=="compass":
-			for i in 4: ring(goal,725,20+fposmod(c.time*68+i*24,96),Color(MINT,0.78),3)
-			glow(Vector2(goal,725),14,GOLD)
 		elif c.phase=="bench" and c.device=="booster":
 			for j in 2:
 				var x = goal-79+j*97
@@ -204,13 +201,12 @@ func flight(c,model):
 		draw_line(rear,Vector2(c.X-40,c.y),GOLD if taut else ICE,9 if taut else 4,true)
 		if taut: glow(rear.lerp(Vector2(c.X-40,c.y),fposmod(c.time*2,1)),12,GOLD)
 		if c.phase=="first" and c.duration-c.time<0.78 and c.warn_early:
-			text(670,215,"곧 분사   ·   잠시 놓기" if c.burst else ("다음 표지   ·   높이 유지" if c.high else "곧 상승   ·   다음 표지 ↑"),31,GOLD,580,true,HORIZONTAL_ALIGNMENT_CENTER)
+			text(670,215,"곧 분사   ·   잠시 놓기" if c.burst else "곧 상승   ·   다음 표지 ↑",31,GOLD,580,true,HORIZONTAL_ALIGNMENT_CENTER)
 		sprite(TOW,rear.x-108,rear.y-42,216,99)
 		if c.phase == "second" and c.time < 2.45:
 			var voice = "voice" in model.s.flags
 			box(710,198,500,81,Color("081426eb"))
 			var note = "후미   “지금, 위로!”" if voice else "표지 02    ↑   상승"
-			if c.high: note = "표지 02    →   높이 유지"
 			if c.tension: note = "줄이 당겼다    ↑   상승"
 			if c.burst:
 				note = "분사 완료   ·   높이 조절"

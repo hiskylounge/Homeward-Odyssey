@@ -14,12 +14,10 @@ const Gear = preload("res://campaign/route8/gear.gd")
 var device = ""
 var shield = false
 var spent = false
-var high = false
 var burst = false
 var tension = false
 var warn_early = false
 var launch_at = 0.62
-var fire_interval = 2.05
 var phase = ""
 var mode = ""
 var result = ""
@@ -77,32 +75,19 @@ func configure(s):
 	var flags = s.flags
 	if phase=="bench" and device in Gear.FIELD:
 		match device:
-			"compass": rocks = [[3.72,75,95],[5.91,69,98],[8.65,84,85]]
 			"booster": rocks = [[3.80,99,82],[6.25,82,94]]
 			"stabilizer": rocks = [[3.80,72,76],[6.50,88,91],[8.55,98,81]]
 		duration = rocks[-1][0]+1.55
 	if phase in ["first","second"]:
-		high = "high" in flags
 		burst = "burst" in flags
 		tension = "tension" in flags
 		warn_early = "voice" not in flags and not tension
-		if high:
-			target = 411.0 if phase=="first" else 395.0
-			if phase=="first": radius = 78.0
-			else: y = 411.0
-			tip = "입구가 좁습니다. 미리 상승해서 첫 표지를 통과하고 비슷한 높이로 다음 원을 맞추세요."
-		elif burst: tip = "첫 표지 직후 자동으로 한 번 상승합니다. 잠깐 손을 떼고, 다시 눌러 고도를 맞추세요. 완충은 없습니다."
+		if burst: tip = "첫 표지 직후 자동으로 한 번 상승합니다. 잠깐 손을 떼고, 다시 눌러 고도를 맞추세요. 완충은 없습니다."
 		elif tension: tip = "예고음이 꺼졌습니다. 첫 표지를 지나 견인줄이 당길 때 위로 꺾으세요."
-	if phase in ["shot","fire"]:
-		if "outer" in flags:
-			launch_at += 1.8
-			duration += 1.8
-			next_shot = 1.7
-			fire_interval = 3.1
-		if phase=="shot" and "dive" in flags:
-			y = 735.0
-			launch_at = 0.24
-			duration = 2.82
+	if phase=="shot" and "dive" in flags:
+		y = 735.0
+		launch_at = 0.24
+		duration = 2.82
 
 func start():
 	ready = true
@@ -226,7 +211,7 @@ func shoot_step(dt,held):
 		return
 	if time >= next_shot:
 		rounds.append(Vector2(1490,gun_y()))
-		next_shot += fire_interval
+		next_shot += 2.05
 	for j in range(rounds.size()-1,-1,-1):
 		var pt = rounds[j] - Vector2(512.0*dt,0)
 		rounds[j] = pt

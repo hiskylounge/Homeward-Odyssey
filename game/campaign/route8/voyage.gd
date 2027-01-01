@@ -29,6 +29,9 @@ func _init():
 			if not data.signals.has(key) or data.signals[key].id != event(key):
 				error = "신호 자료 누락   " + key
 				return
+			if int(data.signals[key].get("planet_hour",0)) not in range(1,13):
+				error = "행성 방향 누락   "+key
+				return
 			if key != "31" and not data.nodes.has(data.signals[key].entry):
 				error = "진입 단계 누락   " + key
 				return
@@ -51,6 +54,11 @@ func reset(id,device="translator"):
 
 func set_gear(device):
 	data.nodes = Gear.variants(original_nodes,device)
+
+# Each fixed signal leads towards a planet. Only the selected bearing is visible.
+func planet_hour(port):
+	if s.gear!="compass" or s.phase!="route" or port not in s.offered: return 0
+	return int(data.signals[port].planet_hour)
 
 func entry(port):
 	if port=="16" and data.nodes.has("approach"): return "approach"
@@ -225,9 +233,6 @@ func choices():
 		"review": return [option("finish","기록을 닫는다")]
 	return []
 
-func is_high_gate():
-	return "high" in s.flags and s.phase in ["first","second"]
-
 func resolve_node(a):
 	var f = s.flags
 	gain(a.trait)
@@ -245,9 +250,7 @@ func resolve_node(a):
 		s.post.append(a.fact)
 		advance()
 		return
-	if is_high_gate():
-		s.facts.append(("위쪽 입구" if s.phase=="first" else "위쪽 출구")+("를 통과했다." if a.key=="hit" else "를 놓쳤다."))
-	elif a.fact: s.facts.append(a.fact)
+	if a.fact: s.facts.append(a.fact)
 	var dest = a.next
 	if dest == "@exit":
 		var hits = int("post1" in f) + int("post2" in f)

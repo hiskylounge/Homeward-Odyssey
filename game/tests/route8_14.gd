@@ -5,8 +5,8 @@ const Voyage = preload("res://campaign/route8/voyage.gd")
 const Store = preload("res://campaign/route8/storage.gd")
 const Course = preload("res://campaign/route8/course.gd")
 const Scenes = preload("res://campaign/route8/encounters.gd")
-const FIELD = {"compass":"furrow","translator":"bench","booster":"upper","stabilizer":"knock"}
-const RIG = {"compass":"high","translator":"voice","booster":"burst","stabilizer":"tension"}
+const FIELD = {"compass":"handle","translator":"bench","booster":"upper","stabilizer":"knock"}
+const RIG = {"compass":"beep","translator":"voice","booster":"burst","stabilizer":"tension"}
 const TO_SEA = "26 read next 05 carry safe"
 const TO_FIELD = "26 read next 05 gate meet next 17 gift"
 const TO_TOW = TO_FIELD+" leave next 21 prepare"
@@ -51,17 +51,13 @@ func course(phase,device,flags={}):
 	return c
 
 func physics():
-	var first = course("first","compass",{"high":true})
-	var next = course("second","compass",{"high":true})
 	var normal = course("first","compass")
-	check(first.radius<normal.radius and absf(first.target-next.target)<30,"higher narrow inlet")
+	check(normal.target==635.0 and normal.radius==123.0 and course("second","compass").target==439.0,"standard markers")
 	check(normal.warn_early and not course("first","translator",{"voice":true}).warn_early,"cue timing")
 	check(not course("first","stabilizer",{"tension":true}).warn_early,"tension instead of early cue")
 	check(course("second","booster",{"burst":true}).vy < -300,"impulse")
-	var outer = course("shot","compass",{"outer":true})
 	var front = course("shot","compass")
-	check(outer.duration>front.duration and outer.arrival_time()>front.arrival_time(),"long way around")
-	check(course("fire","compass",{"outer":true}).fire_interval>course("fire","compass").fire_interval,"outer interval")
+	check(front.duration==3.2 and front.launch_at==0.62,"standard flight")
 	var low = course("shot","booster",{"dive":true})
 	check(low.y>front.y and not low.shield and not course("fire","booster",{"dive":true}).shield,"dive consumes shield")
 	for key in ["hook","bench","copy","cart","unlock"]:
@@ -125,11 +121,14 @@ func alternatives(device):
 		disabled(m,"ask yes greet story")
 		check(not "번역기" in Scenes.recall(m.s,m.s.journal[1]),"no translator in memory")
 	replay(m,"next 17 rest")
-	check(m.choices().map(func(a):return a.key)==[FIELD[device],"handle","leave"],"one exclusive")
+	var fields = ["handle","leave"] if device=="compass" else [FIELD[device],"handle","leave"]
+	check(m.choices().map(func(a):return a.key)==fields,"exploration options")
+	disabled(m,"furrow")
 	var base = m.s.duplicate(true)
 	for key in FIELD.values():
-		if key!=FIELD[device]: disabled(m,key)
+		if key not in fields: disabled(m,key)
 	replay(m,FIELD[device]+" stumble")
+	check(m.planet_hour("17")==0,"no bearing during exploration")
 	check(store.write(),"save stumble")
 	same_checkpoint(store)
 	replay(m,"climb ok")
@@ -139,9 +138,11 @@ func alternatives(device):
 	replay(m,FIELD[device]+" stumble withdraw")
 	check(not m.s.flags.has(FIELD[device]),"no free clue")
 	replay(m,"next 21 prepare")
-	check(m.choices().map(func(a):return a.key)==[RIG[device],"beep","cancel"],"tow alternatives")
+	var rigs = ["beep","cancel"] if device=="compass" else [RIG[device],"beep","cancel"]
+	check(m.choices().map(func(a):return a.key)==rigs,"tow alternatives")
+	disabled(m,"high")
 	for key in RIG.values():
-		if key!=RIG[device]: disabled(m,key)
+		if key not in rigs: disabled(m,key)
 	replay(m,"cancel prepare "+RIG[device]+" next 31")
 	check(store.write(),"save tow")
 	same_checkpoint(store)
@@ -159,8 +160,11 @@ func alternatives(device):
 		replay(m,"wreck again")
 		disabled(m,"absorb")
 	replay(m,TO_SHOT.strip_edges())
-	if device in ["compass","booster"]:
-		disabled(m,"dive" if device=="compass" else "outer")
+	if device=="compass":
+		check(m.s.phase=="shot","direct approach")
+		disabled(m,"front outer dive")
+	if device=="booster":
+		disabled(m,"outer")
 		replay(m,"front")
 	if device=="booster":
 		check(store.commit("absorb",m.s.rev),"fresh shield")
@@ -187,6 +191,10 @@ func endings(device,scenarios):
 				if key in ["ask","yes","no","listen","story"]: continue
 				if key=="bench": key=FIELD[device]
 				if key=="voice": key=RIG[device]
+			if m.s.phase=="route":
+				for port in m.s.offered:
+					var bearing = m.planet_hour(port)
+					check((bearing>=1 and bearing<=12) if device=="compass" else bearing==0,"only compass reveals location")
 			if not m.proceed(key):
 				check(false,[device,sc.id,m.s.phase,key])
 				break

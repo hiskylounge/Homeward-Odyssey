@@ -46,7 +46,6 @@ static func memory(s, rec):
 			var start = "쉬라고 하자 기계가 바구니를 내려놓는다." if "rest" in a else "결정을 건네자 기계가 한 알을 내 손에 돌려준다."
 			var lead = "쉬라고 권했다. " if "rest" in a else "결정을 나눴다. "
 			if last == "ok":
-				if "furrow" in a: return ["갈라지는 두 줄","금속 반응이 멎은 곳에 바퀴 자국이 있다. 나란히 올라온 두 줄이 능선에서 서로 다른 방향으로 꺾인다.",lead+"낮은 고랑을 따라갔다. 바퀴 자국이 능선에서 갈라졌다."]
 				if "upper" in a: return ["턱 너머의 물길","윗밭에 물길이 두 개다. 하나에는 발목까지 물이 차올랐다. 옆 물길에는 마른 흙만 갈라져 있다.",lead+"윗밭의 두 물길 중 한쪽에만 물이 흐른다."]
 				if "knock" in a: return ["바람 한 점 없는 순간","울타리에 매달린 고리가 나무를 두드린다. 바람이 멎자 마지막으로 한 번, 고리도 멈춘다.",lead+"울타리에서 두드림을 들었다. 바람이 멎자 고리도 멎었다."]
 				if "bench" in a: return ["남은 한 뼘","작업대에서 끊겼던 말이 끝까지 들린다. “둘째 몫은 그늘에 둬.” 기계가 한 뼘 남겨 둔 그늘이 눈에 들어온다.",lead+"둑을 넘어 둘째 몫을 그늘에 두라는 말을 들었다."]
@@ -62,7 +61,6 @@ static func memory(s, rec):
 			return ["등을 내어 준 경비","“네. 지금요.” 경비가 내 쪽으로 등을 돌린다. 단추를 누르자 한참 동안 거리에서 들리던 발소리가 멎는다.","한 번 더 뜻을 묻고, 경비가 등을 내민 뒤에 정지 단추를 눌렀다."]
 		"21":
 			match last:
-				"high": return ["위쪽에 난 길","“저 좁은 틈이요? 들어가기 전에 높이를 맞출게요.” 두 배가 나란히 기수를 든다. 정거장 불빛이 아래로 멀어진다.","정거장을 포기했다. 좁은 입구를 지나 위쪽 물길로 이끌기로 했다."]
 				"burst": return ["한 번뿐인 분사","“첫 표지 뒤에 맞춰서 저희도 올릴게요.” 완충등이 꺼진다. 기체 아래에 분사 준비등이 들어온다.","정거장을 포기하고 줄을 걸었다. 완충을 끄고 첫 표지 뒤의 상승을 예약했다."]
 				"tension": return ["당겨지는 줄","안내음을 끄자 뒤 배에서 줄을 당기는 소리가 선명해진다. “이렇게 두 척이 같이 꺾는 거예요.”","정거장을 포기하고 줄을 걸었다. 안내음을 끄고 장력에 맞추기로 했다."]
 				"voice": return ["뒤를 맡길게요","“아래 표지는 먼저 지나세요. 위로 꺾을 때 제가 부를게요.” 뒤에서 줄이 팽팽해진다. 정거장 신호가 지도에서 사라진다.","정거장을 포기하고 견인줄을 걸었다. 뒤 배가 방향을 알려 주기로 했다."]
@@ -101,7 +99,6 @@ static func memory(s, rec):
 		"16":
 			if "compare" in a: return ["기록에 남은 한 번","두 번 들린 것 같아 끝음을 다시 짚었다. 기록에는 파형이 딱 한 번 솟는다. 그 뒤는 고요하다.","글자와 간격을 기록했다. 끝음은 두 번 들린 듯했지만 기록엔 한 번이었다."]
 			if "leave_echo" in a: return ["귓가에 남은 소리","끝음이 한 번 더 들린 것 같았다. 수신기를 덮고 그때의 느낌을 적었다.","글자와 간격을 적었다. 끝음이 두 번 들린 느낌은 대조하지 않았다."]
-			if "outer" in a: return ["길게 돌아온 신호","먼 궤도를 돌아 포격이 뜸해진 사이에 다가섰다. 마침표 너머의 글자가 차츰 또렷해진다.","외곽으로 돌아 포대를 뚫었다. 글자와 수신 간격을 적었다."]
 			if "dive" in a: return ["아래쪽에서 바라본 글자","기체를 낮춰 포대 밑으로 들어갔다. 다시 고개를 들자 마침표 다음 글자가 보인다.","완충을 포기하고 아래로 진입했다. 포대를 지나 글자와 간격을 적었다."]
 			var tail = "은빛 바다에서 허락받은 인사가 선실에 한 번 더 울린다." if "listen" in a else "수신기를 끈 뒤에도 같은 간격이 계기판에 남는다."
 			return ["소리와 소리 사이","마지막 글자 옆에 신호가 끊긴 순간을 적는다. "+tail,"포대를 지나 글자와 수신 간격을 기록했다."+(" 선실에서 둘의 인사를 다시 들었다." if "listen" in a else "")]
@@ -136,7 +133,6 @@ static func reminder(s):
 	if s.i == 8 and "claim" in f:
 		return "수송선  “철회 확인했습니다. 펌프는 여기 두겠습니다.”" if "retract" in f else "수송선  “청구를 접수했습니다. 가동 기록으로 답하겠습니다.”"
 	if s.i == 5 and "tow" in f:
-		if "high" in f: return "나침반   /   첫 원부터 높이 올라간다. 두 번째 원까지 고도를 유지한다."
 		if "burst" in f: return "첫 표지 뒤에 한 번 분사한다. 바로 손을 떼고 높이를 맞춘다. 완충은 꺼져 있다."
 		if "tension" in f: return "안내음은 꺼져 있다. 뒤 배가 줄을 당기는 순간 위로 꺾는다."
 		return "후미  “아래를 먼저 지나세요. 제가 위로 꺾을 때를 부를게요.”" if "voice" in f else "두 배의 표지음이 맞았다. 예고음을 듣고 첫 표지를 지나면 위로 꺾는다."
@@ -170,7 +166,6 @@ static func preview(s,port):
 	return CALLS[port]
 
 static func rescue_line(s):
-	if "high" in s.flags: return "“좁은 입구만 넘으니 뒤에서도 길이 보였어요. 여기서부터 저희가 풀게요.”"
 	if "burst" in s.flags: return "“첫 표지를 넘자마자 그쪽 엔진이 번쩍였어요. 덕분에 같이 올라왔습니다.”"
 	if "tension" in s.flags: return "“저희가 줄을 당길 때마다 바로 알아채셨네요.” 손끝에서 팽팽했던 줄이 풀린다."
 	if "voice" in s.flags:
@@ -206,7 +201,7 @@ static func reflection(s,rec):
 			return "두 사람 몫을 캐는 손이 조금이라도 식었을까." if "gift" in a else "그늘이 있는 동안만이라도 쉬었으면 좋겠다."
 		"19": return "발소리가 멎으니 거리 전체가 조용했다."
 		"21":
-			if k in ["voice","beep","high","tension","burst"]: return "줄을 걸고 나서야 내 속도를 뒤쪽에 물었다."
+			if k in ["voice","beep","tension","burst"]: return "줄을 걸고 나서야 내 속도를 뒤쪽에 물었다."
 			return "저 배가 어디에 닿았는지는 알 수 없다."
 		"11": return "문 너머의 목소리를 하나씩 구분할 수 있었다." if k=="open" else "그 잠금쇠는 누가 풀어 줄까."
 		"31": return "두 번째 등이 켜진 뒤에야 줄을 놓았다." if "ack" in a else "드론은 로봇의 이름을 몇 번 더 불렀을까."
@@ -230,7 +225,6 @@ static func reflection(s,rec):
 static func review_line(s,rec):
 	var a = actions(s,rec.visit)
 	if rec.visit==5 and "ack" in a:
-		if "high" in s.flags: return "위쪽 길로 두 척이 건넜다. 두 번째 도착등을 확인하고 줄을 풀었다."
 		if "tension" in s.flags: return "줄이 당기는 순간에 맞춰 꺾었다. 뒤 배가 도착했다."
 		if "burst" in s.flags: return "첫 표지 뒤에 분사했다. 두 번째 등이 켜지자 견인줄을 풀었다."
 		return ("뒤에서 불러 준 구령" if "voice" in s.flags else "같이 듣던 표지음")+"에 맞춰 두 척이 건넜다. 두 번째 도착등이 켜졌다."

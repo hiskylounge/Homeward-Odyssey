@@ -304,7 +304,7 @@ func choose(key):
 			if key=="$rescue":
 				submit(key)
 				return
-			if key in ["voice","beep","steal","high","burst","tension"]:
+			if key in ["voice","beep","steal","burst","tension"]:
 				ask(key,"정거장 길을 포기할까요?","줄을 걸면 다음 항로는 수로로 정해집니다." if key!="steal" else "조향을 잃은 배에서 유도기를 떼고 지름길로 갑니다.")
 			elif key == "pump":
 				ask(key,"마지막 펌프를 요구할까요?","수송선에 남은 유일한 비상 펌프입니다.")
@@ -462,8 +462,6 @@ func play_view():
 	box(0,112,1920,56,Color("081529db"))
 	text(93,121,STAGES[c.mode]+"    /    "+model.source().title,26,MINT,-1,true)
 	var brief = model.source().body
-	if c.high: brief = "첫 번째 좁은 표지까지 미리 올라간다." if c.phase=="first" else "같은 높이로 두 번째 표지를 지난다."
-	if "outer" in model.s.flags: brief = "외곽 진입   /   포격 간격 3.1초"
 	if c.device=="booster" and Gear.cushion_id(c.phase):
 		brief = ("완충 1회 남음" if c.shield else "완충 없음")+"     /     "+brief
 		if c.shield: ring(c.X,c.y,111,Color(MINT,0.55),3)
@@ -486,11 +484,10 @@ func play_view():
 		elif c.phase=="unlock": tip = "누르면 상승하며 발사합니다. 두 번 맞히고 붉은 조준선은 피하세요."
 		if c.phase == "shot" and "video" in model.s.flags:
 			tip = "선장 영상과 일치합니다. 첫 탄이 지나갈 때까지 아래에 머무세요. 그 뒤 누르면 상승하며 발사합니다."
-		elif c.phase=="first" and not (c.high or c.tension or c.burst): tip = "아래 표지부터 통과하세요. 짧게 눌러 기체를 띄우고 놓아서 낮춥니다. 경계에 닿지 마세요."
+		elif c.phase=="first" and not (c.tension or c.burst): tip = "아래 표지부터 통과하세요. 짧게 눌러 기체를 띄우고 놓아서 낮춥니다. 경계에 닿지 마세요."
 		elif c.phase == "fire" and "hit" in model.s.flags: tip = "첫 탄에 맞았습니다. 내구 1로 포대에 반격합니다. "+tip
 		if c.phase=="shot":
 			if "dive" in model.s.flags: tip = "사선 아래로 진입합니다. 완충은 없습니다. 첫 탄이 지나간 뒤 상승하며 직접 반격하세요."
-			elif "outer" in model.s.flags: tip = "외곽에서는 첫 탄이 늦게 도착합니다. 아래에서 기다린 다음 3.1초마다 날아오는 포격 사이에 반격하세요."
 			elif c.shield: tip = "첫 피격은 완충기가 막습니다. 사선 아래에서 첫 탄을 보낸 뒤 직접 반격하세요."
 		para(511,484,tip,28,894,DIM)
 		row(510,661,893,90,"@launch",{"RUN":"달리기 시작","FLAPPY":"비행 시작","SHOOTING":"교전 시작"}[c.mode],"Space 또는 클릭으로 조작","",27)

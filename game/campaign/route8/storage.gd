@@ -30,7 +30,12 @@ func decode(path):
 	if state.run.is_empty() or state.trail.size() > 4096: return {}
 	# Reconstruct typed integers and recheck dependencies before accepting a save.
 	var previous = model.s
-	model.reset(state.run)
+	var device = state.get("gear","")
+	if device not in model.devices: return {}
+	if state.run.begins_with("equip-"):
+		if not state.run.begins_with("equip-"+device+"-"): return {}
+	elif device!="translator": return {}
+	model.reset(state.run,device)
 	var valid = true
 	for key in state.trail:
 		if not key is String or not model.proceed(key):
@@ -38,6 +43,7 @@ func decode(path):
 			break
 	var actual = model.s
 	model.s = previous
+	if previous.gear!=device: model.set_gear(previous.gear)
 	if not valid or JSON.parse_string(JSON.stringify(actual)) != state: return {}
 	return {"state":actual, "generation":int(record.generation)}
 
@@ -100,6 +106,10 @@ func commit(key, revision, port=""):
 		if model.s.phase!="pay" or "receipt" not in model.s.flags:
 			model.s = old
 			return false
+	elif key.begins_with("$equip/"):
+		var device = key.trim_prefix("$equip/")
+		if port or not device in model.devices: return false
+		model.reset("equip-%s-%d-%d" % [device,int(Time.get_unix_time_from_system()),Time.get_ticks_usec()],device)
 	elif key == "$new":
 		model.reset("%d-%d" % [int(Time.get_unix_time_from_system()),Time.get_ticks_usec()])
 	else:
@@ -112,5 +122,6 @@ func commit(key, revision, port=""):
 			return false
 	if write(): return true
 	model.s = old
+	model.set_gear(old.gear)
 	note = "저장하지 못했습니다. 직전 기록은 그대로입니다."
 	return false

@@ -11,6 +11,8 @@ var visual
 var tapped = {}
 var pausing = false
 var finished = false
+var device = OS.get_environment("HO_GEAR")
+const STEPS = {"compass":["furrow","high","outer"],"booster":["upper","burst","dive"],"stabilizer":["knock","tension","compare"]}
 
 func _init():
 	if not ProjectSettings.globalize_path("user://").contains("campaign-test-"):
@@ -98,11 +100,27 @@ func run():
 	ship.quiet = true
 	await wait_frame()
 	await screen("home")
-	if ship.store.bank>=0:
-		click("@reset")
+	if not device: device = "translator"
+	var prior = ship.store.generation
+	if ship.store.bank>=0: click("@reset")
+	else: tap(KEY_ENTER)
+	await wait_frame()
+	check(ship.layer=="gear" and ship.items.size()==4,"four devices")
+	for j in ship.model.devices.keys().find(device):
+		tap(KEY_DOWN)
 		await wait_frame()
+	await screen("gear")
 	tap(KEY_ENTER)
 	await wait_frame()
+	await screen("equip_confirm")
+	tap(KEY_ESCAPE)
+	await wait_frame()
+	check(ship.layer=="gear" and ship.store.generation==prior,"cancel preserves previous record")
+	click("$equip/"+device)
+	await wait_frame()
+	tap(KEY_ENTER)
+	await wait_frame()
+	check(ship.model.s.gear==device and ship.store.generation==prior+1,"equipped "+device)
 	await screen("route")
 	check(ship.items==["read","hello"],"first input is a reply to the child")
 	tap(KEY_DOWN)
@@ -209,6 +227,8 @@ func run():
 		if p == "pay":
 			var restored = ship.Storage.new()
 			check(restored.restore() and restored.model.s.phase == "pay" and restored.model.s.rep==3,"pay checkpoint")
+		if p=="route" and s.i==8 and device in ["booster","compass"]:
+			check(ship.items==[STEPS[device][2],"front"],"approach")
 		if p == "result": click("next")
 		elif p=="09" or (p=="route" and s.i==6): click("line")
 		else: tap(KEY_ENTER)
@@ -217,8 +237,15 @@ func run():
 	var src = OS.get_environment("HO_CASES")
 	if not src: src = "res://tests/route8_cases.json"
 	var expected = JSON.parse_string(FileAccess.get_file_as_string(src)).scenarios[0]
+	if device in STEPS:
+		expected.expected.traits[4]=2.0
+		expected.route.erase("story")
+		expected.route[expected.route.find("bench")]=STEPS[device][0]
+		expected.route[expected.route.find("voice")]=STEPS[device][1]
+		expected.route.insert(expected.route.find("16")+(4 if device=="stabilizer" else 1),STEPS[device][2])
+		print("actions ",ship.model.s.trail)
 	check(finished and first_ref and second_ref and pausing,"finish")
-	check(JSON.stringify(JSON.parse_string(JSON.stringify(summary))) == JSON.stringify(expected.expected),"expected summary")
+	check(JSON.parse_string(JSON.stringify(summary)) == expected.expected,"expected summary")
 	check(ship.model.s.trail == expected.route,"43 actions")
 	check(ship.model.s.sites.size() == 4,"protection")
 	check(not FileAccess.file_exists("user://campaign/story.json"),"main save isolated")

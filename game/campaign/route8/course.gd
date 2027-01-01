@@ -10,6 +10,16 @@ const GATES = {
 	"ring":[545.0,3.65,142.0],"solo":[495.0,4.1,176.0],
 	"hook":[588.0,4.8,115.0],"copy":[445.0,4.2,157.0],"cart":[602.0,4.3,154.0]
 }
+const Gear = preload("res://campaign/route8/gear.gd")
+var device = ""
+var shield = false
+var spent = false
+var high = false
+var burst = false
+var tension = false
+var warn_early = false
+var launch_at = 0.62
+var fire_interval = 2.05
 var phase = ""
 var mode = ""
 var result = ""
@@ -61,8 +71,53 @@ func _init(key,kind,hit=false):
 		turret = 2 if key == "unlock" else 3
 		tip = "붉은 조준선에서 벗어나세요. 누르면 상승하며 발사하고 놓으면 내려갑니다." if key == "shot" else "포대와 높이를 맞추고 발사하세요. 붉은 조준선에서 벗어나세요."
 
+func configure(s):
+	device = s.gear
+	shield = Gear.protected(s)
+	var flags = s.flags
+	if phase=="bench" and device in Gear.FIELD:
+		match device:
+			"compass": rocks = [[3.72,75,95],[5.91,69,98],[8.65,84,85]]
+			"booster": rocks = [[3.80,99,82],[6.25,82,94]]
+			"stabilizer": rocks = [[3.80,72,76],[6.50,88,91],[8.55,98,81]]
+		duration = rocks[-1][0]+1.55
+	if phase in ["first","second"]:
+		high = "high" in flags
+		burst = "burst" in flags
+		tension = "tension" in flags
+		warn_early = "voice" not in flags and not tension
+		if high:
+			target = 411.0 if phase=="first" else 395.0
+			if phase=="first": radius = 78.0
+			else: y = 411.0
+			tip = "입구가 좁습니다. 미리 상승해서 첫 표지를 통과하고 비슷한 높이로 다음 원을 맞추세요."
+		elif burst: tip = "첫 표지 직후 자동으로 한 번 상승합니다. 잠깐 손을 떼고, 다시 눌러 고도를 맞추세요. 완충은 없습니다."
+		elif tension: tip = "예고음이 꺼졌습니다. 첫 표지를 지나 견인줄이 당길 때 위로 꺾으세요."
+	if phase in ["shot","fire"]:
+		if "outer" in flags:
+			launch_at += 1.8
+			duration += 1.8
+			next_shot = 1.7
+			fire_interval = 3.1
+		if phase=="shot" and "dive" in flags:
+			y = 735.0
+			launch_at = 0.24
+			duration = 2.82
+
 func start():
 	ready = true
+	if burst and phase=="second": vy = -395.0
+
+func absorb():
+	if hurt>0.0: return true
+	if not shield: return false
+	shield = false
+	spent = true
+	hurt = 1.0
+	return true
+
+func arrival_time():
+	return launch_at+(1510.0-X)/486.0
 
 func press():
 	if not ready or result: return
@@ -90,7 +145,7 @@ func gun_y():
 	return 392.0 if phase == "shot" else 478.0 + 89.0 * sin(time*1.14)
 
 func first_x():
-	return 1510.0 - maxf(time-0.62,0.0)*486.0
+	return 1510.0 - maxf(time-launch_at,0.0)*486.0
 
 func tick(dt,held):
 	if not ready or result: return
@@ -124,12 +179,16 @@ func fly_step(dt):
 	if phase == "hook" and time < 2.1: y += sin(time*4.4)*95.0*dt
 	if y < MIN_Y or y > MAX_Y:
 		y = clampf(y,MIN_Y,MAX_Y)
+		if absorb():
+			vy = 102.0 if y==MIN_Y else -230.0
+			return
 		result = {"hook":"miss","copy":"fail","cart":"fail"}.get(phase,"wreck")
 		return
 	if time < duration: return
 	var d = absf(y-target)
 	if d > 228.0 and phase in ["first","second","solo"]:
-		result = "wreck"
+		# Saving the ship cannot count as reaching a marker.
+		result = ("side" if phase=="solo" else "miss") if absorb() else "wreck"
 	elif phase == "ring":
 		result = "recover" if d <= radius else ("out" if d > 226.0 else "lose")
 	elif phase == "solo":
@@ -159,7 +218,7 @@ func shoot_step(dt,held):
 				flash = 0.14
 			shots.remove_at(j)
 	if phase == "shot":
-		if absf(first_x()-X) < 80.0 and absf(y-gun_y()) < 95.0: result = "hit"
+		if absf(first_x()-X) < 80.0 and absf(y-gun_y()) < 95.0: result = "clear" if absorb() else "hit"
 		elif time >= duration: result = "clear"
 		return
 	if turret <= 0:
@@ -167,13 +226,14 @@ func shoot_step(dt,held):
 		return
 	if time >= next_shot:
 		rounds.append(Vector2(1490,gun_y()))
-		next_shot += 2.05
+		next_shot += fire_interval
 	for j in range(rounds.size()-1,-1,-1):
 		var pt = rounds[j] - Vector2(512.0*dt,0)
 		rounds[j] = pt
 		if absf(pt.x-X)<75.0 and absf(pt.y-y)<50.0 and hurt <= 0.0:
-			life -= 1
-			hurt = 0.75
+			if not absorb():
+				life -= 1
+				hurt = 0.75
 			rounds.remove_at(j)
 		elif pt.x < 0: rounds.remove_at(j)
 	if time >= duration or life <= 0: result = "wreck" if phase == "fire" else "fail"

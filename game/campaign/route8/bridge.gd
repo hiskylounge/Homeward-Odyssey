@@ -39,7 +39,7 @@ func build_sounds():
 		var speaker = AudioStreamPlayer.new()
 		add_child(speaker)
 		speakers.append(speaker)
-	for pair in [["select",740,0.065],["jump",340,0.135],["pulse",210,0.085],["cue",965,0.28],["fail",132,0.25],["done",610,0.19]]:
+	for pair in [["select",740,0.065],["jump",340,0.135],["tug",166,0.36],["pulse",210,0.085],["cue",965,0.28],["fail",132,0.25],["done",610,0.19]]:
 		var wav = AudioStreamWAV.new()
 		wav.format = AudioStreamWAV.FORMAT_16_BITS
 		wav.mix_rate = 22050
@@ -89,6 +89,7 @@ func show_scene():
 	advance_text = ""
 	if model.moving():
 		course = Course.new(s.phase,model.mode(),"hit" in s.flags)
+		course.configure(s)
 	if s.phase == "consent":
 		# The reply belongs to the speakers. It remains stable across a reload.
 		consent = "no" if s.run.hash()%5 == 0 else "yes"
@@ -100,7 +101,7 @@ func submit(key):
 	var previous = course
 	var was_held = held
 	var port = ""
-	if old=="route" and key not in ["$new","$rescue"] and key not in s.offered: port = pending_port()
+	if old=="route" and not key.begins_with("$") and key not in s.offered: port = pending_port()
 	if not store.commit(key,s.rev,port):
 		pending_save = key
 		before_layer = layer
@@ -116,16 +117,22 @@ func submit(key):
 	elif next == "retry" or key in ["miss","lose","slip","fall","fail"]: play("fail")
 	else: play("select")
 	if key == "yes" or key == "listen": say("다시 만났어. 반가워.")
-	if next=="handoff" and "voice" not in model.s.flags: answer_beacon(model.s.rev)
+	if next=="handoff":
+		if "tension" in model.s.flags: play("tug")
+		elif "voice" not in model.s.flags: answer_beacon(model.s.rev)
 	if key == "voice": say("위로 꺾을 때 제가 부를게요.")
 	show_scene()
 	if previous and course and next in ["second","ring","fire"]:
 		# Continue flight without another launch button. A cold load starts at the marker.
 		course.y = previous.y
 		course.vy = previous.vy
+		course.hurt = previous.hurt
 		start_course()
 		held = was_held
-	if old == "shot" and next == "fire":
+	if previous and previous.spent and previous.hurt>0 and next in ["second","ring","fire"]:
+		advance_text = "첫 충격 완충   ·   직접 조종하세요"
+		fade = 1.0
+	elif old == "shot" and next == "fire":
 		advance_text = "피격   ·   내구 1 남음" if key=="hit" else "첫 탄 회피   ·   반격"
 		fade = 1.2
 	elif next == "second":
@@ -144,7 +151,9 @@ func answer_beacon(rev):
 func start_course():
 	course.start()
 	if course.phase == "second" and "voice" in model.s.flags: say("지금, 위로!")
-	elif course.phase in ["second","ring"]: play("cue")
+	elif course.phase=="second" and course.tension: play("tug")
+	elif course.phase=="second" and course.burst: play("jump")
+	elif course.phase=="ring": play("cue")
 	elif course.phase == "shot" and "video" in model.s.flags: play("cue")
 	refresh()
 
@@ -159,6 +168,7 @@ func ask(key,title,body):
 func back():
 	match layer:
 		"home": close()
+		"gear": switch("home",1 if store.bank>=0 else 0)
 		"confirm","log","pause":
 			if layer == "pause" and voice and last_speech: DisplayServer.tts_resume()
 			switch(before_layer,old_focus)
@@ -246,6 +256,12 @@ func sync_view():
 		row(100,608+108*j,836,90,"@align"+str(j),["0.2초 앞당겨 맞춘다","원래 시각으로 맞춘다","0.2초 늦춰 맞춘다"][j],"","0"+str(j+1),29)
 
 func choose(key):
+	if key.begins_with("$equip/"):
+		var device = key.trim_prefix("$equip/")
+		var warning_text = "여덟 번의 항해 동안 장치를 바꿀 수 없습니다."
+		if store.bank>=0: warning_text += " 확정하면 이전 8회 항해와 일지를 새 기록으로 교체합니다. 본편 저장은 유지됩니다."
+		ask(key,model.devices[device]+" 연결",warning_text)
+		return
 	if key=="@other":
 		if layer=="" and model.s.phase=="route" and model.s.offered.size()==2:
 			signal_index=1-signal_index
@@ -272,7 +288,8 @@ func choose(key):
 			store.restore()
 			switch("home")
 		"@folder": OS.shell_open(ProjectSettings.globalize_path(store.folder))
-		"@reset": ask("$new","기존 8회 항해를 지울까요?","이 항해의 일지만 초기화됩니다. 본편과 개발용 저장은 그대로 남습니다.")
+		"@reset","$new":
+			switch("gear",maxi(0,model.devices.keys().find(preferred)))
 		"@resume": show_scene()
 		"@log": open_log(model.s.journal.size())
 		"@mute":
@@ -284,10 +301,10 @@ func choose(key):
 		"@measure": submit("s37" if absf(sin(scan_t*2.2)) < 0.30 else "fail")
 		_:
 			var s = model.s
-			if key in ["$new","$rescue"]:
+			if key=="$rescue":
 				submit(key)
 				return
-			if key in ["voice","beep","steal"]:
+			if key in ["voice","beep","steal","high","burst","tension"]:
 				ask(key,"정거장 길을 포기할까요?","줄을 걸면 다음 항로는 수로로 정해집니다." if key!="steal" else "조향을 잃은 배에서 유도기를 떼고 지름길로 갑니다.")
 			elif key == "pump":
 				ask(key,"마지막 펌프를 요구할까요?","수송선에 남은 유일한 비상 펌프입니다.")
@@ -387,8 +404,20 @@ func _physics_process(dt):
 		return
 	var hp = course.life
 	var targets = course.turret
+	var was_shielded = course.shield
+	var until = course.duration-course.time
 	course.tick(dt,held)
-	if hp > course.life: play("fail")
+	if course.warn_early and course.phase=="first" and until>0.78 and until-dt<=0.78: play("cue")
+	if was_shielded and course.spent:
+		if not store.commit("absorb",model.s.rev):
+			pending_save = "absorb"
+			before_layer = ""
+			switch("error")
+			return
+		advance_text = "첫 충격 완충   ·   다음 충격에 주의"
+		fade = 1.25
+		play("pulse")
+	elif hp > course.life: play("fail")
 	elif targets > course.turret: play("pulse")
 
 func _process(dt):
@@ -420,7 +449,7 @@ func play_view():
 	else:
 		combat(c)
 		if c.phase=="shot" and "video" in model.s.flags:
-			var eta = maxf(0.0,0.62+(1510.0-c.X)/486.0-c.time)
+			var eta = maxf(0.0,c.arrival_time()-c.time)
 			draw_dashed_line(Vector2(100,515),Vector2(1460,515),MINT,4,14)
 			text(132,547,"선장 영상    /    이 선 아래에서 대기",25,MINT)
 			text(113,210,"첫 탄 도달    %.1f초" % eta if eta>0 else "지금 상승",32,GOLD,670,true)
@@ -428,11 +457,17 @@ func play_view():
 			var wait = maxf(0,c.next_shot-c.time)
 			var aim = 478.0 + 89.0*sin(c.next_shot*1.14)
 			draw_dashed_line(Vector2(480,aim),Vector2(1446,aim),GOLD,2,16)
-			text(110,206,"선장 영상    /    다음 발사까지 %.1f초" % wait,26,GOLD)
+			text(315,206,"선장 영상    /    다음 발사까지 %.1f초" % wait,26,GOLD)
 	top_bar(false)
 	box(0,112,1920,56,Color("081529db"))
 	text(93,121,STAGES[c.mode]+"    /    "+model.source().title,26,MINT,-1,true)
-	text(775,122,model.source().body,24,ICE,1040,false,HORIZONTAL_ALIGNMENT_RIGHT)
+	var brief = model.source().body
+	if c.high: brief = "첫 번째 좁은 표지까지 미리 올라간다." if c.phase=="first" else "같은 높이로 두 번째 표지를 지난다."
+	if "outer" in model.s.flags: brief = "외곽 진입   /   포격 간격 3.1초"
+	if c.device=="booster" and Gear.cushion_id(c.phase):
+		brief = ("완충 1회 남음" if c.shield else "완충 없음")+"     /     "+brief
+		if c.shield: ring(c.X,c.y,111,Color(MINT,0.55),3)
+	text(775,122,brief,24,ICE,1040,false,HORIZONTAL_ALIGNMENT_RIGHT)
 	box(0,166,1920*minf(1.0,c.time/c.duration),5,MINT)
 	var command = {"RUN":"Space    점프   /   공중에서 한 번 더","FLAPPY":"Space    짧게 누를 때마다 상승   /   놓으면 하강","SHOOTING":"Space    누르는 동안 상승과 발사   /   놓으면 하강"}[c.mode]
 	bottom_bar(command+"        Esc    일시정지")
@@ -451,23 +486,32 @@ func play_view():
 		elif c.phase=="unlock": tip = "누르면 상승하며 발사합니다. 두 번 맞히고 붉은 조준선은 피하세요."
 		if c.phase == "shot" and "video" in model.s.flags:
 			tip = "선장 영상과 일치합니다. 첫 탄이 지나갈 때까지 아래에 머무세요. 그 뒤 누르면 상승하며 발사합니다."
-		elif c.phase == "first": tip = "아래 표지부터 통과하세요. 짧게 눌러 기체를 띄우고 놓아서 낮춥니다. 경계에 닿지 마세요."
+		elif c.phase=="first" and not (c.high or c.tension or c.burst): tip = "아래 표지부터 통과하세요. 짧게 눌러 기체를 띄우고 놓아서 낮춥니다. 경계에 닿지 마세요."
 		elif c.phase == "fire" and "hit" in model.s.flags: tip = "첫 탄에 맞았습니다. 내구 1로 포대에 반격합니다. "+tip
+		if c.phase=="shot":
+			if "dive" in model.s.flags: tip = "사선 아래로 진입합니다. 완충은 없습니다. 첫 탄이 지나간 뒤 상승하며 직접 반격하세요."
+			elif "outer" in model.s.flags: tip = "외곽에서는 첫 탄이 늦게 도착합니다. 아래에서 기다린 다음 3.1초마다 날아오는 포격 사이에 반격하세요."
+			elif c.shield: tip = "첫 피격은 완충기가 막습니다. 사선 아래에서 첫 탄을 보낸 뒤 직접 반격하세요."
 		para(511,484,tip,28,894,DIM)
 		row(510,661,893,90,"@launch",{"RUN":"달리기 시작","FLAPPY":"비행 시작","SHOOTING":"교전 시작"}[c.mode],"Space 또는 클릭으로 조작","",27)
 		if c.phase=="shot" and "video" in model.s.flags:
 			line(508,622,790,622,RED,3)
 			glow(Vector2(771,622),4,GOLD)
-			text(817,596,"2.9초 뒤 첫 탄 통과   →   상승하며 반격",23,GOLD)
+			text(817,596,"%.1f초 뒤 첫 탄 통과   →   상승하며 반격"%c.arrival_time(),23,GOLD)
 		if "waive" in model.s.flags and c.phase in ["shot","mine","cart"]:
 			var advice = {"mine":"발판이 셋입니다. 마지막까지 뛰세요.","cart":"먼지 아래로 원이 보이면 높이를 맞추세요.","shot":"조준선에서 멀어진 뒤 반격하세요."}
 			text(510,603,"수송선 선장    “"+advice[c.phase]+"”",23,GOLD)
+		if c.phase=="first" and c.shield:
+			text(510,593,"완충 준비   /   충격은 한 번 막지만 놓친 표지는 복구하지 않습니다.",23,GOLD)
 		if c.phase=="first" and "voice" in model.s.flags:
 			text(510,593,"후미   “먼저 아래로요. 위로 꺾을 땐 제가 부를게요.”",25,GOLD)
 
 func _draw():
 	regions.clear()
 	items.clear()
+	if layer=="gear":
+		equipment()
+		return
 	if layer == "home":
 		home()
 		return
@@ -491,7 +535,8 @@ func _draw():
 		row(110,743,779,106,"@measure","간격 측정","Space 또는 Enter")
 		return
 	if layer == "confirm" or layer == "error" or layer == "pause":
-		if before_layer == "home" and layer=="confirm": home()
+		if before_layer=="gear" and layer=="confirm": equipment()
+		elif before_layer == "home" and layer=="confirm": home()
 		elif course: play_view()
 		elif before_layer=="sync": sync_view()
 		else: normal()

@@ -118,7 +118,7 @@ func title():
 	elif exists:
 		label("저장 파일을 읽을 수 없습니다. 새 게임을 시작하면 기존 기록을 덮어씁니다.",24,"ffc58a")
 	option("새 게임",confirm_new if exists else begin.bind("P01"))
-	option("8회 항해     ·     번역기와 여덟 번의 만남",start_route8)
+	option("8회 항해     ·     프롤로그에서 장치 하나 고르기",start_route8)
 	if OS.is_debug_build():
 		option("개발용 진행 테스트",trials)
 		option("플레이 기록    ·    회차별 보기",play_records.bind(title))
@@ -126,6 +126,8 @@ func title():
 
 func start_route8():
 	var voyage=preload("res://campaign/route8/bridge.gd").new()
+	if trip.state is Dictionary:
+		voyage.preferred = trip.state.get("flags",{}).get("initial_system","")
 	page.hide()
 	active=voyage
 	set_process_input(false)

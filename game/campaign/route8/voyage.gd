@@ -1,5 +1,8 @@
 extends RefCounted
-## One isolated translation-device voyage. Scene labels are never lookup keys.
+## One prologue device per voyage. Scene labels are never lookup keys.
+const Gear = preload("res://campaign/route8/gear.gd")
+var devices = Gear.catalogue()
+var original_nodes = {}
 const DATA = "res://data/campaign/route8.json"
 const MODES = ["RUN", "FLAPPY", "SHOOTING"]
 const FOOTHOLDS = {"wire":"miss","sea":"miss","bench":"slip","handle":"slip"}
@@ -14,6 +17,10 @@ func _init():
 		error = "항해 자료의 판본을 확인하세요."
 		return
 	data = source
+	original_nodes = data.nodes
+	if devices.size()!=4:
+		error = "프롤로그 장치 목록을 확인하세요."
+		return
 	if data.pairs.size() != 8 or data.signals.size() != 17 or data.nodes.size() != 46:
 		error = "항로 자료를 읽지 못했습니다."
 		return
@@ -34,12 +41,20 @@ func _init():
 			seen.append(action.key)
 	reset("trial")
 
-func reset(id):
-	s = {"run":id, "gear":"translator", "rev":0, "phase":"route", "i":1,
+func reset(id,device="translator"):
+	set_gear(device)
+	s = {"run":id, "gear":device, "rev":0, "phase":"route", "i":1,
 		"port":"", "offered":data.pairs[0].duplicate(), "chosen":[], "journal":[],
 		"facts":[], "refs":[], "v":[0,0,0,0,0], "recent":[], "origins":[],
 		"rep":0, "sites":[], "flags":{}, "chain":0, "longest":0, "modes":{},
 		"return_to":"", "attempt":0, "ending":"", "post":[], "trail":[]}
+
+func set_gear(device):
+	data.nodes = Gear.variants(original_nodes,device)
+
+func entry(port):
+	if port=="16" and data.nodes.has("approach"): return "approach"
+	return data.signals[port].entry
 
 func event(k):
 	return "2막-S" + k
@@ -155,7 +170,7 @@ func depart(key):
 	s.chosen.append({"event":event(key),"shown":s.offered.duplicate(),"closed":closed})
 	if s.i == 8 and "video" in s.flags and key != "16": s.flags.videoExpired = true
 	if key != "31":
-		enter(data.signals[key].entry)
+		enter(entry(key))
 	elif "theft" in s.flags:
 		s.facts.append("지름길로 수로를 통과했다.")
 		enter("31")
@@ -210,6 +225,9 @@ func choices():
 		"review": return [option("finish","기록을 닫는다")]
 	return []
 
+func is_high_gate():
+	return "high" in s.flags and s.phase in ["first","second"]
+
 func resolve_node(a):
 	var f = s.flags
 	gain(a.trait)
@@ -220,16 +238,22 @@ func resolve_node(a):
 			if not s.sites.has(id): s.sites.append(id)
 		else:
 			f[tag] = true
+	if s.phase=="shot" and a.key=="clear" and "cushion8" in f:
+		enter("fire")
+		return
 	if s.phase == "settle":
 		s.post.append(a.fact)
 		advance()
 		return
-	if a.fact: s.facts.append(a.fact)
+	if is_high_gate():
+		s.facts.append(("위쪽 입구" if s.phase=="first" else "위쪽 출구")+("를 통과했다." if a.key=="hit" else "를 놓쳤다."))
+	elif a.fact: s.facts.append(a.fact)
 	var dest = a.next
 	if dest == "@exit":
 		var hits = int("post1" in f) + int("post2" in f)
 		dest = ["loose","ring","handoff"][hits]
-	if dest == "@record": dest = "listen" if "record" in f else "done"
+	if dest == "@record":
+		dest = "listen" if "record" in f else ("echo" if s.gear=="stabilizer" else "done")
 	if dest == "done": done()
 	else: enter(dest)
 
@@ -242,6 +266,12 @@ func proceed(key, expected=-1):
 		if item.key == key: pick = item
 	# Replay pre-0.13 saves that asked for the operating log only.
 	if p=="settle" and key=="keep": pick = source().actions[0]
+	if key=="absorb" and Gear.protected(s):
+		s.rev += 1
+		s.trail.append(key)
+		f[Gear.cushion_id(p)] = true
+		s.facts.append("보조 추진기가 첫 충격을 막았다.")
+		return true
 	if pick.is_empty() and not (key == "stumble" and can_recover() or key == "wreck" and p in RETRY or p == "late" and key == "fail"):
 		return false
 	s.rev += 1

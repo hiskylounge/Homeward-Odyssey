@@ -145,6 +145,18 @@ func ground(c):
 		box(goal,503,4,308,hue)
 		glow(Vector2(goal,504),9,hue)
 		if sea: sprite(DROP,goal-78,592,157,190)
+		elif c.phase=="bench" and c.device=="stabilizer":
+			for j in 3: draw_line(Vector2(goal-95+j*80,604),Vector2(goal-95+j*80,814),GOLD,13)
+			draw_line(Vector2(goal-129,648),Vector2(goal+107,648),GOLD,13)
+			ring(goal+46*sin(c.time*6),704,39,MINT,8)
+		elif c.phase=="bench" and c.device=="compass":
+			for i in 4: ring(goal,725,20+fposmod(c.time*68+i*24,96),Color(MINT,0.78),3)
+			glow(Vector2(goal,725),14,GOLD)
+		elif c.phase=="bench" and c.device=="booster":
+			for j in 2:
+				var x = goal-79+j*97
+				draw_line(Vector2(x+48,616),Vector2(x,806),GOLD,56)
+				draw_line(Vector2(x+48,616),Vector2(x,806),INK,39)
 		elif c.phase in ["bench","handle"]: sprite(plates["17"],goal-162,535,324,255)
 		elif c.phase=="wire":
 			draw_line(Vector2(goal-138,736),Vector2(goal,647),GOLD,6)
@@ -154,7 +166,12 @@ func ground(c):
 			box(goal-64,619,128,63,INK,GOLD)
 			text(goal-64,632,marker,25,GOLD,128,true,HORIZONTAL_ALIGNMENT_CENTER)
 	var pose = int(c.time*10.0)%4 if c.jumps == 0 else 1
-	sprite(RUNNER[pose],c.X-103,c.y-206,206,206)
+	if c.phase=="bench" and c.device=="booster" and c.time<1.5:
+		var h = 519-420*smoothstep(0.62,1.5,c.time)
+		ship(c.X,h,292,-0.07)
+		for j in [-1,1]: glow(Vector2(c.X+j*46,h+62),17,GOLD)
+	if c.phase!="bench" or c.device!="booster" or c.time>0.62:
+		sprite(RUNNER[pose],c.X-103,c.y-206,206,206)
 	if sea: sprite(DROP,c.X+15,c.y-141,57,68)
 
 func flight(c,model):
@@ -183,12 +200,22 @@ func flight(c,model):
 	text(x-105,h-30,tag,40,col,210,true,HORIZONTAL_ALIGNMENT_CENTER)
 	if c.phase in ["first","second","ring"]:
 		var rear = Vector2(137,clampf(c.y-c.vy*0.24,226,848))
-		draw_line(rear,Vector2(c.X-40,c.y),ICE,4,true)
+		var taut = c.tension and c.phase=="second" and c.time<1.15
+		draw_line(rear,Vector2(c.X-40,c.y),GOLD if taut else ICE,9 if taut else 4,true)
+		if taut: glow(rear.lerp(Vector2(c.X-40,c.y),fposmod(c.time*2,1)),12,GOLD)
+		if c.phase=="first" and c.duration-c.time<0.78 and c.warn_early:
+			text(670,215,"곧 분사   ·   잠시 놓기" if c.burst else ("다음 표지   ·   높이 유지" if c.high else "곧 상승   ·   다음 표지 ↑"),31,GOLD,580,true,HORIZONTAL_ALIGNMENT_CENTER)
 		sprite(TOW,rear.x-108,rear.y-42,216,99)
 		if c.phase == "second" and c.time < 2.45:
 			var voice = "voice" in model.s.flags
 			box(710,198,500,81,Color("081426eb"))
-			text(710,213,"후미   “지금, 위로!”" if voice else "표지 02    ↑   상승",34,GOLD,500,true,HORIZONTAL_ALIGNMENT_CENTER)
+			var note = "후미   “지금, 위로!”" if voice else "표지 02    ↑   상승"
+			if c.high: note = "표지 02    →   높이 유지"
+			if c.tension: note = "줄이 당겼다    ↑   상승"
+			if c.burst:
+				note = "분사 완료   ·   높이 조절"
+				if c.time<0.5: glow(Vector2(c.X,c.y+86),29,GOLD)
+			text(710,213,note,34,GOLD,500,true,HORIZONTAL_ALIGNMENT_CENTER)
 	if c.phase == "hook" and c.time < 2.1:
 		text(705,240,"돌풍 통과 중",33,GOLD,510,true,HORIZONTAL_ALIGNMENT_CENTER)
 	if c.ready and not c.result and c.vy > 80 and c.y>710:

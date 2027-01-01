@@ -49,10 +49,12 @@ func click(key):
 
 func run():
 	var normal = Store.new()
+	normal.restore()
 	check(not normal.commit("$rescue",0),"locked in normal")
 	check(normal.commit("$new",normal.model.s.rev),"fresh")
 	var baseline = normal.model.s.run
 	var old = Store.new("user://legacy")
+	old.restore()
 	var m = old.model
 	m.reset("same")
 	replay(m,PRIOR)

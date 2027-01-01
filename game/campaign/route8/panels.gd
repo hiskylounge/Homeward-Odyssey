@@ -192,6 +192,34 @@ func display_visit(id,caption,keys,resolved,flags):
 		diagram(id,keys,resolved)
 		text(1048,814,caption,27,MINT,785,true,HORIZONTAL_ALIGNMENT_CENTER)
 
+# Preview the actual two markers while the pilot can still change their mind.
+func tow_plan(method):
+	panel_start()
+	var high = method=="high"
+	var y = 194 if high else 347
+	var end = 178 if high else 198
+	var label = {"voice":"후미 구령에 맞춰 상승","high":"좁은 입구부터 높은 길로","tension":"줄이 당길 때 상승","burst":"첫 표지 뒤 한 번 분사","beep":"표지음에 맞춰 상승","cancel":"연결 전으로 돌아가기"}[method]
+	text(39,32,"수로     /     표지 두 곳",25,MINT,-1,true)
+	for marker in [[280,y,42 if high else 66,"1"],[551,end,68,"2"]]:
+		var x=marker[0]
+		var h=marker[1]
+		var r=marker[2]
+		line(x,82,x,h-r-14,STEEL,18)
+		line(x,h+r+14,x,453,STEEL,18)
+		ring(x,h,r,GOLD,4)
+		text(x-32,h-26,marker[3],34,ICE,64,true,HORIZONTAL_ALIGNMENT_CENTER)
+	var path = PackedVector2Array([Vector2(63,283),Vector2(194,y),Vector2(330,y),Vector2(475,end),Vector2(650,end)])
+	for j in 4:
+		draw_dashed_line(path[j],path[j+1],Color(MINT,0.54),3,11)
+	var stage = fposmod(age*0.86,4.0)
+	var pt = path[int(stage)].lerp(path[int(stage)+1],fposmod(stage,1.0))
+	glow(pt,8,MINT)
+	sprite(TOW,24,253,107,55)
+	if method=="burst": glow(Vector2(351,y+16),11,GOLD)
+	text(39,470,label,27,ICE,-1,true)
+	draw_set_transform(Vector2.ZERO)
+	text(1048,810,"견인 준비    /    "+("공통 표지음" if method=="beep" else "미연결" if method=="cancel" else "◆ 장치 사용"),25,MINT,785,true,HORIZONTAL_ALIGNMENT_CENTER)
+
 func convoy():
 	panel_start()
 	line(85,151,615,151,STEEL,4)

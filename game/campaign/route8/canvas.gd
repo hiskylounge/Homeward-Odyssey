@@ -83,29 +83,6 @@ func grid(x,y,w,h):
 	for i in range(0,w,56): box(x+i,y,1,h,Color("87b1d218"))
 	for i in range(0,h,56): box(x,y+i,w,1,Color("87b1d218"))
 
-func radar(model,focus):
-	var s = model.s
-	box(1090,197,726,680,Color("061529d6"),Color("58798a"))
-	grid(1092,199,721,674)
-	text(1122,222,"NAV    /    %02d" % s.i,25,MINT,-1,true)
-	text(1570,222,"신호 비교" if s.offered.size()>1 else "확정한 항로",25,DIM,208,false,HORIZONTAL_ALIGNMENT_RIGHT)
-	for i in 5: ring(1450,551,53.0*(i+1),Color("81b9ce30"))
-	for i in s.offered.size():
-		var chosen = focus == i
-		var pt = Vector2(1552,382) if i == 0 else Vector2(1665,701)
-		var col = MINT if chosen else DIM
-		var start = Vector2(1230,546)
-		draw_dashed_line(start,pt,Color(col,0.75 if chosen else 0.32),3,11)
-		if chosen:
-			var u = fposmod(age*0.28,1.0)
-			glow(start.lerp(pt,u),5,MINT)
-		glow(pt,16,col)
-		ring(pt.x,pt.y,36,col,2.5)
-		if chosen: ring(pt.x,pt.y,47+sin(age*3.8)*6,Color(col,0.65))
-		text(pt.x-155,pt.y+54,("A" if i==0 else "B")+"  /  "+model.data.signals[s.offered[i]].location,25,col,310,true,HORIZONTAL_ALIGNMENT_CENTER)
-	ship(1243,554,226,-0.21 if focus == 0 else 0.18)
-	text(1120,630,"내 기체",22,DIM,218,false,HORIZONTAL_ALIGNMENT_CENTER)
-
 func illustration(key,caption):
 	var art = plates[key]
 	sprite(art,1038,195+sin(age*1.7)*6,802,633)

@@ -81,14 +81,20 @@ func write():
 	note = ""
 	return true
 
-func commit(key, revision):
+# A local action may open a visit. Save both transitions together. Reading
+# the other call never mutates the voyage, even when the write fails.
+func commit(key, revision, port=""):
 	if blocked or revision != model.s.rev: return false
 	var old = model.s
+	if port and (old.phase!="route" or port not in old.offered or key=="$new"): return false
 	if key == "$new":
 		model.reset("%d-%d" % [int(Time.get_unix_time_from_system()),Time.get_ticks_usec()])
 	else:
 		model.s = old.duplicate(true)
-		if not model.proceed(key, revision):
+		if port and not model.proceed(port, revision):
+			model.s = old
+			return false
+		if not model.proceed(key, model.s.rev):
 			model.s = old
 			return false
 	if write(): return true

@@ -20,6 +20,7 @@ func _init():
 	run.call_deferred()
 
 func run():
+	first_actions()
 	physics()
 	scoring()
 	var inputs = 0
@@ -120,3 +121,35 @@ func scoring():
 	check(v.ranked()==[0],"15 percent inclusive")
 	v.s.v = [10,7,1,1,2]
 	check(v.ranked()==[0,1],"less than 15 percent")
+
+# Both the old two-step saves and the new one-action interface must replay.
+func first_actions():
+	var store = Storage.new("user://encounter_first")
+	check(store.commit("$new",0),"fresh encounter")
+	check(not store.commit("hello",0,"30") and store.model.s.chosen==[],"wrong scene cannot commit")
+	check(not store.commit("save",0,"07") and store.model.s.trail==[],"unoffered scene")
+	check(store.commit("hello",0,"26"),"answer in one input")
+	check(store.restore() and store.model.s.trail==["26","hello"] and store.model.s.journal.size()==1,"reload direct answer")
+	check(not store.commit("read",0,"26"),"stale first action")
+	var fail = Broken.new()
+	check(not fail.commit("read",0,"26") and fail.model.s.chosen==[] and fail.model.s.journal==[],"atomic rollback")
+	check(store.commit("$new",2) and store.commit("look",0,"30"),"optional scene")
+	check(store.restore() and store.model.s.chosen[0].closed==["26"] and store.model.s.phase=="result","alternate only")
+	check(store.commit("$new",2) and store.commit("26",0),"previous release stopped on arrival")
+	check(store.restore() and store.commit("read",1) and store.model.s.journal.size()==1,"resume pre-update")
+	var cases = JSON.parse_string(FileAccess.get_file_as_string(CASES)).scenarios
+	for row in cases:
+		var sim = Storage.new("user://first_"+str(int(row.id)))
+		check(sim.commit("$new",0),"fresh branch")
+		var keys = row.route.duplicate()
+		while keys:
+			var action = keys.pop_front()
+			var at = ""
+			if sim.model.s.phase=="route" and action not in ["31","16"]:
+				at = action
+				action = keys.pop_front()
+			if not sim.commit(action,sim.model.s.rev,at):
+				check(false,["bad action",row.id,at,action])
+				break
+		check(sim.restore() and sim.model.s.trail==row.route,"branch replay "+str(row.id))
+		check(JSON.parse_string(JSON.stringify(sim.model.summary()))==row.expected,"branch outcome "+str(row.id))

@@ -76,6 +76,7 @@ func switch(next,index=0):
 	refresh()
 
 func show_scene():
+	signal_index = 0
 	course = null
 	var s = model.s
 	timer = 0.0
@@ -93,7 +94,9 @@ func submit(key):
 	var old = s.phase
 	var previous = course
 	var was_held = held
-	if not store.commit(key,s.rev):
+	var port = ""
+	if old=="route" and key!="$new" and key not in s.offered: port = pending_port()
+	if not store.commit(key,s.rev,port):
 		pending_save = key
 		before_layer = layer
 		switch("error")
@@ -230,6 +233,13 @@ func sync_view():
 		row(100,608+108*j,836,90,"@align"+str(j),["0.2초 앞당겨 맞춘다","원래 시각으로 맞춘다","0.2초 늦춰 맞춘다"][j],"","0"+str(j+1),29)
 
 func choose(key):
+	if key=="@other":
+		if layer=="" and model.s.phase=="route" and model.s.offered.size()==2:
+			signal_index=1-signal_index
+			timer=0
+			play("select")
+			switch("")
+		return
 	if key.begins_with("@align"):
 		align_signal(int(key.right(1)))
 		return
@@ -264,15 +274,7 @@ func choose(key):
 			if key == "$new":
 				submit(key)
 				return
-			if s.phase == "route":
-				if s.offered.size()==1:
-					submit(key)
-					return
-				var other = s.offered.duplicate()
-				other.erase(key)
-				var note = "‘"+model.data.signals[other[0]].name+"’ 신호는 닫힙니다."
-				ask(key,model.data.signals[key].location+" 방향으로 떠날까요?",note)
-			elif key in ["voice","beep","steal"]:
+			if key in ["voice","beep","steal"]:
 				ask(key,"정거장 길을 포기할까요?","줄을 걸면 다음 항로는 수로로 정해집니다." if key!="steal" else "조향을 잃은 배에서 유도기를 떼고 지름길로 갑니다.")
 			elif key == "pump":
 				ask(key,"마지막 펌프를 요구할까요?","수송선에 남은 유일한 비상 펌프입니다.")
@@ -347,6 +349,9 @@ func _input(ev):
 			elif journal_targets: journal_link = posmod(journal_link+dir,journal_targets.size())
 		elif code == KEY_TAB and journal_targets: journal_link = posmod(journal_link+1,journal_targets.size())
 		elif code in [KEY_ENTER,KEY_KP_ENTER] and journal_targets: choose(journal_targets[maxi(0,journal_link)])
+		return
+	if code==KEY_TAB and layer=="" and model.s.phase=="route" and model.s.offered.size()==2:
+		choose("@other")
 		return
 	if layer == "" and course and course.ready:
 		if code == KEY_SPACE:

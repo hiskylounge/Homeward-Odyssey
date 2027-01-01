@@ -8,6 +8,7 @@ var model
 var course
 var layer = "home"
 var focus = 0
+var signal_index = 0
 var old_focus = 0
 var tab = 0
 var visit = 0
@@ -90,7 +91,7 @@ func options(list,start_y):
 	var y = minf(maxf(start_y+50,535),964-pitch*list.size())
 	for j in list.size():
 		var entry = list[j]
-		var index = ["A","B"][j] if model.s.phase=="route" else "%02d" % (j+1)
+		var index = "%02d" % (j+1)
 		row(100,y,916,h,entry.key,entry.text,entry.help,index,29 if multi else 31)
 		y += pitch
 
@@ -118,33 +119,91 @@ func home():
 	text(106,1000,"↑ ↓   선택        Enter   확인        Space   조작        Esc   메뉴",24,DIM)
 
 func resume_at(s):
-	if s.phase=="route": return "%d번째 항로 선택" % s.i
+	if s.phase=="route": return "%d번째 교신" % s.i
 	if s.phase=="result": return s.journal.back().title+"의 기록"
 	if s.phase in ["late","research","force","arrive","end","review"]: return "지구 귀환"
 	return model.data.signals[s.port].location+"에서 계속" if s.port else "마지막으로 저장한 장면"
+
+# Keep the camera on a single encounter. The two underlying ports remain
+# available until the player acts, but are never choices in the dialogue.
+func pending_port():
+	return model.s.offered[signal_index]
+
+func open_encounter(port, first):
+	var s = model.s
+	var f = s.flags
+	var event = model.data.signals[port]
+	var p = event.entry if first else s.phase
+	var title = ""
+	var body = ""
+	var note = ""
+	var list = []
+	var caption = event.location
+	var scene_id = port
+	if p == "+31":
+		title = "수로 건너에서 불빛이 깜빡인다"
+		if "tow" in f:
+			title = "“뒤에서 따라가겠습니다.”"
+			body = "견인줄이 팽팽해진다. 낮은 표지와 높은 표지를 차례로 지나야 뒤에 묶인 배까지 인계소로 데려갈 수 있다."
+			note = Scenes.reminder(s)
+			scene_id = "21"
+			caption = "견인 중    /    인계소까지 표지 두 개"
+			list = [model.option(port,"뒤 배를 끌고 첫 표지로 내려간다","두 척이 함께 수로를 지난다.")]
+		elif "theft" in f:
+			body = "표류선에서 가져온 유도기가 벽 사이에 숨은 길을 비춘다. 그 너머에서 작은 드론이 주인을 부른다."
+			list = [model.option(port,"유도기를 켜고 지름길로 건너간다")]
+		else:
+			body = "“제 주인을 보셨나요?” 드론의 말끝마다 표시등이 꺼진다. 드론 가까이 가려면 좁은 수로를 날아 건너야 한다."
+			list = [model.option(port,"수로를 통과해 드론에 다가간다","기체를 조종해 벽 사이의 표지를 지난다.")]
+	elif p=="shot":
+		title = "누가 아직도 신호를 보낼까?"
+		body = "수백 년 전에 끝난 문장 뒤로 글자가 하나 더 깜빡인다. 읽으려고 다가서자 수신기 앞의 포대가 내 배를 겨눈다."
+		list = [model.option(port,"포격을 피해 수신기까지 돌파한다","첫 탄을 피한 뒤 포대에 세 발을 맞힌다.")]
+	else:
+		var node = model.data.nodes[p]
+		title = node.title
+		body = node.body
+		list = node.actions
+		if p == "pay":
+			note = "이미 검문 신용 기준에 도달했다." if s.rep>=4 else ("무상 구조를 택하면 검문 신용 기준에 도달한다." if s.rep==3 else "무상 구조로 신용이 오르지만 검문 기준에는 모자란다.")
+		elif p=="handoff" and "voice" in f:
+			body = "“아까 위로 꺾으라고 외친 사람입니다. 이젠 이쪽에서 줄을 풀게요. 여기까지 끌어 주셔서 고맙습니다.” 두 번째 도착등이 켜진다."
+		elif p == "31" and s.facts:
+			note = "표류선 인계 완료   ·   수로 건너편에서 별개의 호출이 들린다." if "handed" in f else s.facts.back()
+		elif p == "settle": note = "04시 08분   /   펌프 인도 거절"
+		elif p == "voice": note = "번역기 연결    /    한 가지만 묻는다."
+		elif p == "rig": note = "정거장 길을 닫는다."
+		elif p == "explore": note = "쉬라고 하자 기계가 바구니를 내려놓았다." if s.trail.back()=="rest" else "결정 하나를 내게 돌려줬다."
+		elif p == "07" and "handed" in f and "voice" in f: note = "지난 수로와 달리, 뒤에서 방향을 불러 줄 배는 없다."
+		elif p == "16" and "video" in f: note = "수송선 선장의 첫 사격 영상과 일치했다."
+		elif p == "consent":
+			list = [node.actions[0 if consent == "yes" else 1]]
+			body += " “좋아!” “나도!”" if consent=="yes" else " 한쪽이 물결을 가로젓는다. “그냥 여기 두면 안 돼?”"
+		caption = {"05":"번역기   /   가까운 신호 감지","voice":"번역기   /   두 목소리 수신","explore":"번역기   /   작업대 쪽의 목소리","rig":"표류선   /   조향 신호 불안정","pay":"조종석   /   수송선 구조 확인","09":"대열과 출구를 따로 조준","16":"문장 끝의 간격","video":"수송선   /   첫 포격 영상","26":"광장    /    대피 신호 대기 중","30":"공방    /    날개 확대"}.get(p,caption)
+		if p=="video": scene_id="video"
+	if first and s.i==8:
+		note = Scenes.reminder(s)
+		if "video" in f: note = "선장이 보내 준 영상이 이 포대의 위치와 일치한다." if port=="16" else "수송선이 보낸 포격 영상은 이 길에서 쓸 수 없다."
+	var location = {"26":"도시 광장","30":"날개 공방","31":"수로 입구","09":"조립 공장","17":"냉각 결정 밭"}.get(port,event.location)
+	if port=="31" and not first: location = "수로 출구"
+	var y = headline("%02d번째 항해    /    "%s.i+location,title,body,note)
+	if p=="handoff": convoy()
+	else: display_visit(scene_id,caption,[] if first else Scenes.actions(s,s.i),false,f)
+	options(list,y)
+	if first and s.offered.size()==2:
+		chip(1176,900,535,"@other","Tab    "+("다른 교신 듣기" if signal_index==0 else "처음 교신으로 돌아가기"))
 
 func normal():
 	var s = model.s
 	var p = s.phase
 	var f = s.flags
-	var list = model.choices()
-	field(p == "route")
+	var list = model.choices() if p!="route" else []
+	field()
 	top_bar()
-	bottom_bar("↑ ↓   선택         Enter   확인         Esc   메뉴")
+	var incoming = p=="route" and s.offered.size()>1
+	bottom_bar("↑ ↓   행동 선택        Enter   실행        Esc   메뉴"+("           행동을 고르면 다른 교신은 종료됩니다." if incoming else ""))
 	if p == "route":
-		var sel = clampi(focus,0,list.size()-1)
-		var sig = model.data.signals[s.offered[sel]]
-		var single = list.size() == 1
-		var note = "정거장 항로가 닫혔다." if single else "한 곳으로 출발하면 다른 신호는 닫힌다."
-		var body = sig.hint
-		if single: body = "줄을 건 뒤 배가 따라오고 있다. 두 척이 갈 수 있는 길은 하나다." if "tow" in f else "유도기로 지름길을 연다. 조향을 잃은 배의 송신은 끊겼다."
-		if s.i == 8 and "video" in f: note = "선장 영상은 수신기 앞에서만 쓸 수 있다."
-		var message = Scenes.reminder(s)
-		if message and single: body = message
-		if message and not single: note = message
-		var y = headline("2막    /    %02d번째 항로" % s.i,"수로로 향한다" if single else "신호를 선택한다",body,note)
-		radar(model,sel)
-		options(list,y)
+		open_encounter(pending_port(),true)
 	elif p == "result":
 		var last = s.journal.back()
 		var scene = Scenes.memory(s,last)
@@ -160,37 +219,14 @@ func normal():
 		if extra == "":
 			text(105,516,"항해 일지",22,MINT,-1,true)
 			para(105,561,scene[2],24,884,DIM)
-		row(100,maxf(770,y+130),916,101,"next","귀환 항로에 진입한다" if s.i==8 else list[0].text,"","01")
+		row(100,maxf(770,y+130),916,101,"next","귀환 항로에 진입한다" if s.i==8 else ("다음 항해로" if list[0].key=="next" and not (s.i==7 and "claim" in f) else list[0].text),"","01")
 		for j in last.refs.size():
 			var ref = last.refs[j]
 			var x = 100 + 460*j
 			var ref_text = NUM[ref.visit-1]+" "+s.journal[ref.visit-1].title+"   ↗"
 			row(x,maxf(636,y+16),440,92,"@ref"+str(ref.visit),ref_text,ref.label,"",25)
 	elif not model.source().is_empty():
-		var n = model.source()
-		var body = n.body
-		var place = model.data.signals[s.port].location
-		var note = ""
-		if p == "pay":
-			note = "이미 검문 신용 기준에 도달했다." if s.rep>=4 else ("무상 구조를 택하면 검문 신용 기준에 도달한다." if s.rep==3 else "무상 구조로 신용이 오르지만 검문 기준에는 모자란다.")
-		elif p=="handoff" and "voice" in f:
-			body = "“아까 위로 꺾으라고 외친 사람입니다. 이젠 이쪽에서 줄을 풀게요. 여기까지 끌어 주셔서 고맙습니다.” 두 번째 도착등이 켜진다."
-		elif p == "31" and s.facts:
-			note = "표류선 인계 완료   ·   수로 건너편에서 별개의 호출이 들린다." if "handed" in f else s.facts.back()
-		elif p == "settle": note = "04시 08분   /   펌프 인도 거절"
-		elif p == "voice": note = "번역기 연결    /    한 가지만 묻는다."
-		elif p == "rig": note = "정거장 길을 닫는다."
-		elif p == "explore": note = "쉬라고 하자 기계가 바구니를 내려놓았다." if s.trail.back()=="rest" else "결정 하나를 내게 돌려줬다."
-		elif p == "07" and "handed" in f and "voice" in f: note = "지난 수로와 달리, 뒤에서 방향을 불러 줄 배는 없다."
-		elif p == "16" and "video" in f: note = "수송선 선장의 첫 사격 영상과 일치했다."
-		elif p == "consent":
-			list = [n.actions[0 if consent == "yes" else 1]]
-			body += " “좋아!” “나도!”" if consent=="yes" else " 한쪽이 물결을 가로젓는다. “그냥 여기 두면 안 돼?”"
-		var y = headline("2막    /    "+place,n.title,body,note)
-		var caption = {"05":"번역기   /   가까운 신호 감지","voice":"번역기   /   두 목소리 수신","explore":"번역기   /   작업대 쪽의 목소리","rig":"표류선   /   조향 신호 불안정","pay":"조종석   /   수송선 구조 확인","09":"대열과 출구를 따로 조준","16":"문장 끝의 간격","video":"수송선   /   첫 포격 영상"}.get(p,place)
-		if p=="handoff": convoy()
-		else: display_visit("video" if p=="video" else s.port,caption,Scenes.actions(s,s.i),false,f)
-		options(list,y)
+		open_encounter(s.port,false)
 	else:
 		late_view(list)
 

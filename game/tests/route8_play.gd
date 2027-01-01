@@ -139,6 +139,16 @@ func run():
 			if p == "rig": await screen("rig_confirm")
 			tap(KEY_ENTER)
 			continue
+		if ship.layer == "sync":
+			var expected_gap = (int(s.journal[[1,4,6][ship.sync_step]].id.right(2))+ship.sync_step)%3
+			if ship.sync_step==0 and not ship.retry_sync:
+				await screen("align")
+				click("@align"+str((expected_gap+1)%3))
+				await wait_frame()
+				check(ship.retry_sync and ship.sync_step==0 and ship.model.s.rev==s.rev,"retry alignment")
+			click("@align"+str(expected_gap))
+			await wait_frame()
+			continue
 		if p == "finish":
 			await screen("finish")
 			finished = true

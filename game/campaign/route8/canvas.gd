@@ -107,7 +107,7 @@ func radar(model,focus):
 	text(1120,630,"내 기체",22,DIM,218,false,HORIZONTAL_ALIGNMENT_CENTER)
 
 func illustration(key,caption):
-	var art = plates.get(key,plates["16"])
+	var art = plates[key]
 	sprite(art,1038,195+sin(age*1.7)*6,802,633)
 	text(1048,825,caption,27,MINT,785,true,HORIZONTAL_ALIGNMENT_CENTER)
 
@@ -168,7 +168,14 @@ func ground(c):
 		box(goal,503,4,308,hue)
 		glow(Vector2(goal,504),9,hue)
 		if sea: sprite(DROP,goal-78,592,157,190)
-		else: sprite(plates["17"],goal-162,535,324,255)
+		elif c.phase in ["bench","handle"]: sprite(plates["17"],goal-162,535,324,255)
+		elif c.phase=="wire":
+			draw_line(Vector2(goal-138,736),Vector2(goal,647),GOLD,6)
+			glow(Vector2(goal,647),15,MINT)
+		else:
+			var marker = {"mine":"암벽","flee":"수로","sand":"바위"}[c.phase]
+			box(goal-64,619,128,63,INK,GOLD)
+			text(goal-64,632,marker,25,GOLD,128,true,HORIZONTAL_ALIGNMENT_CENTER)
 	var pose = int(c.time*10.0)%4 if c.jumps == 0 else 1
 	sprite(RUNNER[pose],c.X-103,c.y-206,206,206)
 	if sea: sprite(DROP,c.X+15,c.y-141,57,68)
@@ -204,7 +211,7 @@ func flight(c,model):
 		if c.phase == "second" and c.time < 2.45:
 			var voice = "voice" in model.s.flags
 			box(710,198,500,81,Color("081426eb"))
-			text(710,213,"후미   “이제 돌아요.”" if voice else "표지 02    ↑   상승",34,GOLD,500,true,HORIZONTAL_ALIGNMENT_CENTER)
+			text(710,213,"후미   “지금, 위로!”" if voice else "표지 02    ↑   상승",34,GOLD,500,true,HORIZONTAL_ALIGNMENT_CENTER)
 	if c.phase == "hook" and c.time < 2.1:
 		text(705,240,"돌풍 통과 중",33,GOLD,510,true,HORIZONTAL_ALIGNMENT_CENTER)
 	if c.ready and not c.result and c.vy > 80 and c.y>710:
@@ -223,7 +230,7 @@ func combat(c):
 		var pt = Vector2(c.first_x(),h)
 		glow(pt,23,GOLD)
 		draw_line(pt,pt+Vector2(116,0),Color("fff5dd"),17,true)
-		text(1110,257,"첫 탄   /   상단",28,GOLD)
+		text(1110,257,"첫 포격",28,GOLD)
 	else:
 		for j in c.life: box(84+73*j,239,65,13,MINT)
 		text(84,187,"기체 내구",23,ICE)

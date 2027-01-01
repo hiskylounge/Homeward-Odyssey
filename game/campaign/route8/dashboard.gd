@@ -1,11 +1,8 @@
-extends "res://campaign/route8/canvas.gd"
+extends "res://campaign/route8/panels.gd"
 const NUM = ["①","②","③","④","⑤","⑥","⑦","⑧"]
 const TABS = ["당시의 기록","성향의 근거","교신과 증빙"]
 const STAGES = {"RUN":"지표 이동","FLAPPY":"회피 비행","SHOOTING":"교전"}
-const ENDINGS = {
-	"진":"공명이 끊겼다. 땅을 딛고 하늘을 올려다본다. 이번에는 내가 이곳을 지킨다.",
-	"노멀":"회중시계 속 사진 너머로 푸른 지구가 보인다. 배는 계속 지구를 향한다.",
-	"다크":"도시의 불빛이 하나둘 켜진다. 배 뒤로 몰려온 군체가 별빛을 가린다."}
+const Scenes = preload("res://campaign/route8/encounters.gd")
 var store
 var model
 var course
@@ -43,9 +40,12 @@ func row(x,y,w,h,key,label,tip="",index="",px=31):
 		left += 68
 	var top = y+(h-px-(33 if tip else 0))*0.5-5
 	var max_w = x+w-left-66
-	if bold.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x > max_w: px -= 5
+	while px>23 and bold.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x > max_w: px -= 1
 	text(left,top,label,px,MINT if hot else ICE,max_w,true)
-	if tip: text(left,top+px+12,tip,23,DIM,max_w)
+	if tip:
+		var sz = 23
+		while sz>19 and face.get_string_size(tip,HORIZONTAL_ALIGNMENT_LEFT,-1,sz).x > max_w: sz -= 1
+		text(left,top+px+12,tip,sz,DIM,max_w)
 	text(x+w-52,y+h*0.5-27,"›",37,MINT if hot else DIM)
 	control(Rect2(x,y,w,h),key)
 
@@ -72,12 +72,12 @@ func bottom_bar(label):
 	text(1400,1016,"자동 저장   ·   %d / 8 완료" % model.s.journal.size(),24,MINT,423,false,HORIZONTAL_ALIGNMENT_RIGHT)
 
 func headline(tag,title,body,hint=""):
-	box(100,201,64,4,MINT)
-	text(187,183,tag,26,MINT,-1,true)
+	box(100,165,64,4,MINT)
+	text(187,147,tag,26,MINT,-1,true)
 	var px = 59
 	while bold.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x > 900 and px > 36: px -= 2
-	text(97,254,title,px,ICE,916,true)
-	var end = para(101,360,body,32,885,DIM)
+	text(97,207,title,px,ICE,916,true)
+	var end = para(101,307,body,30,898,ICE)
 	if hint != "":
 		box(103,end+20,4,34,GOLD)
 		end = para(126,end+15,hint,25,866,GOLD)
@@ -98,10 +98,10 @@ func home():
 	field(true)
 	text(110,98,"H O M E W A R D     /     O D Y S S E Y",28,MINT,-1,true)
 	text(102,206,"여덟 번의 항해",76,ICE,-1,true)
-	text(110,339,"2막     ·     번역기 장착     /     본편과 별도로 저장",30,DIM)
+	text(110,339,"2막    /    번역기 장착      ·      지구 귀환 항로",30,DIM)
 	var s = model.s
 	if store.note: para(110,420,store.note,26,944,GOLD)
-	else: para(110,420,"신호 두 개가 도착했다. 한 곳으로 향하면 다른 길은 닫힌다.\n어떤 만남을 기억하며 돌아올까?",30,880)
+	else: para(110,420,"고향의 좌표를 찾았다. 지구까지 남은 건 여덟 번의 도약.\n번역기를 켜니, 잡음인 줄 알았던 것들이 말을 걸어온다.",30,880)
 	var y = 574
 	if store.blocked:
 		row(110,y,849,95,"@folder","저장 폴더 열기")
@@ -109,13 +109,19 @@ func home():
 	elif store.bank >= 0:
 		var completed = s.phase in ["black","finish"]
 		var label = "항해 기록 보기" if completed else "이어하기"
-		row(110,y,849,106,"@resume",label,"일지 %d장   ·   "%s.journal.size()+("항해 종료" if completed else "마지막으로 저장한 장면"))
+		row(110,y,849,106,"@resume",label,"일지 %d장   ·   "%s.journal.size()+("항해 종료" if completed else resume_at(s)))
 		row(110,y+122,849,92,"@reset","새 항해 시작")
 	else:
 		row(110,y,849,106,"$new","항해 시작","방향키로 선택하고 Enter로 확인합니다.")
 	row(110,y+(230 if store.bank>=0 or store.blocked else 122),849,87,"@close","돌아가기" if not OS.get_cmdline_user_args().has("--route8") else "종료")
 	ship(1445,482+12*sin(age),498,-0.13)
 	text(106,1000,"↑ ↓   선택        Enter   확인        Space   조작        Esc   메뉴",24,DIM)
+
+func resume_at(s):
+	if s.phase=="route": return "%d번째 항로 선택" % s.i
+	if s.phase=="result": return s.journal.back().title+"의 기록"
+	if s.phase in ["late","research","force","arrive","end","review"]: return "지구 귀환"
+	return model.data.signals[s.port].location+"에서 계속" if s.port else "마지막으로 저장한 장면"
 
 func normal():
 	var s = model.s
@@ -132,36 +138,58 @@ func normal():
 		var note = "정거장 항로가 닫혔다." if single else "한 곳으로 출발하면 다른 신호는 닫힌다."
 		var body = sig.hint
 		if single: body = "줄을 건 뒤 배가 따라오고 있다. 두 척이 갈 수 있는 길은 하나다." if "tow" in f else "유도기로 지름길을 연다. 조향을 잃은 배의 송신은 끊겼다."
-		if s.i == 8 and "video" in f: note = "선장 영상과 일치하는 신호는 수신기뿐이다."
+		if s.i == 8 and "video" in f: note = "선장 영상은 수신기 앞에서만 쓸 수 있다."
+		var message = Scenes.reminder(s)
+		if message and single: body = message
+		if message and not single: note = message
 		var y = headline("2막    /    %02d번째 항로" % s.i,"수로로 향한다" if single else "신호를 선택한다",body,note)
 		radar(model,sel)
 		options(list,y)
 	elif p == "result":
 		var last = s.journal.back()
-		var y = headline("방문 완료    /    %02d번째 기록" % s.i,last.title," ".join(last.facts))
-		illustration(s.port,"항해 일지에 기록했다")
-		row(100,maxf(730,y+100),916,101,"next",list[0].text,"","01")
+		var scene = Scenes.memory(s,last)
+		var extra = ""
+		if s.i == 8:
+			if "mail" in f: extra = "04시 12분  ·  모래 유입으로 비상 펌프가 가동됐다. 수송선이 보낸 기록이다."
+			elif "retract" in f: extra = "수송선의 마지막 펌프 청구를 거둔 기록이 남았다."
+			elif "video" in f: extra = "선장의 영상과 첫 사격이 일치했다." if s.port=="16" else "다른 길을 택해 선장의 포격 영상을 쓰지 않았다."
+		if s.i==8 and "waive" in f: extra = "선장  “아까 그 배입니다. 대가 없이 끌어 주신 덕에 우리도 집에 갑니다.”"
+		if "handed" in f and s.i==5: extra = "두 척의 도착이 확인됐다. 인계소가 견인 기록을 보내왔다."
+		var y = headline("%02d     /     "%s.i+last.title,scene[0],scene[1],extra)
+		display_visit(s.port,"항해 일지    /    "+last.title,Scenes.actions(s,s.i),true,f)
+		if extra == "":
+			text(105,516,"항해 일지",22,MINT,-1,true)
+			para(105,561,scene[2],24,884,DIM)
+		row(100,maxf(770,y+130),916,101,"next","귀환 항로에 진입한다" if s.i==8 else list[0].text,"","01")
 		for j in last.refs.size():
 			var ref = last.refs[j]
 			var x = 100 + 460*j
 			var ref_text = NUM[ref.visit-1]+" "+s.journal[ref.visit-1].title+"   ↗"
-			row(x,maxf(583,y+20),440,92,"@ref"+str(ref.visit),ref_text,ref.label,"",25)
+			row(x,maxf(636,y+16),440,92,"@ref"+str(ref.visit),ref_text,ref.label,"",25)
 	elif not model.source().is_empty():
 		var n = model.source()
+		var body = n.body
 		var place = model.data.signals[s.port].location
 		var note = ""
 		if p == "pay":
-			note = "이미 증빙을 내밀 신용이 있다." if s.rep>=4 else ("무상으로 마치면 증빙을 내밀 신용이 된다." if s.rep==3 else "무상으로 마쳐도 아직 신용이 부족하다.")
-		elif p == "31" and s.facts: note = s.facts.back()
+			note = "이미 검문 신용 기준에 도달했다." if s.rep>=4 else ("무상 구조를 택하면 검문 신용 기준에 도달한다." if s.rep==3 else "무상 구조로 신용이 오르지만 검문 기준에는 모자란다.")
+		elif p=="handoff" and "voice" in f:
+			body = "“아까 위로 꺾으라고 외친 사람입니다. 이젠 이쪽에서 줄을 풀게요. 여기까지 끌어 주셔서 고맙습니다.” 두 번째 도착등이 켜진다."
+		elif p == "31" and s.facts:
+			note = "표류선 인계 완료   ·   수로 건너편에서 별개의 호출이 들린다." if "handed" in f else s.facts.back()
 		elif p == "settle": note = "04시 08분   /   펌프 인도 거절"
 		elif p == "voice": note = "번역기 연결    /    한 가지만 묻는다."
 		elif p == "rig": note = "정거장 길을 닫는다."
-		elif p == "explore": note = "아직 살피지 않고 떠나도 된다."
+		elif p == "explore": note = "쉬라고 하자 기계가 바구니를 내려놓았다." if s.trail.back()=="rest" else "결정 하나를 내게 돌려줬다."
+		elif p == "07" and "handed" in f and "voice" in f: note = "지난 수로와 달리, 뒤에서 방향을 불러 줄 배는 없다."
 		elif p == "16" and "video" in f: note = "수송선 선장의 첫 사격 영상과 일치했다."
-		elif p == "consent": list = [n.actions[0 if consent == "yes" else 1]]
-		var y = headline("2막    /    "+place,n.title,n.body,note)
+		elif p == "consent":
+			list = [n.actions[0 if consent == "yes" else 1]]
+			body += " “좋아!” “나도!”" if consent=="yes" else " 한쪽이 물결을 가로젓는다. “그냥 여기 두면 안 돼?”"
+		var y = headline("2막    /    "+place,n.title,body,note)
 		var caption = {"05":"번역기   /   가까운 신호 감지","voice":"번역기   /   두 목소리 수신","explore":"번역기   /   작업대 쪽의 목소리","rig":"표류선   /   조향 신호 불안정","pay":"조종석   /   수송선 구조 확인","09":"대열과 출구를 따로 조준","16":"문장 끝의 간격","video":"수송선   /   첫 포격 영상"}.get(p,place)
-		illustration("video" if p=="video" else s.port,caption)
+		if p=="handoff": convoy()
+		else: display_visit("video" if p=="video" else s.port,caption,Scenes.actions(s,s.i),false,f)
 		options(list,y)
 	else:
 		late_view(list)
@@ -184,8 +212,12 @@ func late_view(list):
 		var a = s.journal[3 if "harm" in f else 1]
 		var b = s.journal[5 if "line" in f or "exit" in f else 6]
 		var heads = [a.title,b.title,"귀환 방향"]
-		var bodies = [" ".join(a.facts)," ".join(b.facts)," ".join(s.post.slice(-2))]
-		if "harm" in f and b.visit != 7 and "receipt" in f: bodies[1] += " 이후 수송선도 구했다."
+		var bodies = [Scenes.recall(s,a),Scenes.recall(s,b)," ".join(s.post.slice(-2))]
+		if s.ending!="다크" and b.visit!=7 and "receipt" in f:
+			bodies[1] += " 이후 수송선도 구했다."
+		if s.ending=="진" and "handed" in f:
+			heads[1] = "인계소의 두 불빛"
+			bodies[1] = Scenes.recall(s,s.journal[4])
 		if s.ending == "다크":
 			heads[1] = "송신탑"
 			bodies[1] = "가해 뒤 남은 신호를 추적했다."
@@ -202,7 +234,7 @@ func late_view(list):
 		headline("마지막 항해 일지   /   %02d" % r.visit,r.title," ".join(r.facts),r.thought)
 		options(list,644)
 		return
-	var tag = "귀환   /   후반 기록"
+	var tag = "귀환    /    지구로 가는 길"
 	var title = ""
 	var body = ""
 	match p:
@@ -211,30 +243,39 @@ func late_view(list):
 			title = "기체를 잃었다"
 			body = "재도전 기회가 남지 않았다." if s.attempt >= 2 else "같은 구간에서 다시 시도할 수 있다. 남은 재도전 %d회." % (2-s.attempt)
 		"late":
-			title = "신호가 끊긴 자리"
-			body = "수신기에서 한 글자와 신호가 끊긴 간격을 적어 두었다." if "glyph" in f else "수신기를 지나쳤다. 다른 곳에서 남긴 신호를 조사할 수 있다."
+			title = "여덟 신호가 멎는 순간"
+			body = "귀환 주파수에서 여덟 파형이 겹친다. "
+			body += "수신기에서 받아 적은 짧은 침묵과 닮았다. 어디서 신호를 끊을 수 있을까?" if "glyph" in f else "수신기 쪽은 지나쳤다. 가지고 있는 파형을 대조하거나 송신탑에 직접 맞춰 볼 수 있다."
+			list = [model.option("s61","여덟 파형을 같은 시각에 맞춘다","항해 기록에서 동시에 멎는 곳을 찾는다."),model.option("s37","송신탑에 맞춰 직접 간격을 잰다","남겨진 신호의 출처를 추적한다." if "harm" in f else "파형이 겹칠 때 직접 측정한다."),model.option("skip","그대로 지구를 향한다","신호를 분석할 기회를 보낸다.")]
 		"research":
-			title = "두 기록이 포개진다"
-			body = s.post.back()+" 수신기에서 적어 둔 간격과 맞아떨어진다."
+			title = "침묵에도 순서가 있다"
+			body = s.post.back()+" 수신기에서 적어 둔 간격과 맞는다. 그 틈에 맞춰 연결을 하나씩 끊으면 공명을 멈출 기회가 생긴다."
+			list = [model.option("ready","차단 순서를 항법 장치에 입력한다"),model.option("stop","분석한 기록만 남긴다")]
 		"force":
-			title = "익숙한 울림이 모인다"
-			body = s.post.back()+" 힘을 받아들이면 지구가 위험해질 수 있다."
+			title = "우리와 함께 가자"
+			body = s.post.back()+"\\n“혼자 힘들게 갈 필요 없어. 우리 힘을 받아.” 낯익은 울림이 지구의 좌표를 따라 커진다. 받아들이면 이 신호까지 고향에 닿을 수 있다."
+			list = [model.option("reject","“여기서부터는 내가 갈게.”","힘을 거절하고 직접 키를 잡는다."),model.option("hold","대답을 미루고 울림이 오는 곳을 잰다"),model.option("accept","“좋아. 같이 가자.”","지구의 위험을 감수하고 힘을 받는다.")]
 		"arrive":
-			title = "푸른 빛을 향해"
-			body = s.post.back()
+			title = "마지막 도약"
+			body = s.post.back()+"\\n오래 품고 온 회중시계를 꺼낸다. 사진 위로 창밖의 푸른 빛이 번진다."
+			list = [model.option("look","고개를 들어 창밖을 본다")]
 		"end":
-			title = "창밖의 푸른 별"
-			body = ENDINGS[s.ending]
+			var final_scene = Scenes.afterword(s)
+			title = final_scene[0]
+			body = final_scene[1]
+			list = [model.option("review","돌아오는 길의 선택을 다시 본다"),model.option("finish","항해를 마친다")]
 		"finish":
-			title = "항해를 마쳤다"
-			body = "여덟 번의 만남이 항해 일지에 남았다."
+			title = "여덟 번의 항해"
+			tag = "지구    /    "+s.ending+" 엔딩"
+			body = "기록을 닫아도 여덟 곳에서 나눈 이야기는 일지에 남는다."
 			list = [model.option("@log","항해 일지 열기"),model.option("@home","출발 화면으로")]
 	var y = headline(tag,title,body)
 	if p in ["end","arrive","finish"]:
-		sprite(ORBIT,1066,250,751,423)
-		ship(1460,473+sin(age)*7,247,-0.12)
-		text(1070,727,"지구    /    "+(s.ending+" 엔딩" if p=="finish" else "귀환 방향"),29,MINT)
-	else: illustration("16","신호 분석" if p != "retry" else "항해 중단")
+		finale(s.ending)
+		text(1070,833,"지구    /    "+(s.ending+" 엔딩" if p=="finish" else "귀환 방향"),29,MINT,760,true,HORIZONTAL_ALIGNMENT_CENTER)
+	elif p=="retry":
+		display_visit(s.port,"통신 두절   /   "+model.data.signals[s.port].location,[],false,f)
+	else: wave_view(p=="research" or "analyzed" in f and f.analyzed)
 	options(list,y)
 
 func log_view():
@@ -258,11 +299,19 @@ func log_view():
 	if tab == 0:
 		text(707,252,"LOG   /   %02d" % r.visit,24,MINT)
 		text(707,318,r.title,43,ICE,-1,true)
-		var end = para(707,415," ".join(r.facts),30,1036,DIM)
-		if r.thought: end = para(707,end+30,"“"+r.thought+"”",29,1035,GOLD)
+		var end = para(707,401,Scenes.recall(s,r),30,1036,ICE)
+		if r.visit==8 and "mail" in s.flags: end = para(707,end+9,"04시 12분, 수송선에서 비상 펌프를 가동했다.",25,1036,GOLD)
+		if r.visit==5 and "handed" in s.flags: end = para(707,end+9,"인계소가 두 척의 도착을 확인했다.",25,1036,MINT)
+		if r.thought:
+			var thought = r.thought
+			if r.id=="2막-S19": thought = "내가 돌아설 때까지 다음 발소리가 나지 않았다."
+			if r.id=="2막-S07" and "claim" in s.flags: thought = "고리를 들던 두 손이 수리함을 덮었다."
+			if r.id=="2막-S09" and "exit" in s.flags: thought = "저 소리를 다시 듣기 전에 모두 빠져나갔다."
+			if r.id=="2막-S05" and "water" in s.flags: thought = "둘의 인사를 들을 거리에는 이미 없었다."
+			end = para(707,end+16,"“"+thought+"”",26,1035,GOLD)
 		var names = []
 		for k in r.leaders: names.append(model.data.traitIndex[k])
-		text(707,end+57,"당시 주요 성향     "+(" · ".join(names) if names else "없음"),24,DIM)
+		text(707,end+24,"당시 주요 성향     "+(" · ".join(names) if names else "없음"),24,DIM)
 		for i in r.refs.size():
 			var ref = r.refs[i]
 			chip(709+i*508,796,488,"@ref"+str(ref.visit),NUM[ref.visit-1]+" "+ref.label+"   ↗")
@@ -286,7 +335,7 @@ func log_view():
 	else:
 		text(707,250,"기록을 보낸 곳",37,ICE,-1,true)
 		var lines = []
-		for item in [["handed","인계소    ·    표류선 인계 확인"],["receipt","수송선    ·    구조 증빙"],["video","수송선    ·    첫 사격 영상"+("   /   다른 항로 선택" if "videoExpired" in s.flags else "")],["mail","수송선    ·    04시 12분 펌프 가동"],["record","선실    ·    허락받은 인사"],["glyph","수신기    ·    한 글자와 수신 간격"]]:
+		for item in [["handed","인계소    ·    표류선 인계 확인"],["receipt","수송선    ·    구조 증빙"],["waive","선장    ·    대가 없이 견인"],["video","수송선    ·    첫 사격 영상"+("   /   다른 항로 선택" if "videoExpired" in s.flags else "")],["mail","수송선    ·    04시 12분 펌프 가동"],["record","선실    ·    허락받은 인사"],["glyph","수신기    ·    한 글자와 수신 간격"]]:
 			if item[0] in s.flags: lines.append(item[1])
 		lines.append_array(s.post)
 		if not lines: lines.append("아직 받은 기록이 없다.")

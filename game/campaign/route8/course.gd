@@ -57,7 +57,7 @@ func _init(key,kind,hit=false):
 		duration = 3.2 if key == "shot" else 13.0
 		life = 1 if hit else 2
 		turret = 2 if key == "unlock" else 3
-		tip = "첫 탄을 아래로 피하세요. 누르면 상승하며 발사하고 놓으면 내려갑니다." if key == "shot" else "포대와 높이를 맞추고 발사하세요. 붉은 조준선에서 벗어나세요."
+		tip = "붉은 조준선에서 벗어나세요. 누르면 상승하며 발사하고 놓으면 내려갑니다." if key == "shot" else "포대와 높이를 맞추고 발사하세요. 붉은 조준선에서 벗어나세요."
 
 func start():
 	ready = true

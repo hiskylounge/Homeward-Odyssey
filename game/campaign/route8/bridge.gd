@@ -11,6 +11,9 @@ var retry_delay = 0.0
 var feedback = {}
 var speakers = []
 var last_speech = ""
+const SOURCES = [2,5,7]
+var sync_step = 0
+var retry_sync = false
 var journal_link = -1
 var journal_targets = []
 var quiet = false
@@ -96,11 +99,15 @@ func submit(key):
 		switch("error")
 		return
 	var next = model.s.phase
+	# The gate is already open. Let the two ripples meet without a second confirmation.
+	if next == "water" and key == "gate":
+		submit("meet")
+		return
 	if next == "result": play("done")
 	elif next == "retry" or key in ["miss","lose","slip","fall","fail"]: play("fail")
 	else: play("select")
 	if key == "yes" or key == "listen": say("다시 만났어. 반가워.")
-	if key == "voice": say("뒤에서 알려 드릴게요.")
+	if key == "voice": say("위로 꺾을 때 제가 부를게요.")
 	show_scene()
 	if previous and course and next in ["second","ring","fire"]:
 		# Continue flight without another launch button. A cold load starts at the marker.
@@ -120,7 +127,7 @@ func submit(key):
 
 func start_course():
 	course.start()
-	if course.phase == "second" and "voice" in model.s.flags: say("이제 돌아요.")
+	if course.phase == "second" and "voice" in model.s.flags: say("지금, 위로!")
 	elif course.phase in ["second","ring"]: play("cue")
 	elif course.phase == "shot" and "video" in model.s.flags: play("cue")
 	refresh()
@@ -144,6 +151,7 @@ func back():
 			store.restore()
 			switch("home")
 		"scan": switch("",1)
+		"sync": switch("",0)
 		"":
 			if model.s.phase in ["black","blank"]: return
 			before_layer = ""
@@ -165,7 +173,66 @@ func open_log(n):
 	journal_link = -1
 	switch("log")
 
+# Three offsets are previews, not new story choices. Commit s61 exactly once.
+func alignment():
+	var rec = model.s.journal[SOURCES[sync_step]-1]
+	return (int(rec.id.right(2))+sync_step)%3
+
+func align_signal(index):
+	if layer!="sync": return
+	if index!=alignment():
+		retry_sync = true
+		play("fail")
+		return
+	play("cue")
+	if sync_step==2:
+		submit("s61")
+	else:
+		sync_step += 1
+		retry_sync = false
+		switch("sync")
+
+func sync_view():
+	var rec = model.s.journal[SOURCES[sync_step]-1]
+	field()
+	bottom_bar("↑ ↓   간격 고르기        Enter   맞추기        Esc   분석으로 돌아가기")
+	text(100,74,"귀환   /   여덟 파형 대조        %02d   /   03"%(sync_step+1),27,MINT,-1,true)
+	text(95,151,"침묵이 겹치는 곳",54,ICE,-1,true)
+	para(100,258,"다른 다섯 줄의 빈칸은 이미 한 줄로 맞았다. 남은 세 기록의 빈칸도 금색 세로선에 맞춰 보자.",29,836,DIM)
+	text(100,393,NUM[rec.visit-1]+"  "+rec.title,27,MINT,-1,true)
+	para(100,448,Scenes.recall(model.s,rec),26,819,ICE)
+	var correct = alignment()
+	var aligned = focus==correct
+	var x0=991
+	box(x0,181,835,620,BOX,STEEL)
+	text(x0+42,221,"수신 시각     /     항해 일지",24,DIM)
+	var note = "맞으면 Enter 또는 해당 간격을 클릭하세요."
+	if retry_sync and not aligned: note = "빈칸이 어긋났다. 다른 간격을 맞춰 보세요."
+	if aligned: note = "빈칸이 일치한다. 선택해서 고정하세요."
+	text(x0+41,728,note,24,MINT if aligned else GOLD)
+	var center = x0+439
+	line(center,284,center,694,GOLD,2)
+	for i in 8:
+		var active = i+1==rec.visit
+		var later = SOURCES.find(i+1)>sync_step
+		var y = 305+51*i
+		var gap = center+(focus-correct)*96 if active else center
+		if later: gap += (SOURCES.find(i+1)*2-3)*114
+		var col = GOLD if active else (STEEL if later else MINT)
+		text(x0+33,y-16,NUM[i],22,col)
+		var points = PackedVector2Array()
+		for x in range(x0+84,x0+782,3):
+			var pulse_h = 0 if abs(x-gap)<=33 else (10+6*sin(x*0.18+i))*sin(x*0.56+i)
+			points.append(Vector2(x,y+pulse_h))
+		draw_polyline(points,col,2,true)
+		if active: box(gap-32,y-16,64,32,Color(GOLD,0.2),GOLD)
+	for j in 3:
+		row(100,608+108*j,836,90,"@align"+str(j),["0.2초 앞당겨 맞춘다","원래 시각으로 맞춘다","0.2초 늦춰 맞춘다"][j],"","0"+str(j+1),29)
+
 func choose(key):
+	if key.begins_with("@align"):
+		align_signal(int(key.right(1)))
+		return
 	if key.begins_with("@ref"):
 		open_log(int(key.substr(4)))
 		return
@@ -198,10 +265,12 @@ func choose(key):
 				submit(key)
 				return
 			if s.phase == "route":
+				if s.offered.size()==1:
+					submit(key)
+					return
 				var other = s.offered.duplicate()
 				other.erase(key)
-				var note = "약속한 수로로 출발합니다." if "tow" in s.flags else "유도기 지름길로 출발합니다."
-				if other: note = "‘"+model.data.signals[other[0]].name+"’ 신호는 닫힙니다."
+				var note = "‘"+model.data.signals[other[0]].name+"’ 신호는 닫힙니다."
 				ask(key,model.data.signals[key].location+" 방향으로 떠날까요?",note)
 			elif key in ["voice","beep","steal"]:
 				ask(key,"정거장 길을 포기할까요?","줄을 걸면 다음 항로는 수로로 정해집니다." if key!="steal" else "조향을 잃은 배에서 유도기를 떼고 지름길로 갑니다.")
@@ -209,6 +278,10 @@ func choose(key):
 				ask(key,"마지막 펌프를 요구할까요?","수송선에 남은 유일한 비상 펌프입니다.")
 			elif s.phase == "force":
 				ask(key,"이대로 귀환할까요?","힘을 받으면 지구가 위험해질 수 있습니다." if key=="accept" else "힘을 받지 않고 직접 방향을 잡습니다.")
+			elif s.phase == "late" and key == "s61":
+				sync_step = 0
+				retry_sync = false
+				switch("sync")
 			elif s.phase == "late" and key == "s37":
 				scan_t = -0.71
 				switch("scan")
@@ -313,7 +386,13 @@ func play_view():
 	floor_shape(c)
 	if c.mode == "RUN": ground(c)
 	elif c.mode == "FLAPPY": flight(c,model)
-	else: combat(c)
+	else:
+		combat(c)
+		if c.phase=="shot" and "video" in model.s.flags:
+			var eta = maxf(0.0,0.62+(1510.0-c.X)/486.0-c.time)
+			draw_dashed_line(Vector2(100,515),Vector2(1460,515),MINT,4,14)
+			text(132,547,"선장 영상    /    이 선 아래에서 대기",25,MINT)
+			text(113,210,"첫 탄 도달    %.1f초" % eta if eta>0 else "지금 상승",32,GOLD,670,true)
 	top_bar(false)
 	box(0,112,1920,56,Color("081529db"))
 	text(93,121,STAGES[c.mode]+"    /    "+model.source().title,26,MINT,-1,true)
@@ -330,11 +409,25 @@ func play_view():
 		text(511,333,STAGES[c.mode]+"    /    "+model.data.signals[model.s.port].location,25,MINT,-1,true)
 		text(511,398,model.source().title,44,ICE,-1,true)
 		var tip = c.tip
-		if c.phase == "shot" and "video" in model.s.flags: tip = "선장의 영상과 일치한다. 첫 탄은 상단이다. 지나간 뒤 올라가며 발사하세요."
+		if c.phase=="second" and "voice" in model.s.flags: tip = "후미에서 위로 꺾으라는 구령이 들리면 상승하세요."
+		elif c.phase=="copy": tip = "전송 고리에 기체를 맞추세요. 통과하면 상대의 접속이 끊깁니다."
+		elif c.phase=="cart": tip = "먼지 사이의 원을 통과해 수레길을 확인하세요."
+		elif c.phase=="unlock": tip = "누르면 상승하며 발사합니다. 두 번 맞히고 붉은 조준선은 피하세요."
+		if c.phase == "shot" and "video" in model.s.flags:
+			tip = "선장 영상과 일치합니다. 첫 탄이 지나갈 때까지 아래에 머무세요. 그 뒤 누르면 상승하며 발사합니다."
 		elif c.phase == "first": tip = "아래 표지부터 통과하세요. 짧게 눌러 기체를 띄우고 놓아서 낮춥니다. 경계에 닿지 마세요."
 		elif c.phase == "fire" and "hit" in model.s.flags: tip = "첫 탄에 맞았습니다. 내구 1로 포대에 반격합니다. "+tip
 		para(511,484,tip,28,894,DIM)
-		row(510,647,893,90,"@launch","비행 시작" if c.mode != "RUN" else "달리기 시작","Space 또는 클릭으로 조작","",27)
+		row(510,661,893,90,"@launch",{"RUN":"달리기 시작","FLAPPY":"비행 시작","SHOOTING":"교전 시작"}[c.mode],"Space 또는 클릭으로 조작","",27)
+		if c.phase=="shot" and "video" in model.s.flags:
+			line(508,622,790,622,RED,3)
+			glow(Vector2(771,622),4,GOLD)
+			text(817,596,"상단 포격    /    약 2.9초 후 통과",24,GOLD)
+		if "waive" in model.s.flags and c.phase in ["shot","mine","cart"]:
+			var advice = {"mine":"발판이 셋입니다. 마지막까지 뛰세요.","cart":"먼지 아래로 원이 보이면 높이를 맞추세요.","shot":"조준선에서 멀어진 뒤 반격하세요."}
+			text(510,603,"수송선 선장    “"+advice[c.phase]+"”",23,GOLD)
+		if c.phase=="first" and "voice" in model.s.flags:
+			text(510,593,"후미   “먼저 아래로요. 위로 꺾을 땐 제가 부를게요.”",25,GOLD)
 
 func _draw():
 	regions.clear()
@@ -350,6 +443,9 @@ func _draw():
 				if journal_link == journal_targets.size(): draw_rect(pair[0].grow(3),MINT,false,3)
 				journal_targets.append(pair[1])
 		return
+	if layer == "sync":
+		sync_view()
+		return
 	if layer == "scan":
 		field()
 		headline("송신탑    /    간격 측정","파형이 겹치는 순간","흰 점이 가운데 밝은 띠 안에 있을 때 한 번 누르세요.")
@@ -361,6 +457,7 @@ func _draw():
 	if layer == "confirm" or layer == "error" or layer == "pause":
 		if before_layer == "home" and layer=="confirm": home()
 		elif course: play_view()
+		elif before_layer=="sync": sync_view()
 		else: normal()
 		regions.clear()
 		items.clear()

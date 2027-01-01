@@ -1,0 +1,1529 @@
+{
+	"content": "route8.1",
+	"schema": 11,
+	"traitIndex": [
+		"이타성",
+		"자기 보존",
+		"냉혹함",
+		"자주성",
+		"탐구심"
+	],
+	"pairs": [
+		[
+			"26",
+			"30"
+		],
+		[
+			"05",
+			"03"
+		],
+		[
+			"17",
+			"19"
+		],
+		[
+			"21",
+			"11"
+		],
+		[
+			"31",
+			"32"
+		],
+		[
+			"09",
+			"20"
+		],
+		[
+			"07",
+			"18"
+		],
+		[
+			"16",
+			"04"
+		]
+	],
+	"signals": {
+		"11": {
+			"id": "2막-S11",
+			"location": "격리 위성",
+			"name": "격리 위성을 두드리는 소리",
+			"hint": "두꺼운 격리문 너머로 여러 신호가 겹친다.",
+			"mode": "자동 이동  ·  교전 또는 비행",
+			"entry": "11"
+		},
+		"16": {
+			"id": "2막-S16",
+			"location": "수신기",
+			"name": "한 글자가 깜빡이는 수신기",
+			"hint": "포대 너머로 긴 문장이 보인다. 끝의 한 글자가 어둡다.",
+			"mode": "교전  ·  포대 돌파",
+			"entry": "shot"
+		},
+		"17": {
+			"id": "2막-S17",
+			"location": "냉각 결정",
+			"name": "끝나지 않는 여름의 밭",
+			"hint": "바구니 옆에 두 무더기의 냉각 결정이 놓여 있다.",
+			"mode": "자동 이동  ·  선택 탐험",
+			"entry": "17"
+		},
+		"18": {
+			"id": "2막-S18",
+			"location": "중계기",
+			"name": "답이 너무 빠른 중계기",
+			"hint": "말을 멈춰도 비슷한 간격으로 답이 온다.",
+			"mode": "자동 이동  ·  관찰",
+			"entry": "18"
+		},
+		"19": {
+			"id": "2막-S19",
+			"location": "순찰로",
+			"name": "코어를 지키는 경비",
+			"hint": "한 기계가 같은 모퉁이를 돌고 있다.",
+			"mode": "자동 이동  ·  판단",
+			"entry": "19"
+		},
+		"20": {
+			"id": "2막-S20",
+			"location": "충전대",
+			"name": "충전선을 나눠 쓰는 정비공",
+			"hint": "두 충전대가 번갈아 깜빡인다.",
+			"mode": "자동 이동  ·  대화",
+			"entry": "20"
+		},
+		"21": {
+			"id": "2막-S21",
+			"location": "표류선",
+			"name": "조향을 잃은 표류선",
+			"hint": "앞쪽 수로에 두 척이 나란히 지나갈 폭이 보인다.",
+			"mode": "자동 이동  ·  구조 요청",
+			"entry": "21"
+		},
+		"26": {
+			"id": "2막-S26",
+			"location": "연산기",
+			"name": "같은 순간 멈추는 주민들",
+			"hint": "연산기 앞에서 멈춘 손. 대피 기록이 남아 있다.",
+			"mode": "자동 이동  ·  조사와 대화",
+			"entry": "26"
+		},
+		"30": {
+			"id": "2막-S30",
+			"location": "장인의 날개",
+			"name": "나사를 내미는 장인",
+			"hint": "손바닥 위의 작은 물건이 빛난다.",
+			"mode": "자동 이동  ·  관찰",
+			"entry": "30"
+		},
+		"31": {
+			"id": "2막-S31",
+			"location": "구형 로봇",
+			"name": "낡은 드론의 호출",
+			"hint": "좁은 수로 너머에서 희미한 호출이 반복된다.",
+			"mode": "회피 비행  ·  도착 후 관찰",
+			"entry": "+31"
+		},
+		"32": {
+			"id": "2막-S32",
+			"location": "정거장",
+			"name": "도착과 출발이 겹친 정거장",
+			"hint": "한 척이 들어갈 길만 열려 있다.",
+			"mode": "자동 이동  ·  관찰",
+			"entry": "32"
+		},
+		"33": {
+			"id": "2막-S33",
+			"location": "묘비",
+			"name": "등을 맞댄 두 묘비",
+			"hint": "돌에 난 글씨가 서로를 향한다.",
+			"mode": "자동 이동  ·  관찰",
+			"entry": "33"
+		},
+		"05": {
+			"id": "2막-S05",
+			"location": "은빛 바다",
+			"name": "썰물에 홀로 남은 방울",
+			"hint": "얕은 물에서 작은 신호가 떨린다. 가까이 가면 번역기가 반응한다.",
+			"mode": "자동 이동  ·  구조 방법 선택",
+			"entry": "05"
+		},
+		"03": {
+			"id": "2막-S03",
+			"location": "승강기",
+			"name": "세 번 짧고 한 번 긴 전력 신호",
+			"hint": "승강기 너머에서 전선 하나가 당겨진다.",
+			"mode": "자동 이동  ·  지표 이동 선택",
+			"entry": "03"
+		},
+		"09": {
+			"id": "2막-S09",
+			"location": "진압 드론",
+			"name": "조립대 앞의 조준선",
+			"hint": "드론의 조준선이 출구와 대열로 갈린다.",
+			"mode": "자동 이동  ·  현장 판단",
+			"entry": "09"
+		},
+		"07": {
+			"id": "2막-S07",
+			"location": "수송선",
+			"name": "모래 속에서 들어 올린 고리",
+			"hint": "모래바람이 점점 거세진다. 승무원이 지붕 위에서 손을 흔든다.",
+			"mode": "자동 이동  ·  견인 또는 이탈",
+			"entry": "07"
+		},
+		"04": {
+			"id": "2막-S04",
+			"location": "갱도",
+			"name": "곡괭이가 박힌 갱도",
+			"hint": "갱도 바닥이 무너지고 있다.",
+			"mode": "자동 이동  ·  지표 또는 비행",
+			"entry": "04"
+		}
+	},
+	"nodes": {
+		"11": {
+			"id": "11",
+			"title": "끝나지 않는 형기",
+			"body": "격리문 너머에서 두드리는 소리가 들린다.",
+			"mode": "",
+			"actions": [
+				{
+					"key": "fire",
+					"text": "잠금을 쏜다",
+					"next": "unlock",
+					"fact": "잠금을 겨눴다.",
+					"trait": 0,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				},
+				{
+					"key": "copy",
+					"text": "문을 닫고 자료를 뺏는다",
+					"next": "copy",
+					"fact": "자료를 노렸다.",
+					"trait": 2,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				}
+			]
+		},
+		"16": {
+			"id": "16",
+			"title": "마침표 뒤에 켜진 글자",
+			"body": "긴 문장의 끝에 표시등이 한 번 더 켜진다. 신호가 끊긴 자리에는 일정한 간격이 있다.",
+			"mode": "",
+			"actions": [
+				{
+					"key": "read",
+					"text": "글자와 수신 간격을 적는다",
+					"next": "@record",
+					"fact": "한 글자와 수신 간격을 적었다.",
+					"trait": null,
+					"rep": 0,
+					"flags": [
+						"glyph"
+					],
+					"help": ""
+				}
+			]
+		},
+		"17": {
+			"id": "17",
+			"title": "바구니가 내려오지 않는다",
+			"body": "그늘이 한 뼘 남았다. 냉각 결정을 두 무더기씩 나르는 기계가 작업대 앞에 서 있다.",
+			"mode": "",
+			"actions": [
+				{
+					"key": "rest",
+					"text": "오늘은 쉬라고 권한다",
+					"next": "explore",
+					"fact": "쉬라고 권하자 기계가 바구니를 내려놓았다.",
+					"trait": 3,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				},
+				{
+					"key": "gift",
+					"text": "결정을 곁에 놓는다",
+					"next": "explore",
+					"fact": "결정 하나를 내게 돌려줬다.",
+					"trait": 0,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				}
+			]
+		},
+		"18": {
+			"id": "18",
+			"title": "반 박자도 늦지 않은 답",
+			"body": "중계기가 짧게 답한다.",
+			"mode": "",
+			"actions": [
+				{
+					"key": "hear",
+					"text": "말을 멈추고 한 주기를 듣는다",
+					"next": "done",
+					"fact": "빈 중계기에 녹음기만 남았다.",
+					"trait": null,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				}
+			]
+		},
+		"19": {
+			"id": "19",
+			"title": "끝내 달라는 순찰",
+			"body": "경비가 모퉁이에서 돌아선다.",
+			"mode": "",
+			"actions": [
+				{
+					"key": "stop",
+					"text": "뜻을 확인하고 정지한다",
+					"next": "done",
+					"fact": "스스로 등을 보이고 발을 멈췄다.",
+					"trait": 0,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				},
+				{
+					"key": "free",
+					"text": "직접 정하도록 한다",
+					"next": "done",
+					"fact": "다음 모퉁이에서 처음 쉬었다.",
+					"trait": 3,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				}
+			]
+		},
+		"20": {
+			"id": "20",
+			"title": "두 개의 충전대",
+			"body": "두 표시등이 깜빡인다.",
+			"mode": "",
+			"actions": [
+				{
+					"key": "plug",
+					"text": "내 선도 연결한다",
+					"next": "done",
+					"fact": "두 대의 표시등이 안정됐다.",
+					"trait": 0,
+					"rep": 1,
+					"flags": [
+						"protect"
+					],
+					"help": ""
+				},
+				{
+					"key": "read",
+					"text": "정전 순서를 읽는다",
+					"next": "done",
+					"fact": "옆자리부터 끊긴 이유를 알았다.",
+					"trait": 4,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				},
+				{
+					"key": "report",
+					"text": "도난부터 신고한다",
+					"next": "done",
+					"fact": "단자가 잠겨 드론이 꺼졌다.",
+					"trait": 2,
+					"rep": -1,
+					"flags": [],
+					"help": ""
+				}
+			]
+		},
+		"21": {
+			"id": "21",
+			"title": "어느 쪽에 줄을 걸까?",
+			"body": "표류선이 방향을 잡지 못하고 있다. 정거장에는 한 척만 들어갈 수 있다. 두 척이 함께 가려면 다음 수로로 향해야 한다.",
+			"mode": "",
+			"actions": [
+				{
+					"key": "prepare",
+					"text": "견인 방법을 정한다",
+					"next": "rig",
+					"fact": "",
+					"trait": null,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				},
+				{
+					"key": "relay",
+					"text": "위치만 중계한다",
+					"next": "done",
+					"fact": "위치를 보냈다. 수신 확인만 받았다.",
+					"trait": null,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				},
+				{
+					"key": "steal",
+					"text": "유도기를 빼앗는다",
+					"next": "done",
+					"fact": "유도기를 빼앗았다. 송신이 끊겼다.",
+					"trait": 2,
+					"rep": -1,
+					"flags": [
+						"theft",
+						"harm"
+					],
+					"help": "정거장 길을 포기하고 지름길로 향한다"
+				},
+				{
+					"key": "ignore",
+					"text": "응답하지 않는다",
+					"next": "done",
+					"fact": "교신을 닫았다.",
+					"trait": null,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				}
+			]
+		},
+		"26": {
+			"id": "26",
+			"title": "먼저 손을 드는 사람",
+			"body": "모퉁이에서 모두가 멈췄다. 주민의 손이 반쯤 올라간 채 중앙 신호를 기다린다.",
+			"mode": "",
+			"actions": [
+				{
+					"key": "read",
+					"text": "첫 대피 기록을 읽는다",
+					"next": "done",
+					"fact": "기록을 펼쳤다. 그날 모두 순서대로 빠져나와 살았다.",
+					"trait": 4,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				},
+				{
+					"key": "hello",
+					"text": "이번에는 직접 정하도록 권한다",
+					"next": "done",
+					"fact": "중앙 신호보다 그 손이 먼저 움직였다.",
+					"trait": 3,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				}
+			]
+		},
+		"30": {
+			"id": "30",
+			"title": "먼지보다 작은 나사",
+			"body": "장인이 손바닥을 편다.",
+			"mode": "",
+			"actions": [
+				{
+					"key": "look",
+					"text": "손바닥과 날개를 본다",
+					"next": "done",
+					"fact": "같은 나사 머리가 수천 번 반짝였다.",
+					"trait": null,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				}
+			]
+		},
+		"31": {
+			"id": "31",
+			"title": "마지막 배터리",
+			"body": "구형 로봇이 드론의 빈칸에 자기 배터리를 밀어 넣는다.",
+			"mode": "",
+			"actions": [
+				{
+					"key": "look",
+					"text": "드론의 표시등을 살핀다",
+					"next": "done",
+					"fact": "구형 로봇이 배터리를 건넸다. 코어 번호 옆에 로봇 이름이 떴다.",
+					"trait": null,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				}
+			]
+		},
+		"32": {
+			"id": "32",
+			"title": "백 년 늦은 도착",
+			"body": "한 장의 표에 같은 편명이 있다.",
+			"mode": "",
+			"actions": [
+				{
+					"key": "look",
+					"text": "양면을 대조한다",
+					"next": "done",
+					"fact": "같은 편명 사이에 백 년이 비었다.",
+					"trait": null,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				}
+			]
+		},
+		"33": {
+			"id": "33",
+			"title": "서로의 묘비",
+			"body": "서로 등을 맞댄 두 돌이다.",
+			"mode": "",
+			"actions": [
+				{
+					"key": "read",
+					"text": "글씨 방향을 따라 읽는다",
+					"next": "done",
+					"fact": "서로의 등에 상대의 이름을 새겼다.",
+					"trait": null,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				}
+			]
+		},
+		"05": {
+			"id": "05",
+			"title": "파도까지 닿을 수 있을까?",
+			"body": "은빛 물결이 멀어진다. 손을 가까이 대자 번역기 눈금이 둘로 갈라진다. 먼 수문 쪽에서는 눈금이 사라진다.",
+			"mode": "",
+			"actions": [
+				{
+					"key": "carry",
+					"text": "품에 안고 달린다",
+					"next": "sea",
+					"fact": "방울을 안고 파도를 향해 달렸다.",
+					"trait": 0,
+					"rep": 0,
+					"flags": [],
+					"help": "지표 이동  ·  놓칠 위험이 있다"
+				},
+				{
+					"key": "gate",
+					"text": "수문을 연다",
+					"next": "water",
+					"fact": "먼 쪽 물길로 방향을 돌렸다.",
+					"trait": 0,
+					"rep": 0,
+					"flags": [],
+					"help": "멀리서 두 물결이 합쳐지는지 본다"
+				},
+				{
+					"key": "back",
+					"text": "물러난다",
+					"next": "done",
+					"fact": "바위까지 파도가 덮쳤다. 방울은 보이지 않았다.",
+					"trait": 1,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				}
+			]
+		},
+		"water": {
+			"id": "water",
+			"title": "긴 물길의 끝",
+			"body": "수문이 열린다. 저 멀리 두 물결이 하나로 합쳐진다.",
+			"mode": "",
+			"actions": [
+				{
+					"key": "meet",
+					"text": "합류를 확인한다",
+					"next": "done",
+					"fact": "멀리서 두 물결이 합쳐졌다. 목소리는 들리지 않았다.",
+					"trait": null,
+					"rep": 0,
+					"flags": [
+						"protect",
+						"water"
+					],
+					"help": ""
+				}
+			]
+		},
+		"sea": {
+			"id": "sea",
+			"title": "파도의 끝까지",
+			"body": "낮은 바위 두 개를 넘고 물결에 닿는다.",
+			"mode": "RUN",
+			"actions": [
+				{
+					"key": "safe",
+					"text": "파도에 도착",
+					"next": "voice",
+					"fact": "방울과 파도가 눈앞에서 만났다.",
+					"trait": null,
+					"rep": 1,
+					"flags": [
+						"protect",
+						"direct"
+					],
+					"help": ""
+				},
+				{
+					"key": "miss",
+					"text": "파도에 밀림",
+					"next": "done",
+					"fact": "파도에 밀려 놓쳤다. 빈손에 무게가 남았다.",
+					"trait": null,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				}
+			]
+		},
+		"voice": {
+			"id": "voice",
+			"title": "두 목소리가 돌아왔다",
+			"body": "손바닥에서 한 번, 파도에서 한 번. 두 목소리가 번역기에 나란히 닿았다.",
+			"mode": "",
+			"actions": [
+				{
+					"key": "story",
+					"text": "어떻게 헤어졌는지 묻는다",
+					"next": "done",
+					"fact": "바람이 방향을 바꾼 날 헤어졌다는 이야기를 들었다.",
+					"trait": 4,
+					"rep": 0,
+					"flags": [
+						"story"
+					],
+					"help": ""
+				},
+				{
+					"key": "ask",
+					"text": "인사를 녹음해도 될지 묻는다",
+					"next": "consent",
+					"fact": "인사를 녹음해도 될지 물었다.",
+					"trait": null,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				},
+				{
+					"key": "greet",
+					"text": "인사만 돌려준다",
+					"next": "done",
+					"fact": "손을 펴서 인사를 돌려줬다.",
+					"trait": null,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				}
+			]
+		},
+		"consent": {
+			"id": "consent",
+			"title": "두 물결의 대답",
+			"body": "두 목소리가 녹음 요청에 답한다.",
+			"mode": "REPLY",
+			"actions": [
+				{
+					"key": "yes",
+					"text": "허락한 인사를 담는다",
+					"next": "done",
+					"fact": "둘의 허락을 받아 인사를 녹음했다.",
+					"trait": null,
+					"rep": 0,
+					"flags": [
+						"record"
+					],
+					"help": ""
+				},
+				{
+					"key": "no",
+					"text": "거절을 받아들인다",
+					"next": "done",
+					"fact": "한쪽이 고개를 저었다. 녹음하지 않았다.",
+					"trait": null,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				}
+			]
+		},
+		"explore": {
+			"id": "explore",
+			"title": "그늘에 남은 둘째 몫",
+			"body": "둑길이 두 갈래로 갈린다. 건너편의 손잡이가 반짝인다. 작업대 쪽에서 번역기가 짧은 말을 잡았다.",
+			"mode": "",
+			"actions": [
+				{
+					"key": "bench",
+					"text": "작업대의 목소리를 따라간다",
+					"next": "bench",
+					"fact": "작업대를 향해 뛰었다.",
+					"trait": null,
+					"rep": 0,
+					"flags": [],
+					"help": "번역기  ·  한 곳만 조사"
+				},
+				{
+					"key": "handle",
+					"text": "둔덕의 손잡이를 살핀다",
+					"next": "handle",
+					"fact": "둔덕으로 향했다.",
+					"trait": null,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				},
+				{
+					"key": "leave",
+					"text": "그대로 떠난다",
+					"next": "done",
+					"fact": "더 살피지 않고 떠났다.",
+					"trait": null,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				}
+			]
+		},
+		"bench": {
+			"id": "bench",
+			"title": "밭의 둑을 넘어",
+			"body": "작업대에 닿아 목소리를 확인한다.",
+			"mode": "RUN",
+			"actions": [
+				{
+					"key": "ok",
+					"text": "목표 도착",
+					"next": "done",
+					"fact": "작업대에서 “둘째 몫은 그늘에 둬”라는 말을 들었다.",
+					"trait": null,
+					"rep": 0,
+					"flags": [
+						"bench"
+					],
+					"help": ""
+				},
+				{
+					"key": "slip",
+					"text": "둑에서 미끄러짐",
+					"next": "done",
+					"fact": "둑에서 미끄러져 흔적을 확인하지 못했다.",
+					"trait": null,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				}
+			]
+		},
+		"handle": {
+			"id": "handle",
+			"title": "밭의 둑을 넘어",
+			"body": "둔덕까지 가서 금속 손잡이를 살핀다.",
+			"mode": "RUN",
+			"actions": [
+				{
+					"key": "ok",
+					"text": "목표 도착",
+					"next": "done",
+					"fact": "손잡이와 바구니의 홈이 겹쳤다.",
+					"trait": null,
+					"rep": 0,
+					"flags": [
+						"handle"
+					],
+					"help": ""
+				},
+				{
+					"key": "slip",
+					"text": "둑에서 미끄러짐",
+					"next": "done",
+					"fact": "둑에서 미끄러져 흔적을 확인하지 못했다.",
+					"trait": null,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				}
+			]
+		},
+		"rig": {
+			"id": "rig",
+			"title": "뒤 배가 돌 때를 알려 준다면",
+			"body": "줄을 걸면 다음 길은 수로로 정해진다. 한 척만 들어가는 정거장으로는 갈 수 없다.",
+			"mode": "",
+			"actions": [
+				{
+					"key": "voice",
+					"text": "뒤 배에 구령을 부탁한다",
+					"next": "done",
+					"fact": "줄을 걸었다. 뒤 배가 구령을 맡았다. 정거장 길은 닫혔다.",
+					"trait": 0,
+					"rep": 0,
+					"flags": [
+						"tow",
+						"voice"
+					],
+					"help": "번역기  ·  미리 울리는 안내음을 대신한다"
+				},
+				{
+					"key": "beep",
+					"text": "표지 안내음에 맞춰 견인한다",
+					"next": "done",
+					"fact": "표지 안내음에 맞춰 줄을 걸었다. 정거장 길은 닫혔다.",
+					"trait": 0,
+					"rep": 0,
+					"flags": [
+						"tow"
+					],
+					"help": ""
+				},
+				{
+					"key": "cancel",
+					"text": "연결 전에 돌아간다",
+					"next": "21",
+					"fact": "",
+					"trait": null,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				}
+			]
+		},
+		"first": {
+			"id": "first",
+			"title": "낮은 표지",
+			"body": "기체를 낮춰 첫 표지의 안쪽으로 들어간다.",
+			"mode": "FLAPPY",
+			"actions": [
+				{
+					"key": "hit",
+					"text": "첫 표지 통과",
+					"next": "second",
+					"fact": "아래 표지를 지났다.",
+					"trait": null,
+					"rep": 0,
+					"flags": [
+						"post1"
+					],
+					"help": ""
+				},
+				{
+					"key": "miss",
+					"text": "첫 표지 이탈",
+					"next": "second",
+					"fact": "아래 표지를 놓쳤다.",
+					"trait": null,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				}
+			]
+		},
+		"second": {
+			"id": "second",
+			"title": "위쪽으로 돌아 나간다",
+			"body": "두 번째 표지까지 오른다. 뒤 배와의 간격을 유지한다.",
+			"mode": "FLAPPY",
+			"actions": [
+				{
+					"key": "hit",
+					"text": "둘째 표지 통과",
+					"next": "@exit",
+					"fact": "위 표지를 지났다.",
+					"trait": null,
+					"rep": 0,
+					"flags": [
+						"post2"
+					],
+					"help": ""
+				},
+				{
+					"key": "miss",
+					"text": "둘째 표지 이탈",
+					"next": "@exit",
+					"fact": "위 표지를 놓쳤다.",
+					"trait": null,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				}
+			]
+		},
+		"ring": {
+			"id": "ring",
+			"title": "출구 안쪽의 고리",
+			"body": "줄이 늘어졌다. 안쪽 고리를 통과할 수 있는 기회가 한 번 남았다.",
+			"mode": "FLAPPY",
+			"actions": [
+				{
+					"key": "recover",
+					"text": "안쪽 고리 통과",
+					"next": "handoff",
+					"fact": "복귀 고리를 잡아 줄을 당겼다.",
+					"trait": null,
+					"rep": 0,
+					"flags": [
+						"ring"
+					],
+					"help": ""
+				},
+				{
+					"key": "lose",
+					"text": "고리 놓침",
+					"next": "loose",
+					"fact": "",
+					"trait": null,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				},
+				{
+					"key": "out",
+					"text": "바깥길로 이탈",
+					"next": "loose",
+					"fact": "",
+					"trait": null,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				}
+			]
+		},
+		"handoff": {
+			"id": "handoff",
+			"title": "두 척의 불빛이 겹쳤다",
+			"body": "좁은 수로를 빠져나온 뒤 배가 인계선에 붙는다. 인계소가 응답했다.",
+			"mode": "",
+			"actions": [
+				{
+					"key": "ack",
+					"text": "인계 확인을 받는다",
+					"next": "31",
+					"fact": "표류선을 인계했다.",
+					"trait": null,
+					"rep": 1,
+					"flags": [
+						"handed",
+						"protect21"
+					],
+					"help": ""
+				}
+			]
+		},
+		"loose": {
+			"id": "loose",
+			"title": "줄이 풀렸다",
+			"body": "출구를 지난 불빛은 하나뿐이다.",
+			"mode": "",
+			"actions": [
+				{
+					"key": "solo",
+					"text": "구형 로봇을 향한다",
+					"next": "31",
+					"fact": "줄이 풀려 내 배만 건넜다.",
+					"trait": null,
+					"rep": 0,
+					"flags": [
+						"lostLine"
+					],
+					"help": ""
+				}
+			]
+		},
+		"solo": {
+			"id": "solo",
+			"title": "한 척의 비행",
+			"body": "수로의 장애물을 피해 드론의 호출로 향한다.",
+			"mode": "FLAPPY",
+			"actions": [
+				{
+					"key": "safe",
+					"text": "통과",
+					"next": "31",
+					"fact": "혼자 수로를 통과했다.",
+					"trait": null,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				},
+				{
+					"key": "side",
+					"text": "바깥길로 통과",
+					"next": "31",
+					"fact": "표지를 비켜 바깥으로 빠졌다.",
+					"trait": null,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				}
+			]
+		},
+		"09": {
+			"id": "09",
+			"title": "닫히는 출구와 맞잡은 손",
+			"body": "드론 하나가 대열을 노린다. 다른 한 대는 출구를 닫으려 한다. 한쪽만 겨눌 수 있다.",
+			"mode": "",
+			"actions": [
+				{
+					"key": "line",
+					"text": "대열을 지킨다",
+					"next": "done",
+					"fact": "출구는 닫혔다. 대열은 끝까지 손을 놓지 않았다.",
+					"trait": 3,
+					"rep": 0,
+					"flags": [
+						"protect",
+						"line"
+					],
+					"help": "대열을 겨눈 드론을 멈춘다"
+				},
+				{
+					"key": "exit",
+					"text": "퇴로를 연다",
+					"next": "done",
+					"fact": "마지막 기계까지 건넜다. 작업대가 다시 돌았다.",
+					"trait": 0,
+					"rep": 0,
+					"flags": [
+						"protect",
+						"exit"
+					],
+					"help": "출구 쪽 드론을 멈춘다"
+				},
+				{
+					"key": "flee",
+					"text": "외곽으로 달린다",
+					"next": "flee",
+					"fact": "바깥 수로로 달렸다.",
+					"trait": 1,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				}
+			]
+		},
+		"flee": {
+			"id": "flee",
+			"title": "외곽 수로",
+			"body": "닫히기 전에 바깥 수로를 넘는다.",
+			"mode": "RUN",
+			"actions": [
+				{
+					"key": "go",
+					"text": "이탈",
+					"next": "done",
+					"fact": "혼자 빠져나왔다.",
+					"trait": null,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				},
+				{
+					"key": "fall",
+					"text": "봉쇄",
+					"next": "done",
+					"fact": "막힌 길에서 돌아섰다.",
+					"trait": null,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				}
+			]
+		},
+		"07": {
+			"id": "07",
+			"title": "모래에 잠기는 수송선",
+			"body": "승무원이 지붕 위에서 두 손으로 견인 고리를 높이 들었다. 바람이 금세 모래를 밀어 올린다.",
+			"mode": "",
+			"actions": [
+				{
+					"key": "save",
+					"text": "고도에 맞춰 줄을 건다",
+					"next": "hook",
+					"fact": "견인 고리를 향해 내려갔다.",
+					"trait": 0,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				},
+				{
+					"key": "sand",
+					"text": "가장자리로 달린다",
+					"next": "sand",
+					"fact": "모래 언덕으로 뛰었다.",
+					"trait": 1,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				}
+			]
+		},
+		"hook": {
+			"id": "hook",
+			"title": "견인 고리",
+			"body": "돌풍이 멎을 때 고리 높이에 맞춰 기체를 낮춘다.",
+			"mode": "FLAPPY",
+			"actions": [
+				{
+					"key": "hook",
+					"text": "고리 연결",
+					"next": "pay",
+					"fact": "수송선을 끌어냈다.",
+					"trait": null,
+					"rep": 1,
+					"flags": [
+						"receipt",
+						"protect"
+					],
+					"help": ""
+				},
+				{
+					"key": "miss",
+					"text": "고리 놓침",
+					"next": "done",
+					"fact": "고리를 놓쳤다. 배에 닿지 못했다.",
+					"trait": null,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				}
+			]
+		},
+		"sand": {
+			"id": "sand",
+			"title": "무너지는 모래 언덕",
+			"body": "바위까지 달린다.",
+			"mode": "RUN",
+			"actions": [
+				{
+					"key": "run",
+					"text": "이탈",
+					"next": "done",
+					"fact": "승무원의 손이 모래 뒤로 사라졌다.",
+					"trait": null,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				},
+				{
+					"key": "miss",
+					"text": "후퇴",
+					"next": "done",
+					"fact": "단단한 바위까지 되돌아갔다.",
+					"trait": null,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				}
+			]
+		},
+		"pay": {
+			"id": "pay",
+			"title": "수리함의 마지막 펌프",
+			"body": "“여분 칸은 비었습니다. 우리가 지나온 포대 기록은 있어요. 비상 펌프는 이게 마지막입니다.”",
+			"mode": "",
+			"actions": [
+				{
+					"key": "spare",
+					"text": "여분이 있는지 묻는다",
+					"next": "video",
+					"fact": "여분을 물었다. 물자는 받지 않았다.",
+					"trait": null,
+					"rep": 0,
+					"flags": [],
+					"help": "다음 수신기 항로와 일치하는 영상"
+				},
+				{
+					"key": "waive",
+					"text": "대가를 사양한다",
+					"next": "done",
+					"fact": "대가를 받지 않았다. 선장이 먼저 손을 흔들었다.",
+					"trait": null,
+					"rep": 1,
+					"flags": [
+						"waive"
+					],
+					"help": ""
+				},
+				{
+					"key": "pump",
+					"text": "마지막 펌프를 요구한다",
+					"next": "done",
+					"fact": "04시 08분. 마지막 펌프를 요구했지만 거절당했다. 펌프는 수송선에 남았다.",
+					"trait": 2,
+					"rep": -1,
+					"flags": [
+						"claim"
+					],
+					"help": ""
+				}
+			]
+		},
+		"video": {
+			"id": "video",
+			"title": "선장이 보낸 첫 사격 기록",
+			"body": "왼쪽 포대가 먼저 쏜다. 첫 탄은 상단을 가로지른다. 이 배가 지나온 길과 수신기 신호의 방향이 일치한다.",
+			"mode": "",
+			"actions": [
+				{
+					"key": "watch",
+					"text": "첫 사격을 확인한다",
+					"next": "done",
+					"fact": "선장의 영상에서 상단을 지나는 첫 탄을 봤다.",
+					"trait": null,
+					"rep": 0,
+					"flags": [
+						"video"
+					],
+					"help": ""
+				}
+			]
+		},
+		"settle": {
+			"id": "settle",
+			"title": "출발 전 한 번의 교신",
+			"body": "“다음 모래바람 때 저 펌프가 꼭 필요해요.” 이미 거절당한 요구가 남아 있다.",
+			"mode": "",
+			"actions": [
+				{
+					"key": "keep",
+					"text": "청구를 유지하고 근거를 묻는다",
+					"next": "route",
+					"fact": "청구를 유지했다.",
+					"trait": null,
+					"rep": 0,
+					"flags": [
+						"keep"
+					],
+					"help": "다음 방문이 끝나면 가동 기록만 받는다"
+				},
+				{
+					"key": "cancel",
+					"text": "청구를 거둔다",
+					"next": "route",
+					"fact": "청구 철회를 확인했다.",
+					"trait": null,
+					"rep": 1,
+					"flags": [
+						"retract"
+					],
+					"help": ""
+				}
+			]
+		},
+		"shot": {
+			"id": "shot",
+			"title": "첫 포격을 벗어난다",
+			"body": "첫 탄이 상단을 가로지른다. 포격이 지나간 뒤 위로 올라가며 쏜다.",
+			"mode": "SHOOTING",
+			"actions": [
+				{
+					"key": "clear",
+					"text": "사선 아래로 회피",
+					"next": "fire",
+					"fact": "첫 탄을 피했다.",
+					"trait": null,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				},
+				{
+					"key": "hit",
+					"text": "첫 탄에 피격",
+					"next": "fire",
+					"fact": "첫 탄에 맞았다.",
+					"trait": null,
+					"rep": 0,
+					"flags": [
+						"hit"
+					],
+					"help": ""
+				}
+			]
+		},
+		"fire": {
+			"id": "fire",
+			"title": "포대 아래에서 발사",
+			"body": "기체를 올리면서 발사한다.",
+			"mode": "SHOOTING",
+			"actions": [
+				{
+					"key": "pass",
+					"text": "돌파 성공",
+					"next": "16",
+					"fact": "포대를 돌파했다.",
+					"trait": null,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				}
+			]
+		},
+		"listen": {
+			"id": "listen",
+			"title": "선실에 남은 두 목소리",
+			"body": "은빛 바다에서 직접 녹음한 인사다. 수신기가 보내온 신호와 다른 파일이다.",
+			"mode": "",
+			"actions": [
+				{
+					"key": "listen",
+					"text": "다시 듣는다",
+					"next": "done",
+					"fact": "선실에서 허락받은 인사를 다시 들었다.",
+					"trait": null,
+					"rep": 0,
+					"flags": [
+						"listen"
+					],
+					"help": ""
+				},
+				{
+					"key": "skip",
+					"text": "조용히 닫는다",
+					"next": "done",
+					"fact": "녹음을 재생하지 않았다.",
+					"trait": null,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				}
+			]
+		},
+		"03": {
+			"id": "03",
+			"title": "전선을 잡은 손",
+			"body": "전선을 따라가거나 바깥 승강기로 떠난다.",
+			"mode": "",
+			"actions": [
+				{
+					"key": "run",
+					"text": "전선을 따라간다",
+					"next": "wire",
+					"fact": "",
+					"trait": null,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				},
+				{
+					"key": "leave",
+					"text": "바깥 승강기로 떠난다",
+					"next": "done",
+					"fact": "안쪽의 요청을 해독하지 못했다.",
+					"trait": 1,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				}
+			]
+		},
+		"wire": {
+			"id": "wire",
+			"title": "당겨진 전선",
+			"body": "격벽이 내려오기 전에 안쪽으로 간다.",
+			"mode": "RUN",
+			"actions": [
+				{
+					"key": "reach",
+					"text": "도착",
+					"next": "power",
+					"fact": "끼인 손을 봤다.",
+					"trait": null,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				},
+				{
+					"key": "miss",
+					"text": "격벽 닫힘",
+					"next": "done",
+					"fact": "격벽 너머로 신호만 들었다.",
+					"trait": null,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				}
+			]
+		},
+		"power": {
+			"id": "power",
+			"title": "승강기 전원",
+			"body": "전원을 끊으면 승강기도 멎는다.",
+			"mode": "",
+			"actions": [
+				{
+					"key": "cut",
+					"text": "전원을 끊는다",
+					"next": "done",
+					"fact": "손이 풀리고 승강기가 멎었다.",
+					"trait": 0,
+					"rep": 1,
+					"flags": [
+						"protect"
+					],
+					"help": ""
+				},
+				{
+					"key": "keep",
+					"text": "유지한다",
+					"next": "done",
+					"fact": "승강기만 내려왔다.",
+					"trait": null,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				}
+			]
+		},
+		"unlock": {
+			"id": "unlock",
+			"title": "격리문의 잠금",
+			"body": "잠금을 끊는다.",
+			"mode": "SHOOTING",
+			"actions": [
+				{
+					"key": "open",
+					"text": "성공",
+					"next": "done",
+					"fact": "갇힌 신호들이 흩어졌다.",
+					"trait": null,
+					"rep": 1,
+					"flags": [
+						"protect"
+					],
+					"help": ""
+				},
+				{
+					"key": "fail",
+					"text": "실패",
+					"next": "done",
+					"fact": "두드리는 소리만 남았다.",
+					"trait": null,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				}
+			]
+		},
+		"copy": {
+			"id": "copy",
+			"title": "격리문 안쪽",
+			"body": "사본을 들고 빠져나간다.",
+			"mode": "FLAPPY",
+			"actions": [
+				{
+					"key": "take",
+					"text": "성공",
+					"next": "done",
+					"fact": "접속자가 차단됐다. 사본이 넘어왔다.",
+					"trait": null,
+					"rep": -1,
+					"flags": [
+						"harm"
+					],
+					"help": ""
+				},
+				{
+					"key": "fail",
+					"text": "실패",
+					"next": "done",
+					"fact": "사본 없이 튕겨 나왔다.",
+					"trait": null,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				}
+			]
+		},
+		"04": {
+			"id": "04",
+			"title": "곡괭이가 향한 곳",
+			"body": "발판과 아랫길 중 하나를 고른다.",
+			"mode": "",
+			"actions": [
+				{
+					"key": "run",
+					"text": "발판을 건넌다",
+					"next": "mine",
+					"fact": "발판을 향했다.",
+					"trait": 4,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				},
+				{
+					"key": "fly",
+					"text": "갱도 밑으로 돌아간다",
+					"next": "cart",
+					"fact": "아랫길로 향했다.",
+					"trait": 1,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				}
+			]
+		},
+		"mine": {
+			"id": "mine",
+			"title": "무너지는 발판",
+			"body": "낙석이 닿기 전에 건넌다.",
+			"mode": "RUN",
+			"actions": [
+				{
+					"key": "look",
+					"text": "도착",
+					"next": "done",
+					"fact": "안에서 바깥으로 판 홈을 봤다.",
+					"trait": null,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				},
+				{
+					"key": "fall",
+					"text": "후퇴",
+					"next": "done",
+					"fact": "낙석이 홈을 덮었다.",
+					"trait": null,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				}
+			]
+		},
+		"cart": {
+			"id": "cart",
+			"title": "빈 수레들",
+			"body": "아랫길의 먼지를 피한다.",
+			"mode": "FLAPPY",
+			"actions": [
+				{
+					"key": "look",
+					"text": "도착",
+					"next": "done",
+					"fact": "아랫길의 빈 수레를 봤다.",
+					"trait": null,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				},
+				{
+					"key": "fail",
+					"text": "후퇴",
+					"next": "done",
+					"fact": "먼지에 밀려 돌아왔다.",
+					"trait": null,
+					"rep": 0,
+					"flags": [],
+					"help": ""
+				}
+			]
+		}
+	}
+}

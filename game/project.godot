@@ -17,6 +17,10 @@ config/features=PackedStringArray("4.7", "GL Compatibility")
 run/main_scene.d_compare="res://modes/run/comparison/main.tscn"
 run/main_scene.workshop="res://editor/studio.tscn"
 
+[audio]
+
+general/text_to_speech=true
+
 [display]
 
 window/size/viewport_width=1920

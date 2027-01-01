@@ -1,0 +1,215 @@
+extends SceneTree
+## End-to-end route through real inputs and collision code. Test saves only.
+const Main = preload("res://campaign/main.gd")
+var page
+var ship
+var errors = 0
+var acting = false
+var snaps = []
+var count = 0
+var visual
+var tapped = {}
+var pausing = false
+var finished = false
+
+func _init():
+	if not ProjectSettings.globalize_path("user://").contains("campaign-test-"):
+		quit(2)
+		return
+	visual = DisplayServer.get_name() != "headless"
+	run.call_deferred()
+
+func key(kind,pressed):
+	var e = InputEventKey.new()
+	e.keycode = kind
+	e.pressed = pressed
+	root.push_input(e,true)
+
+func tap(kind):
+	key(kind,true)
+	key(kind,false)
+
+func check(ok,desc):
+	if not ok:
+		errors += 1
+		printerr("FAIL ",desc)
+
+func wait_frame():
+	await process_frame
+	await process_frame
+
+func screen(tag):
+	if tag in snaps: return
+	snaps.append(tag)
+	if visual and OS.get_environment("HO_CAPTURE"):
+		await RenderingServer.frame_post_draw
+		var image = root.get_texture().get_image()
+		image.save_png(OS.get_environment("HO_CAPTURE").path_join(str(tag)+".png"))
+
+func click(id):
+	for area in ship.regions:
+		if area[1] == id:
+			var e = InputEventMouseButton.new()
+			e.button_index = MOUSE_BUTTON_LEFT
+			e.position = area[0].get_center()
+			e.pressed = true
+			root.push_input(e,true)
+			e = e.duplicate()
+			e.pressed = false
+			root.push_input(e,true)
+			return
+	check(false,"missing "+id)
+
+func pilot():
+	if not acting or not is_instance_valid(ship) or not ship.course or ship.layer: return
+	var c = ship.course
+	if c.result or not c.ready: return
+	if c.mode == "RUN":
+		for rock in c.rocks:
+			if c.time >= rock[0]-0.43 and c.time < rock[0]-0.41 and not tapped.has(rock[0]):
+				tapped[rock[0]] = true
+				tap(KEY_SPACE)
+	elif c.mode == "FLAPPY":
+		if c.y > c.target + 33 and c.vy >= 0: tap(KEY_SPACE)
+	elif c.phase == "fire":
+		var need = c.y > 414
+		if need != ship.held: key(KEY_SPACE,need)
+
+func run():
+	physics_frame.connect(pilot)
+	# Keep actual keyboard, mouse, pause and changing physics ticks enabled.
+	if visual and OS.get_environment("ROUTE8_HD") == "1":
+		root.borderless = true
+		root.size = Vector2i(1920,1080)
+		await wait_frame()
+	page = Main.new()
+	root.add_child(page)
+	await wait_frame()
+	var button = null
+	for child in page.stack.get_children():
+		if child is Button and child.text.begins_with("8회 항해"): button = child
+	check(button != null,"title")
+	if not button:
+		quit(1)
+		return
+	button.pressed.emit()
+	ship = page.active
+	print("Display ",root.size," / Korean voice ",not ship.voice.is_empty())
+	ship.quiet = true
+	await wait_frame()
+	await screen("home")
+	if ship.store.bank>=0:
+		click("@reset")
+		await wait_frame()
+	tap(KEY_ENTER)
+	await wait_frame()
+	await screen("route")
+	tap(KEY_DOWN)
+	await wait_frame()
+	tap(KEY_ENTER)
+	await wait_frame()
+	tap(KEY_ESCAPE)
+	await wait_frame()
+	check(ship.focus == 1 and ship.model.s.chosen.is_empty(),"cancel")
+	tap(KEY_UP)
+	await wait_frame()
+	var start = Time.get_ticks_msec()
+	var first_ref = false
+	var second_ref = false
+	var previous = ""
+	while count < 4600 and Time.get_ticks_msec() - start < 125000:
+		count += 1
+		await process_frame
+		var s = ship.model.s
+		# Hidden test windows may lose OS focus during a course.
+		if ship.layer == "pause":
+			tap(KEY_ESCAPE)
+			await wait_frame()
+			continue
+		if ship.layer == "error":
+			check(false,"save error")
+			break
+		if not ship.items and not ship.course: continue
+		var p = s.phase
+		var label = p+" "+ship.layer+" "+str(s.rev)
+		if label != previous:
+			print("step ",label)
+			previous = label
+		if ship.layer == "confirm":
+			if p == "rig": await screen("rig_confirm")
+			tap(KEY_ENTER)
+			continue
+		if p == "finish":
+			await screen("finish")
+			finished = true
+			break
+		if p in ["retry","lost","blank","black"]:
+			check(false,"loss "+p)
+			break
+		if ship.course:
+			var c = ship.course
+			if not c.ready:
+				if not ship.items: continue
+				acting = true
+				tapped.clear()
+				tap(KEY_ENTER)
+				continue
+			if p == "first" and c.time > 0.58 and not pausing:
+				pausing = true
+				tap(KEY_ESCAPE)
+				var t = c.time
+				await wait_frame()
+				check(is_equal_approx(t,c.time),"paused")
+				tap(KEY_ESCAPE)
+			if c.time > (2.16 if c.mode=="RUN" else 1.01) and not snaps.has(p):
+				await screen(p)
+			continue
+		acting = false
+		if p == "result":
+			await screen("result"+str(s.i))
+			if s.i == 5 and not first_ref:
+				first_ref = true
+				click("@ref4")
+				await wait_frame()
+				check(ship.visit==4,"first ref")
+				await screen("log")
+				tap(KEY_RIGHT)
+				await wait_frame()
+				await screen("trait")
+				tap(KEY_ESCAPE)
+				await wait_frame()
+			elif s.i == 8 and not second_ref:
+				second_ref = true
+				click("@ref7")
+				await wait_frame()
+				check(ship.visit==7,"second ref")
+				tap(KEY_LEFT)
+				await wait_frame()
+				await screen("proof")
+				tap(KEY_ESCAPE)
+				await wait_frame()
+		elif p == "route": await screen("nav"+str(s.i))
+		else: await screen("node_"+p)
+		if p == "pay":
+			var restored = ship.Storage.new()
+			check(restored.restore() and restored.model.s.phase == "pay" and restored.model.s.rep==3,"pay checkpoint")
+		if p == "result": click("next")
+		elif p=="09": click("line")
+		else: tap(KEY_ENTER)
+	var summary = ship.model.summary()
+	print("complete ",summary," frames ",count)
+	var expected = JSON.parse_string(FileAccess.get_file_as_string("res://tests/route8_cases.json")).scenarios[0]
+	check(finished and first_ref and second_ref and pausing,"finish")
+	check(JSON.stringify(JSON.parse_string(JSON.stringify(summary))) == JSON.stringify(expected.expected),"expected summary")
+	check(ship.model.s.trail == expected.route,"43 actions")
+	check(ship.model.s.sites.size() == 4,"protection")
+	check(not FileAccess.file_exists("user://campaign/story.json"),"main save isolated")
+	tap(KEY_ESCAPE)
+	await wait_frame()
+	click("@home")
+	await wait_frame()
+	tap(KEY_ESCAPE)
+	await wait_frame()
+	check(page.active==null and page.page.visible,"return")
+	print("Route8 live errors ",errors)
+	quit(1 if errors else 0)

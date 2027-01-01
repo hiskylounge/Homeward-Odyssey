@@ -1,0 +1,295 @@
+extends "res://campaign/route8/canvas.gd"
+const NUM = ["①","②","③","④","⑤","⑥","⑦","⑧"]
+const TABS = ["당시의 기록","성향의 근거","교신과 증빙"]
+const STAGES = {"RUN":"지표 이동","FLAPPY":"회피 비행","SHOOTING":"교전"}
+const ENDINGS = {
+	"진":"공명이 끊겼다. 땅을 딛고 하늘을 올려다본다. 이번에는 내가 이곳을 지킨다.",
+	"노멀":"회중시계 속 사진 너머로 푸른 지구가 보인다. 배는 계속 지구를 향한다.",
+	"다크":"도시의 불빛이 하나둘 켜진다. 배 뒤로 몰려온 군체가 별빛을 가린다."}
+var store
+var model
+var course
+var layer = "home"
+var focus = 0
+var old_focus = 0
+var tab = 0
+var visit = 0
+var confirm_key = ""
+var confirm_text = ""
+var warning = ""
+var regions = []
+var items = []
+var advance_text = ""
+var fade = 0.0
+var scan_t = 0.0
+var consent = ""
+
+func control(rect,key):
+	regions.append([rect,key])
+
+func chip(x,y,w,key,label,lit=false):
+	box(x,y,w,57,Color("16454d") if lit else Color("102538f4"),MINT if lit else Color("355369"))
+	text(x,y+10,label,23,MINT if lit else ICE,w,true,HORIZONTAL_ALIGNMENT_CENTER)
+	control(Rect2(x,y,w,57),key)
+
+func row(x,y,w,h,key,label,tip="",index="",px=31):
+	var hot = focus == items.size()
+	items.append(key)
+	box(x,y,w,h,Color("123742ec") if hot else BOX,MINT if hot else Color("355267"))
+	if hot: box(x,y,7,h,MINT)
+	var left = x+32
+	if index:
+		text(left,y+(h-28)*0.5-4,index,23,MINT if hot else DIM,69,true)
+		left += 68
+	var top = y+(h-px-(33 if tip else 0))*0.5-5
+	var max_w = x+w-left-66
+	if bold.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x > max_w: px -= 5
+	text(left,top,label,px,MINT if hot else ICE,max_w,true)
+	if tip: text(left,top+px+12,tip,23,DIM,max_w)
+	text(x+w-52,y+h*0.5-27,"›",37,MINT if hot else DIM)
+	control(Rect2(x,y,w,h),key)
+
+func top_bar(allow_log=true):
+	var s = model.s
+	box(0,0,1920,110,Color("040e1fc9"))
+	box(0,109,1920,1,Color("32516c"))
+	ring(98,55,16,MINT,3)
+	draw_line(Vector2(72,75),Vector2(126,35),MINT,4,true)
+	glow(Vector2(118,40),4,MINT)
+	text(145,34,"H O M E W A R D    O D Y S S E Y",24,ICE,-1,true)
+	for j in 8:
+		box(720+j*58,50,50,9,MINT if j<s.journal.size() else (GOLD if j==s.i-1 else Color("455872")))
+	text(1210,35,"%02d   /   08" % s.i,24,MINT,-1,true)
+	text(1415,34,"◆   번역기",25,MINT,-1,true)
+	if allow_log and s.journal and s.phase not in ["lost","blank","black"]:
+		chip(1560,26,165,"@log","J   항해 일지")
+	chip(1743,26,122,"@menu","Esc  메뉴")
+
+func bottom_bar(label):
+	box(0,993,1920,87,Color("061122ea"))
+	box(0,993,1920,1,Color("37536b"))
+	text(94,1016,label,24,DIM)
+	text(1400,1016,"자동 저장   ·   %d / 8 완료" % model.s.journal.size(),24,MINT,423,false,HORIZONTAL_ALIGNMENT_RIGHT)
+
+func headline(tag,title,body,hint=""):
+	box(100,201,64,4,MINT)
+	text(187,183,tag,26,MINT,-1,true)
+	var px = 59
+	while bold.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x > 900 and px > 36: px -= 2
+	text(97,254,title,px,ICE,916,true)
+	var end = para(101,360,body,32,885,DIM)
+	if hint != "":
+		box(103,end+20,4,34,GOLD)
+		end = para(126,end+15,hint,25,866,GOLD)
+	return end
+
+func options(list,start_y):
+	var multi = list.size()>3
+	var h = 90 if multi else 108
+	var pitch = h+14
+	var y = minf(maxf(start_y+50,535),964-pitch*list.size())
+	for j in list.size():
+		var entry = list[j]
+		var index = ["A","B"][j] if model.s.phase=="route" else "%02d" % (j+1)
+		row(100,y,916,h,entry.key,entry.text,entry.help,index,29 if multi else 31)
+		y += pitch
+
+func home():
+	field(true)
+	text(110,98,"H O M E W A R D     /     O D Y S S E Y",28,MINT,-1,true)
+	text(102,206,"여덟 번의 항해",76,ICE,-1,true)
+	text(110,339,"2막     ·     번역기 장착     /     본편과 별도로 저장",30,DIM)
+	var s = model.s
+	if store.note: para(110,420,store.note,26,944,GOLD)
+	else: para(110,420,"신호 두 개가 도착했다. 한 곳으로 향하면 다른 길은 닫힌다.\n어떤 만남을 기억하며 돌아올까?",30,880)
+	var y = 574
+	if store.blocked:
+		row(110,y,849,95,"@folder","저장 폴더 열기")
+		row(110,y+112,849,95,"@reload","다시 읽기")
+	elif store.bank >= 0:
+		var completed = s.phase in ["black","finish"]
+		var label = "항해 기록 보기" if completed else "이어하기"
+		row(110,y,849,106,"@resume",label,"일지 %d장   ·   "%s.journal.size()+("항해 종료" if completed else "마지막으로 저장한 장면"))
+		row(110,y+122,849,92,"@reset","새 항해 시작")
+	else:
+		row(110,y,849,106,"$new","항해 시작","방향키로 선택하고 Enter로 확인합니다.")
+	row(110,y+(230 if store.bank>=0 or store.blocked else 122),849,87,"@close","돌아가기" if not OS.get_cmdline_user_args().has("--route8") else "종료")
+	ship(1445,482+12*sin(age),498,-0.13)
+	text(106,1000,"↑ ↓   선택        Enter   확인        Space   조작        Esc   메뉴",24,DIM)
+
+func normal():
+	var s = model.s
+	var p = s.phase
+	var f = s.flags
+	var list = model.choices()
+	field(p == "route")
+	top_bar()
+	bottom_bar("↑ ↓   선택         Enter   확인         Esc   메뉴")
+	if p == "route":
+		var sel = clampi(focus,0,list.size()-1)
+		var sig = model.data.signals[s.offered[sel]]
+		var single = list.size() == 1
+		var note = "정거장 항로가 닫혔다." if single else "한 곳으로 출발하면 다른 신호는 닫힌다."
+		var body = sig.hint
+		if single: body = "줄을 건 뒤 배가 따라오고 있다. 두 척이 갈 수 있는 길은 하나다." if "tow" in f else "유도기로 지름길을 연다. 조향을 잃은 배의 송신은 끊겼다."
+		if s.i == 8 and "video" in f: note = "선장 영상과 일치하는 신호는 수신기뿐이다."
+		var y = headline("2막    /    %02d번째 항로" % s.i,"수로로 향한다" if single else "신호를 선택한다",body,note)
+		radar(model,sel)
+		options(list,y)
+	elif p == "result":
+		var last = s.journal.back()
+		var y = headline("방문 완료    /    %02d번째 기록" % s.i,last.title," ".join(last.facts))
+		illustration(s.port,"항해 일지에 기록했다")
+		row(100,maxf(730,y+100),916,101,"next",list[0].text,"","01")
+		for j in last.refs.size():
+			var ref = last.refs[j]
+			var x = 100 + 460*j
+			var ref_text = NUM[ref.visit-1]+" "+s.journal[ref.visit-1].title+"   ↗"
+			row(x,maxf(583,y+20),440,92,"@ref"+str(ref.visit),ref_text,ref.label,"",25)
+	elif not model.source().is_empty():
+		var n = model.source()
+		var place = model.data.signals[s.port].location
+		var note = ""
+		if p == "pay":
+			note = "이미 증빙을 내밀 신용이 있다." if s.rep>=4 else ("무상으로 마치면 증빙을 내밀 신용이 된다." if s.rep==3 else "무상으로 마쳐도 아직 신용이 부족하다.")
+		elif p == "31" and s.facts: note = s.facts.back()
+		elif p == "settle": note = "04시 08분   /   펌프 인도 거절"
+		elif p == "voice": note = "번역기 연결    /    한 가지만 묻는다."
+		elif p == "rig": note = "정거장 길을 닫는다."
+		elif p == "explore": note = "아직 살피지 않고 떠나도 된다."
+		elif p == "16" and "video" in f: note = "수송선 선장의 첫 사격 영상과 일치했다."
+		elif p == "consent": list = [n.actions[0 if consent == "yes" else 1]]
+		var y = headline("2막    /    "+place,n.title,n.body,note)
+		var caption = {"05":"번역기   /   가까운 신호 감지","voice":"번역기   /   두 목소리 수신","explore":"번역기   /   작업대 쪽의 목소리","rig":"표류선   /   조향 신호 불안정","pay":"조종석   /   수송선 구조 확인","09":"대열과 출구를 따로 조준","16":"문장 끝의 간격","video":"수송선   /   첫 포격 영상"}.get(p,place)
+		illustration("video" if p=="video" else s.port,caption)
+		options(list,y)
+	else:
+		late_view(list)
+
+func late_view(list):
+	var s = model.s
+	var f = s.flags
+	var p = s.phase
+	if p == "black" or p == "blank":
+		box(0,0,1920,1080,Color.BLACK)
+		if p == "blank":
+			box(547,104,826,837,Color("e5dfcf"))
+			row(1157,973,217,71,"black","닫기")
+		elif timer > 1.45:
+			row(712,829,496,88,"@home","출발 화면으로")
+		return
+	if p == "review":
+		text(100,176,"항해 일지    /    다시 읽기",25,MINT)
+		text(100,240,"돌아오는 길에 남은 일",52,ICE,-1,true)
+		var a = s.journal[3 if "harm" in f else 1]
+		var b = s.journal[5 if "line" in f or "exit" in f else 6]
+		var heads = [a.title,b.title,"귀환 방향"]
+		var bodies = [" ".join(a.facts)," ".join(b.facts)," ".join(s.post.slice(-2))]
+		if "harm" in f and b.visit != 7 and "receipt" in f: bodies[1] += " 이후 수송선도 구했다."
+		if s.ending == "다크":
+			heads[1] = "송신탑"
+			bodies[1] = "가해 뒤 남은 신호를 추적했다."
+		for i in 3:
+			var x = 100+580*i
+			box(x,369,546,406,BOX,Color("44647d"))
+			text(x+33,398,"%02d" % (i+1),23,MINT)
+			text(x+33,451,heads[i],34,ICE,-1,true)
+			para(x+33,525,bodies[i],27,479,DIM)
+		row(100,830,634,98,"finish","기록을 닫는다")
+		return
+	if p == "lost":
+		var r = s.journal.back()
+		headline("마지막 항해 일지   /   %02d" % r.visit,r.title," ".join(r.facts),r.thought)
+		options(list,644)
+		return
+	var tag = "귀환   /   후반 기록"
+	var title = ""
+	var body = ""
+	match p:
+		"retry":
+			tag = "항로 중단"
+			title = "기체를 잃었다"
+			body = "재도전 기회가 남지 않았다." if s.attempt >= 2 else "같은 구간에서 다시 시도할 수 있다. 남은 재도전 %d회." % (2-s.attempt)
+		"late":
+			title = "신호가 끊긴 자리"
+			body = "수신기에서 한 글자와 신호가 끊긴 간격을 적어 두었다." if "glyph" in f else "수신기를 지나쳤다. 다른 곳에서 남긴 신호를 조사할 수 있다."
+		"research":
+			title = "두 기록이 포개진다"
+			body = s.post.back()+" 수신기에서 적어 둔 간격과 맞아떨어진다."
+		"force":
+			title = "익숙한 울림이 모인다"
+			body = s.post.back()+" 힘을 받아들이면 지구가 위험해질 수 있다."
+		"arrive":
+			title = "푸른 빛을 향해"
+			body = s.post.back()
+		"end":
+			title = "창밖의 푸른 별"
+			body = ENDINGS[s.ending]
+		"finish":
+			title = "항해를 마쳤다"
+			body = "여덟 번의 만남이 항해 일지에 남았다."
+			list = [model.option("@log","항해 일지 열기"),model.option("@home","출발 화면으로")]
+	var y = headline(tag,title,body)
+	if p in ["end","arrive","finish"]:
+		sprite(ORBIT,1066,250,751,423)
+		ship(1460,473+sin(age)*7,247,-0.12)
+		text(1070,727,"지구    /    "+(s.ending+" 엔딩" if p=="finish" else "귀환 방향"),29,MINT)
+	else: illustration("16","신호 분석" if p != "retry" else "항해 중단")
+	options(list,y)
+
+func log_view():
+	var s = model.s
+	field()
+	box(49,62,1822,956,Color("08192df7"),Color("415b74"))
+	text(100,111,"항해 일지",24,MINT,-1,true)
+	text(95,168,"이번 항해의 기록",43,ICE,-1,true)
+	for i in 3: chip(663+i*264,116,248,"@tab"+str(i),TABS[i],tab == i)
+	chip(1634,116,163,"@back","닫기   ×")
+	for j in s.journal.size():
+		var rec = s.journal[-1-j]
+		var hot = visit == rec.visit
+		var y = 262+j*79
+		box(95,y,485,69,Color("154749") if hot else BOX,MINT if hot else Color("2d4a61"))
+		text(119,y+14,NUM[rec.visit-1]+"  "+rec.title,25,MINT if hot else ICE)
+		text(444,y+15,"열람 중" if hot else "열기",22,DIM,106,false,HORIZONTAL_ALIGNMENT_RIGHT)
+		control(Rect2(95,y,485,69),"@ref"+str(rec.visit))
+	box(656,210,1146,686,Color("0e2238"))
+	var r = s.journal[visit-1]
+	if tab == 0:
+		text(707,252,"LOG   /   %02d" % r.visit,24,MINT)
+		text(707,318,r.title,43,ICE,-1,true)
+		var end = para(707,415," ".join(r.facts),30,1036,DIM)
+		if r.thought: end = para(707,end+30,"“"+r.thought+"”",29,1035,GOLD)
+		var names = []
+		for k in r.leaders: names.append(model.data.traitIndex[k])
+		text(707,end+57,"당시 주요 성향     "+(" · ".join(names) if names else "없음"),24,DIM)
+		for i in r.refs.size():
+			var ref = r.refs[i]
+			chip(709+i*508,796,488,"@ref"+str(ref.visit),NUM[ref.visit-1]+" "+ref.label+"   ↗")
+	elif tab == 1:
+		text(709,254,"지금의 주요 성향",24,MINT)
+		text(709,312,"어떤 행동이 쌓였을까?",39,ICE,-1,true)
+		var y = 402
+		for idx in model.ranked():
+			text(709,y,model.data.traitIndex[idx],29,ICE,-1,true)
+			var seen = []
+			for origin in s.origins:
+				if origin[0] != idx or origin[1] in seen: continue
+				var n = origin[1]
+				if n>0 and n>s.journal.size(): continue
+				var label = NUM[n-1]+" "+s.journal[n-1].title if n>0 else "후반 교신"
+				chip(704+252*(seen.size()%4),y+50+floori(seen.size()/4.0)*65,240,"@ref"+str(n) if n>0 else "@tab2",label+"  ↗")
+				seen.append(n)
+			y += 132 + 65*floori(maxi(0,seen.size()-1)/4.0)
+		if model.ranked().is_empty(): text(709,420,"아직 쌓인 성향이 없다.",28,DIM)
+		text(709,846,"기록을 열면 그때 했던 행동을 볼 수 있다.",23,DIM)
+	else:
+		text(707,250,"기록을 보낸 곳",37,ICE,-1,true)
+		var lines = []
+		for item in [["handed","인계소    ·    표류선 인계 확인"],["receipt","수송선    ·    구조 증빙"],["video","수송선    ·    첫 사격 영상"+("   /   다른 항로 선택" if "videoExpired" in s.flags else "")],["mail","수송선    ·    04시 12분 펌프 가동"],["record","선실    ·    허락받은 인사"],["glyph","수신기    ·    한 글자와 수신 간격"]]:
+			if item[0] in s.flags: lines.append(item[1])
+		lines.append_array(s.post)
+		if not lines: lines.append("아직 받은 기록이 없다.")
+		var end = para(709,329,"\n".join(lines),25,1042,DIM)
+		para(709,end+32,"조종석    ·    "+("신용 기준 충족. " if s.rep>=4 else "검사 범위를 줄일 신용이 부족하다. ")+"상대가 증빙을 조회할 수 있어야 한다.",24,1005,GOLD)
+	text(103,940,"↑ ↓   기록 이동       ← →   항목 변경       Tab   출처 선택       Enter   열기       Esc   돌아가기",24,DIM)

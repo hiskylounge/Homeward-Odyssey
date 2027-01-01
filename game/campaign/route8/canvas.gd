@@ -138,7 +138,7 @@ func ground(c):
 		draw_colored_polygon(rock,Color("29506b"))
 		draw_polyline(rock,hue,4,true)
 		draw_line(rock[2],Vector2(x+11,y),Color("6496aa"),4,true)
-		if x > c.X and x-c.X < 240.0 and c.jumps == 0:
+		if c.phase not in ["bench","handle","wire","sea"] and x > c.X and x-c.X < 240.0 and c.jumps == 0:
 			text(c.X-73,c.y-274,"점프",32,GOLD,146,true,HORIZONTAL_ALIGNMENT_CENTER)
 	var goal = c.X + (c.duration-c.time)*c.SPEED
 	if goal < 2020:

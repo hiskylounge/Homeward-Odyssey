@@ -1,5 +1,7 @@
 extends RefCounted
 ## Two generations. A new checkpoint replaces only the inactive bank.
+# A deterministic public fixture, constructed through the normal state machine.
+const RESCUE = "26 hello next 03 run miss next 17 gift bench slip next 21 prepare beep next 31 hit hit ack look next 09 line next 07 save hook"
 const Voyage = preload("res://campaign/route8/voyage.gd")
 var model = Voyage.new()
 var folder = "user://campaign/route8"
@@ -87,7 +89,18 @@ func commit(key, revision, port=""):
 	if blocked or revision != model.s.rev: return false
 	var old = model.s
 	if port and (old.phase!="route" or port not in old.offered or key=="$new"): return false
-	if key == "$new":
+	if key == "$rescue":
+		if not folder.contains("/route8_rewards/") or port: return false
+		model.reset("rescue-%d" % Time.get_ticks_usec())
+		for action in RESCUE.split(" "):
+			if not model.proceed(action):
+				model.s = old
+				note = "구조 시점을 준비할 수 없습니다."
+				return false
+		if model.s.phase!="pay" or "receipt" not in model.s.flags:
+			model.s = old
+			return false
+	elif key == "$new":
 		model.reset("%d-%d" % [int(Time.get_unix_time_from_system()),Time.get_ticks_usec()])
 	else:
 		model.s = old.duplicate(true)

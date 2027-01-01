@@ -2,6 +2,7 @@ extends RefCounted
 ## One isolated translation-device voyage. Scene labels are never lookup keys.
 const DATA = "res://data/campaign/route8.json"
 const MODES = ["RUN", "FLAPPY", "SHOOTING"]
+const FOOTHOLDS = {"wire":"miss","sea":"miss","bench":"slip","handle":"slip"}
 const RETRY = ["first", "second", "solo", "ring", "shot", "fire"]
 var data = {}
 var error = ""
@@ -164,8 +165,17 @@ func depart(key):
 func option(key,label,help=""):
 	return {"key":key,"text":label,"help":help}
 
+func can_recover():
+	return s.phase in FOOTHOLDS and s.attempt == 0
+
 func choices():
 	var p = s.phase
+	if p=="settle":
+		var replies = source().actions.duplicate(true)
+		replies[0].key = "repair"
+		replies[0].flags.append("repair")
+		replies[0].fact = "펌프 대신 수리 자료를 받았다. 청구 기록은 남겼다."
+		return replies
 	if not source().is_empty(): return source().actions
 	match p:
 		"route":
@@ -176,6 +186,12 @@ func choices():
 				if s.offered.size() == 1: tip = "두 척의 수로  ·  회피 비행" if "tow" in s.flags else "유도기 지름길  ·  자동 통과"
 				list.append(option(k,info.name,tip))
 			return list
+		"footing":
+			var field = s.return_to in ["bench","handle"]
+			var again = "전선을 짚고 다시 뛴다"
+			if field: again = "기계의 손을 잡고 다시 오른다" if "gift" in s.trail else "단단한 흙을 밟고 다시 오른다"
+			if s.return_to=="sea": again = "물방울을 감싸고 다시 건넌다"
+			return [option("climb",again,"같은 구간을 한 번 더 시도한다."),option("withdraw","고맙다고 인사하고 배로 돌아간다" if field and "gift" in s.trail else "여기서 돌아간다")]
 		"result":
 			var label = "다음 신호 확인"
 			if s.i == 8: label = "여덟 번째 기록 닫기"
@@ -224,11 +240,26 @@ func proceed(key, expected=-1):
 	var pick = {}
 	for item in choices():
 		if item.key == key: pick = item
-	if pick.is_empty() and not (key == "wreck" and p in RETRY or p == "late" and key == "fail"):
+	# Replay pre-0.13 saves that asked for the operating log only.
+	if p=="settle" and key=="keep": pick = source().actions[0]
+	if pick.is_empty() and not (key == "stumble" and can_recover() or key == "wreck" and p in RETRY or p == "late" and key == "fail"):
 		return false
 	s.rev += 1
 	s.trail.append(key)
-	if key == "wreck":
+	if key == "stumble":
+		s.return_to = p
+		s.phase = "footing"
+	elif p == "footing":
+		var path = s.return_to
+		s.return_to = ""
+		s.attempt = 1
+		enter(path)
+		if key == "withdraw":
+			for action in source().actions:
+				if action.key == FOOTHOLDS[path]:
+					resolve_node(action)
+					break
+	elif key == "wreck":
 		s.return_to = p
 		s.phase = "retry"
 	elif p == "retry":

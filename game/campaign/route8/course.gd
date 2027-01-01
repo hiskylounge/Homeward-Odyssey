@@ -40,10 +40,12 @@ func _init(key,kind,hit=false):
 	if kind == "RUN":
 		y = FLOOR_Y
 		rocks = [[2.48,83,78],[4.86,110,102]]
-		if key == "bench" or key == "wire": rocks = [[2.25,74,82],[4.28,98,86],[6.36,82,90]]
+		if key in ["bench","wire"]: rocks = [[3.8,74,82],[6.03,98,86],[8.25,82,90]]
+		if key in ["sea","handle"]: rocks = [[3.8,83,78],[6.18,110,102]]
 		if key == "flee" or key == "mine": rocks = [[2.4,94,86],[4.26,87,97],[6.5,128,108]]
 		duration = rocks[-1][0] + 1.55
 		tip = "바위가 가까워지면 점프하세요. 공중에서 한 번 더 뛸 수 있습니다."
+		if key in ["wire","sea","bench","handle"]: tip = "발밑의 표시가 켜지면 Space를 한 번 누르세요. 공중에서 한 번 더 뛸 수 있습니다."
 	elif kind == "FLAPPY":
 		y = {"second":635.0,"ring":470.0,"hook":410.0}.get(key,510.0)
 		target = GATES[key][0]
@@ -71,6 +73,12 @@ func press():
 		vy = -264.0
 	elif mode == "SHOOTING":
 		pending = true
+
+# Jump apex is at 0.44 s. Keep the whole cue inside the clearance window.
+func jump_in():
+	for rock in rocks:
+		if rock[0] - time > 0.27: return rock[0] - time
+	return -1.0
 
 func rock_x(r):
 	return X + (r[0]-time)*SPEED

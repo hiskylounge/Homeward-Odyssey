@@ -214,7 +214,9 @@ func run():
 		else: tap(KEY_ENTER)
 	var summary = ship.model.summary()
 	print("complete ",summary," frames ",count)
-	var expected = JSON.parse_string(FileAccess.get_file_as_string("res://tests/route8_cases.json")).scenarios[0]
+	var src = OS.get_environment("HO_CASES")
+	if not src: src = "res://tests/route8_cases.json"
+	var expected = JSON.parse_string(FileAccess.get_file_as_string(src)).scenarios[0]
 	check(finished and first_ref and second_ref and pausing,"finish")
 	check(JSON.stringify(JSON.parse_string(JSON.stringify(summary))) == JSON.stringify(expected.expected),"expected summary")
 	check(ship.model.s.trail == expected.route,"43 actions")

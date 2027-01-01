@@ -20,6 +20,9 @@ var quiet = false
 
 func _ready():
 	prepare_fonts()
+	practice = practice or OS.get_cmdline_user_args().has("--rewards")
+	if practice:
+		save_root = save_root.path_join("route8_rewards/%d-%d" % [int(Time.get_unix_time_from_system()),Time.get_ticks_usec()])
 	store = Storage.new(save_root)
 	store.restore()
 	model = store.model
@@ -27,7 +30,9 @@ func _ready():
 		var voices = DisplayServer.tts_get_voices_for_language("ko")
 		if voices.size(): voice = voices[0]
 		build_sounds()
-	refresh()
+	if practice:
+		submit("$rescue")
+	else: refresh()
 
 func build_sounds():
 	for i in 4:
@@ -95,7 +100,7 @@ func submit(key):
 	var previous = course
 	var was_held = held
 	var port = ""
-	if old=="route" and key!="$new" and key not in s.offered: port = pending_port()
+	if old=="route" and key not in ["$new","$rescue"] and key not in s.offered: port = pending_port()
 	if not store.commit(key,s.rev,port):
 		pending_save = key
 		before_layer = layer
@@ -106,10 +111,12 @@ func submit(key):
 	if next == "water" and key == "gate":
 		submit("meet")
 		return
-	if next == "result": play("done")
+	if next == "footing": play("fail")
+	elif next == "result": play("done")
 	elif next == "retry" or key in ["miss","lose","slip","fall","fail"]: play("fail")
 	else: play("select")
 	if key == "yes" or key == "listen": say("다시 만났어. 반가워.")
+	if next=="handoff" and "voice" not in model.s.flags: answer_beacon(model.s.rev)
 	if key == "voice": say("위로 꺾을 때 제가 부를게요.")
 	show_scene()
 	if previous and course and next in ["second","ring","fire"]:
@@ -127,6 +134,12 @@ func submit(key):
 	elif next == "ring":
 		advance_text = "줄이 늘어졌다   ·   복귀 기회 한 번"
 		fade = 1.4
+
+func answer_beacon(rev):
+	for sound in ["select","select","cue"]:
+		if layer or model.s.rev!=rev or model.s.phase!="handoff": return
+		play(sound)
+		await get_tree().create_timer(0.22).timeout
 
 func start_course():
 	course.start()
@@ -271,7 +284,7 @@ func choose(key):
 		"@measure": submit("s37" if absf(sin(scan_t*2.2)) < 0.30 else "fail")
 		_:
 			var s = model.s
-			if key == "$new":
+			if key in ["$new","$rescue"]:
 				submit(key)
 				return
 			if key in ["voice","beep","steal"]:
@@ -369,7 +382,8 @@ func _physics_process(dt):
 	if course.result:
 		retry_delay += dt
 		if retry_delay >= (0.0 if course.phase in ["first","second","shot"] else 0.28):
-			submit(course.result)
+			var missed = model.can_recover() and course.result == model.FOOTHOLDS[course.phase]
+			submit("stumble" if missed else course.result)
 		return
 	var hp = course.life
 	var targets = course.turret
@@ -389,7 +403,19 @@ func play_view():
 	var c = course
 	field(false,true)
 	floor_shape(c)
-	if c.mode == "RUN": ground(c)
+	if c.mode == "RUN":
+		ground(c)
+		if c.ready and not c.result and c.phase in model.FOOTHOLDS:
+			var gap = c.jump_in()
+			if gap>0 and c.jumps==0:
+				var now = gap <= 0.55
+				var tint = MINT if now else GOLD
+				box(237,865,362,82,BOX,tint)
+				text(237,879,"지금 점프  ·  Space" if now else "점프까지  %.1f초" % maxf(0,gap-0.55),29,tint,362,true,HORIZONTAL_ALIGNMENT_CENTER)
+				box(237,939,362*(1.0-clampf((gap-0.55)/2.0,0,1)),7,tint)
+				if now:
+					line(355,821,488,821,MINT,7)
+					glow(Vector2(418,820),8,MINT)
 	elif c.mode == "FLAPPY": flight(c,model)
 	else:
 		combat(c)
@@ -398,6 +424,11 @@ func play_view():
 			draw_dashed_line(Vector2(100,515),Vector2(1460,515),MINT,4,14)
 			text(132,547,"선장 영상    /    이 선 아래에서 대기",25,MINT)
 			text(113,210,"첫 탄 도달    %.1f초" % eta if eta>0 else "지금 상승",32,GOLD,670,true)
+		if c.phase=="fire" and "video" in model.s.flags:
+			var wait = maxf(0,c.next_shot-c.time)
+			var aim = 478.0 + 89.0*sin(c.next_shot*1.14)
+			draw_dashed_line(Vector2(480,aim),Vector2(1446,aim),GOLD,2,16)
+			text(110,206,"선장 영상    /    다음 발사까지 %.1f초" % wait,26,GOLD)
 	top_bar(false)
 	box(0,112,1920,56,Color("081529db"))
 	text(93,121,STAGES[c.mode]+"    /    "+model.source().title,26,MINT,-1,true)
@@ -427,7 +458,7 @@ func play_view():
 		if c.phase=="shot" and "video" in model.s.flags:
 			line(508,622,790,622,RED,3)
 			glow(Vector2(771,622),4,GOLD)
-			text(817,596,"상단 포격    /    약 2.9초 후 통과",24,GOLD)
+			text(817,596,"2.9초 뒤 첫 탄 통과   →   상승하며 반격",23,GOLD)
 		if "waive" in model.s.flags and c.phase in ["shot","mine","cart"]:
 			var advice = {"mine":"발판이 셋입니다. 마지막까지 뛰세요.","cart":"먼지 아래로 원이 보이면 높이를 맞추세요.","shot":"조준선에서 멀어진 뒤 반격하세요."}
 			text(510,603,"수송선 선장    “"+advice[c.phase]+"”",23,GOLD)
@@ -484,6 +515,7 @@ func _draw():
 			row(529,457,864,89,"@back","계속하기")
 			row(529,564,864,89,"@mute","효과음과 구령   ·   "+("꺼짐" if quiet else "켜짐"))
 			row(529,671,864,89,"@home","저장된 항해로 나가기")
+			if practice: row(529,773,864,68,"$rescue","⑦ 구조 직후로 돌아가기")
 		return
 	if course: play_view()
 	else: normal()

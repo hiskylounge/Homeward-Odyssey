@@ -17,6 +17,7 @@ static func memory(s, rec):
 	var a = actions(s,rec.visit)
 	var id = rec.id.right(2)
 	var last = a.back()
+	if last=="withdraw": last = "slip" if id=="17" else "miss"
 	match id:
 		"26":
 			if last == "read": return ["첫 대피 기록","불이 났던 날, 초록불이 켜진 골목부터 차례로 빠져나와 모두 살았다. 아이가 기록을 한참 들여다본다. “그런데 지금은 불이 안 났잖아요.”","불이 났던 날의 기록을 함께 읽었다. 그날은 순서를 지킨 덕에 모두 살았다."]
@@ -44,6 +45,10 @@ static func memory(s, rec):
 			if last == "ok":
 				if "bench" in a: return ["남은 한 뼘","작업대에서 끊겼던 말이 끝까지 들린다. “둘째 몫은 그늘에 둬.” 기계가 한 뼘 남겨 둔 그늘이 눈에 들어온다.",lead+"둑을 넘어 둘째 몫을 그늘에 두라는 말을 들었다."]
 				return ["한쪽이 비었던 자리","손잡이를 대 보니 빈 홈에 꼭 맞는다. 바구니 반대편에도 같은 홈이 있다.",lead+"둔덕에서 찾은 손잡이가 바구니의 빈 홈에 맞았다."]
+			if last=="slip" and "stumble" in a:
+				var help = "나를 잡아 준 기계에게 고맙다고 인사했다." if "gift" in a else "다시 올라갈 곳을 가리키던 기계가 손을 흔든다."
+				if "climb" in a: help = "한 번 더 올랐지만 발밑에서 흙이 쏟아졌다."
+				return ["둑 아래로",help+" 출발 신호가 울린다. 두 번째 바구니는 그대로다.",lead+("작업대의 목소리" if "bench" in a else "손잡이의 홈")+"까지는 확인하지 못했다."]
 			if last == "slip": return ["둑 아래로","발밑의 흙이 무너진다. 다시 몸을 일으켰을 때에는 출발 신호가 울리고 있었다.",lead+"둑에서 미끄러져 두 번째 몫의 흔적을 확인하지 못했다."]
 			return ["그늘에 두고 온 것",start+" 배로 돌아가는 동안에도 두 번째 바구니는 그늘에 남아 있다.",lead+"둘째 몫이 누구 것인지 묻지 않고 돌아왔다."]
 		"19":
@@ -97,7 +102,8 @@ static func memory(s, rec):
 
 static func recall(s,rec):
 	var note = memory(s,rec)[2]
-	if rec.visit == 7 and "keep" in s.flags: note += " 청구를 유지했다."
+	if rec.visit == 7 and "repair" in s.flags: note += " 대신 수리법을 받았다."
+	elif rec.visit == 7 and "keep" in s.flags: note += " 청구를 유지했다."
 	if rec.visit == 7 and "retract" in s.flags: note += " 출발 전 요구를 거뒀다."
 	return note
 
@@ -111,10 +117,100 @@ static func afterword(s):
 
 static func reminder(s):
 	var f = s.flags
-	if s.i == 8 and "waive" in f:
-		return "선장  “아까 빚진 게 있어서요. 수신기 앞은 포대가 지켜요. "+("묘비 쪽은 조용합니다.”" if "33" in s.offered else "갱도는 위쪽 발판이 무너지고 있어요.”")
+	if s.i == 8 and "repair" in f:
+		return "선장  “우리도 예비가 없어요. 모래에 막혔을 때 쓴 수리 도면을 보냈습니다.”"
 	if s.i == 8 and "claim" in f:
 		return "수송선  “철회 확인했습니다. 펌프는 여기 두겠습니다.”" if "retract" in f else "수송선  “청구를 접수했습니다. 가동 기록으로 답하겠습니다.”"
 	if s.i == 5 and "tow" in f:
 		return "후미  “아래를 먼저 지나세요. 제가 위로 꺾을 때를 부를게요.”" if "voice" in f else "두 배의 표지음이 맞았다. 두 번째 음이 들리면 위로 꺾는다."
 	return ""
+
+# The incoming channel stays a preview. Nothing is written until an action.
+const CALLS = {
+	"26":"“저도 손을 흔들어도 돼요?” 불이 켜지길 기다리는 아이가 있다.",
+	"30":"“숨을 잠깐만 참아 주세요.” 장인이 빈 손바닥을 내민다.",
+	"05":"“거기 있어?” 웅덩이에 남은 물방울이 바다를 부른다.",
+	"03":"승강기 문이 닫힐 때마다 누군가 전선을 잡아당긴다.",
+	"17":"“여름이 끝나면 온댔어요.” 혼자서 두 사람 몫을 캐고 있다.",
+	"19":"“언제까지 돌아야 하죠?” 경비가 같은 모퉁이를 또 돈다.",
+	"21":"“키가 안 먹혀요. 저희 배에 줄을 걸어 주시겠어요?”",
+	"11":"형기가 끝났는데도 잠긴 문 뒤에서 수십 명이 문을 두드린다.",
+	"31":"좁은 수로 너머에서 작은 드론이 주인을 찾고 있다.",
+	"32":"같은 승강장에서 배웅과 마중이 잇달아 들려온다.",
+	"09":"“손을 놓으면 다시 돌아가요.” 멈춘 조립대 위로 드론이 뜬다.",
+	"20":"충전선 하나를 사이에 두고 두 기계의 불빛이 번갈아 꺼진다.",
+	"07":"“줄을 던져 주세요!” 모래에 잠긴 지붕 위로 고리가 보인다.",
+	"18":"“잘 지내시나요?” 인사를 끝내기도 전에 답장이 온다.",
+	"16":"끝난 문장 뒤로 한 글자가 더 켜진다. 포대가 이쪽을 겨눈다.",
+	"04":"무너지는 갱도에 부러진 곡괭이가 한 방향으로 박혀 있다.",
+	"33":"바위와 기계의 등에 글자가 있다. 가까이 가면 읽을 수 있겠다."
+}
+
+static func preview(s,port):
+	if s.i==8 and "waive" in s.flags:
+		return {"16":"선장  “첫 탄은 위로 옵니다. 아래로 피했다가 반격하세요.”","04":"선장  “위엔 발판이 셋, 아랫길은 먼지 속 수레를 따라가세요.”","33":"선장  “여긴 포대가 없어요. 두 묘비까지 조용히 다가갈 수 있어요.”"}[port]
+	return CALLS[port]
+
+static func rescue_line(s):
+	if "voice" in s.flags:
+		return "“아까 위로 꺾으라고 외쳤던 사람입니다. 이젠 저희 쪽에서 줄을 풀게요. 덕분에 돌아왔습니다.”"
+	return "짧게 두 번, 길게 한 번. 뒤쪽 배에서 같은 표지음이 돌아온다. “이 소린 못 잊겠어요. 덕분에 돌아왔습니다.”"
+
+static func stumble(s):
+	var field = s.return_to in ["bench","handle"]
+	if field and "gift" in s.trail:
+		return ["누군가 내 손목을 붙잡았다","냉각 결정을 건넸던 기계다. “이번엔 제가 잡았네요.” 기계가 둑 위를 가리킨다. “저기까지 같이 가 볼까요?”"]
+	if field:
+		return ["발밑의 흙이 무너졌다","기계가 바구니를 내려놓은 자리에서 발로 바닥을 두드린다. “이쪽 흙은 단단해요. 한 번 더 가 볼래요?”"]
+	if s.return_to=="sea": return ["손가락 사이로 흐르는 물","파도가 바위에 부딪친다. 손바닥에 간신히 매달린 방울이 속삭인다. “다음 파도가 오기 전에 건널 수 있을까?”"]
+	return ["격벽이 내려오기 시작한다","발을 헛디딘 순간 전선이 팽팽해진다. 짧게 세 번, 길게 한 번. 아직 문 아래에 한 사람이 지날 틈이 남았다."]
+
+static func reflection(s,rec):
+	var a = actions(s,rec.visit)
+	var k = a.back()
+	match rec.id.right(2):
+		"26": return "내가 손을 내리기 전에 아이가 먼저 흔들었다." if k=="hello" else "모두를 살린 신호가 왜 인사까지 정할까."
+		"30": return "내 숨 한 번에 날아갈 만큼 작았다."
+		"05":
+			if "water" in a: return "둘이 주고받을 인사를 들을 거리에는 이미 없었다."
+			if "safe" in a: return "지금도 손끝에서 파도가 일렁이는 것 같다."
+			return "파도가 물러날 때까지 한 번 더 둘러봤다."
+		"03":
+			if k=="cut": return "마지막으로 당겨진 전선이 가벼웠다."
+			return "아직도 그 박자를 손가락으로 두드리게 된다."
+		"17":
+			if k=="ok": return "바구니에 남은 자리가 자꾸 눈에 밟힌다."
+			if "gift" in a and "stumble" in a: return "아까까지 김이 나던 손이 내 손목을 잡아 줬다."
+			return "두 사람 몫을 캐는 손이 조금이라도 식었을까." if "gift" in a else "그늘이 있는 동안만이라도 쉬었으면 좋겠다."
+		"19": return "발소리가 멎으니 거리 전체가 조용했다."
+		"21":
+			if k in ["voice","beep"]: return "줄을 걸고 나서야 내 속도를 뒤쪽에 물었다."
+			return "저 배가 어디에 닿았는지는 알 수 없다."
+		"11": return "문 너머의 목소리를 하나씩 구분할 수 있었다." if k=="open" else "그 잠금쇠는 누가 풀어 줄까."
+		"31": return "두 번째 등이 켜진 뒤에야 줄을 놓았다." if "ack" in a else "드론은 로봇의 이름을 몇 번 더 불렀을까."
+		"32": return "내가 돌아갈 집에서는 얼마나 지났을까."
+		"09":
+			if k=="line": return "닫힌 문 너머에서도 손을 타고 답이 돌아왔다."
+			return "조립대가 다시 돌기 전에 마지막 기계도 나왔다." if k=="exit" else "등 뒤에서 무슨 일이 있었는지 알 수 없다."
+		"20": return "충전대 두 곳의 불빛을 번갈아 살폈다."
+		"07":
+			if k=="watch": return "선장이 짚은 섬광을 몇 번이고 돌려 봤다."
+			if k=="waive": return "그쪽에서도 무사히 집에 닿았으면 좋겠다."
+			if k=="pump": return "고리를 들던 두 손이 수리함을 덮었다."
+			if "save" in a: return "빈 줄을 거두는 동안 바람이 다시 불었다."
+			return "바위에 올라서도 고리를 들던 손이 떠올랐다."
+		"18": return "내가 아무 말도 하지 않아도 안부를 묻는다."
+		"16": return "마지막 글자보다 그 뒤의 침묵이 길게 남았다."
+		"04": return "입구까지 돌아와서도 돌가루가 떨어졌다."
+		"33": return "내 이름은 누구에게 남을까."
+	return rec.thought
+
+static func review_line(s,rec):
+	var a = actions(s,rec.visit)
+	if rec.visit==5 and "ack" in a:
+		return ("뒤에서 불러 준 구령" if "voice" in s.flags else "같이 듣던 표지음")+"에 맞춰 두 척이 건넜다. 두 번째 도착등이 켜졌다."
+	if rec.id=="2막-S07" and "repair" in s.flags: return "수송선을 구했다. 펌프는 그 배에 남았다. 대신 수리 도면을 받았다."
+	if rec.id=="2막-S07" and a.back()=="run": return "혼자 바위에 올랐다. 돌아봤을 때 고리를 든 손은 보이지 않았다."
+	if rec.id=="2막-S03" and a.back() in ["miss","withdraw"]: return "전선을 따라갔다. 격벽 너머에서 짧게 세 번, 길게 한 번 신호가 왔다."
+	if rec.id=="2막-S17" and "gift" in a and a.back() in ["slip","withdraw"]: return "기계에게 내 몫을 나눠 줬다. 끝내 두 번째 바구니의 주인은 알아내지 못했다."
+	return recall(s,rec)

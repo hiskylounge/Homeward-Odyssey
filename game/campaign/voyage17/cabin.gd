@@ -84,7 +84,7 @@ func header():
 			var loc="조종실" if m.phase=="route" else V.CHART[m.event][0]
 			if m.phase in ["chair","port","lab","finish"]: loc={"chair":"옛 도시 부두","port":"아크-벨","lab":"원형체 연구소","finish":"항해 기록"}[m.phase]
 			if m.phase=="warp": loc="워프"
-			if m.s.get("ring_active",false): loc="별고리"
+			if m.s.get("ring_active",false): loc=m.s.get("hazard_name","별고리")
 			title="항해  %02d   /   "%m.s.leg+loc
 	panel(39,28,474,65,Color("051426ed"),Color("33566b"),15)
 	box(66,59,30,4,MINT)

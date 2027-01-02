@@ -4,6 +4,11 @@ extends Node
 func _ready():
 	var args=OS.get_cmdline_user_args()
 	var index=args.find("--map-id")
+	if index<0 and args.has("--voyage019"):
+		var route=preload("res://campaign/voyage019/bridge.gd").new()
+		route.closed.connect(func(): get_tree().quit(),CONNECT_ONE_SHOT)
+		add_child(route)
+		return
 	if index<0 and args.has("--voyage018"):
 		var route=preload("res://campaign/voyage018/bridge.gd").new()
 		route.closed.connect(func(): get_tree().quit(),CONNECT_ONE_SHOT)

@@ -3,6 +3,7 @@ const V=preload("res://campaign/voyage17/voyage.gd")
 const Course=preload("res://campaign/route8/course.gd")
 const CENTER=HORIZONTAL_ALIGNMENT_CENTER
 const BLUE=Color("7fcfee")
+var edition="v0.17"
 var window
 var layer="home"
 var page=[]
@@ -76,13 +77,14 @@ func button(i,x,y,w,h,label,desc="",col=MINT):
 
 func header():
 	var active=m and layer not in ["home","new"]
-	var title="아르고-4     /     v0.17"
+	var title="아르고-4     /     "+edition
 	if active:
 		title="프롤로그     /     아르고-4"
 		if m.s.leg:
 			var loc="조종실" if m.phase=="route" else V.CHART[m.event][0]
 			if m.phase in ["chair","port","lab","finish"]: loc={"chair":"옛 도시 부두","port":"아크-벨","lab":"원형체 연구소","finish":"항해 기록"}[m.phase]
 			if m.phase=="warp": loc="워프"
+			if m.s.get("ring_active",false): loc="별고리"
 			title="항해  %02d   /   "%m.s.leg+loc
 	panel(39,28,474,65,Color("051426ed"),Color("33566b"),15)
 	box(66,59,30,4,MINT)
@@ -138,7 +140,7 @@ func dialogue():
 	var rows=page[2].size()
 	var head=964-rows*91
 	var top=head-218
-	if layer=="play" and m.phase in ["chair","port","lab"]:
+	if layer=="play" and m.s.news and m.phase in ["chair","port","lab"]:
 		panel(365,top-95,1190,77,Color("072535f5"),Color("376276"))
 		fit(400,top-77,m.s.news,28,1120,MINT)
 	elif layer=="play" and m.phase=="knock":

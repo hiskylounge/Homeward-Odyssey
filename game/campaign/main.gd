@@ -118,7 +118,7 @@ func title():
 	elif exists:
 		label("저장 파일을 읽을 수 없습니다. 새 게임을 시작하면 기존 기록을 덮어씁니다.",24,"ffc58a")
 	option("새 게임",confirm_new if exists else begin.bind("P01"))
-	option("조종실에서 출항     ·     v0.17 첫 여섯 항해",start_voyage17)
+	option("조종실에서 출항     ·     v0.18 첫 여섯 항해",start_voyage018)
 	option("직접 조종     ·     v0.16 첫 여섯 항해",start_voyage6)
 	option("본편 통합 항해     ·     프롤로그에서 결말까지 18회",start_voyage18)
 	option("8회 항해     ·     프롤로그에서 장치 하나 고르기",start_route8)
@@ -126,6 +126,9 @@ func title():
 		option("개발용 진행 테스트",trials)
 		option("플레이 기록    ·    회차별 보기",play_records.bind(title))
 	option("종료",func(): get_tree().quit())
+
+func start_voyage018():
+	open_bridge(preload("res://campaign/voyage018/bridge.gd"))
 
 func start_voyage17():
 	open_bridge(preload("res://campaign/voyage17/bridge.gd"))

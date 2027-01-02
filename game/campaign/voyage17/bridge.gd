@@ -2,6 +2,8 @@ extends "res://campaign/voyage17/cabin.gd"
 signal closed
 const Save=preload("res://campaign/voyage18/storage.gd")
 var save_root="user://voyage17"
+var model_type=V
+var schema=17
 var store
 var unsafe=false
 var elapsed=0.
@@ -10,7 +12,7 @@ var fixed_seed=-1
 
 func _ready():
 	equipment()
-	store=Save.new(save_root,V,17)
+	store=Save.new(save_root,model_type,schema)
 	m=store.load_game()
 	notice=store.notice
 	home()
@@ -54,7 +56,7 @@ func begin():
 		notice="현재 항해를 보관할 수 없습니다. 이어 하기로 저장을 확인해 주세요."
 		home()
 		return
-	m=V.new(fixed_seed if fixed_seed>=0 else randi())
+	m=model_type.new(fixed_seed if fixed_seed>=0 else randi())
 	store.times=[]
 	persist()
 	enter()
@@ -235,6 +237,9 @@ func _input(ev):
 		pick=posmod(pick+dir,count) if pick>=0 else (0 if dir>0 else count-1)
 		play("select")
 
+func warp_seconds():
+	return V.WARP_SECONDS
+
 func _process(dt):
 	age+=dt
 	busy=maxf(0,busy-dt)
@@ -243,7 +248,7 @@ func _process(dt):
 		elapsed+=dt
 		if m.at_window:
 			transition+=minf(dt,.1)
-			if m.phase=="warp" and transition>=V.WARP_SECONDS: submit(V.ARRIVE)
+			if m.phase=="warp" and transition>=warp_seconds(): submit(V.ARRIVE)
 			elif m.phase=="arrival" and transition>=V.ARRIVAL_SECONDS: submit(V.RECEIVE)
 		elif course:
 			if warmup>0:

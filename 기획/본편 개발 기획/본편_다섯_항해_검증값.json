@@ -1,0 +1,8822 @@
+{
+ "revision": "01C v0.36 / 02 v0.24",
+ "basis": "2027-01-02. 시나리오 비교용 기획 데이터. 게임 세이브로 읽지 않는다.",
+ "traits": [
+  "연대",
+  "결단",
+  "경계",
+  "직시",
+  "자아"
+ ],
+ "definitions": {
+  "v": "누적 성향. delta도 같은 순서",
+  "W": "상쇄 원리",
+  "T": "베라 휴전",
+  "bond": "오르 유대",
+  "chain": "규소 연결 단계",
+  "choice": "감상은 null, 기록 키 A",
+  "approach": "DB 진입 선택 1 또는 2. 해당 없음은 null",
+  "minutes": "각 회차의 프롤로그 및 1~5막 예상 분. 개별 방문은 해당 방문 예상 분",
+  "pool": "1 무장 전, 2 전선, 3 정체 자각 뒤",
+  "after": "DB 후속 조건 원문. null은 현장 완결. 성역은 좌표와 두 성향을 추가 판정"
+ },
+ "sources": [
+  "Homeward_Odyssey_개발_발주서_밸런스_아트_사운드_일지_v6.xlsx",
+  "Homeward_Odyssey_핵심_서브스토리_21종_스크립트_v8.docx",
+  "Homeward_Odyssey_서브스토리_v9_마스터DB.xlsx",
+  "Homeward_Odyssey_항해일지_마스터DB_v6.xlsx",
+  "Homeward_Odyssey_메인_시나리오_대본_2부_3막-5막_엔딩5종_v6.docx",
+  "Homeward_Odyssey_메인_시나리오_대본_1부_프롤로그-2막_v6.docx",
+  "Homeward_Odyssey_스토리_기획서_v3.0.docx"
+ ],
+ "events": {
+  "S01": {
+   "title": "길잡이 등대",
+   "pool": 1,
+   "kind": "모드 연계",
+   "art": "Tier C",
+   "approachDeltas": [
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     1,
+     0
+    ]
+   ],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S01_A"
+    },
+    "B": {
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S01_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "journal": "LOG_S01_C"
+    }
+   },
+   "after": "B 선택 시: 다음 1막 비행에서 암초 위험 구간 사전 경고 표시 + 유랑선 선장의 짧은 감사 무전"
+  },
+  "S02": {
+   "title": "폭풍우 행성의 신호 수신",
+   "pool": 1,
+   "kind": "모드 연계",
+   "art": "Tier A",
+   "approachDeltas": [
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     1,
+     0
+    ]
+   ],
+   "results": {
+    "A": {
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S02_A"
+    },
+    "B": {
+     "delta": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "journal": "LOG_S02_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "journal": "LOG_S02_C"
+    }
+   },
+   "after": "A 선택 시: 다음 폭풍 성계 비행 시 우회 안전선 1회 표시 (B·C는 현장 여운 완결)"
+  },
+  "S03": {
+   "title": "전력 파동",
+   "pool": 1,
+   "kind": "모드 연계",
+   "art": "Tier B",
+   "approachDeltas": [
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     1,
+     0
+    ]
+   ],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "journal": "LOG_S03_A"
+    },
+    "B": {
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S03_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S03_C"
+    }
+   },
+   "after": null
+  },
+  "S04": {
+   "title": "어느 오래된 돌덩이 이야기",
+   "pool": 1,
+   "kind": "모드 연계",
+   "art": "Tier B",
+   "approachDeltas": [
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   ],
+   "results": {
+    "A": {
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S04_A"
+    },
+    "B": {
+     "delta": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "journal": "LOG_S04_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "journal": "LOG_S04_C"
+    }
+   },
+   "after": "A·C 선택 시: S10 수정 산맥 진입 전 규소 파동 선행 복선 로그 활성화"
+  },
+  "S05": {
+   "title": "은빛 바다의 분리된 쌍둥이",
+   "pool": 1,
+   "kind": "모드 연계",
+   "art": "Tier A",
+   "approachDeltas": [
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     1,
+     0,
+     0,
+     0,
+     0
+    ]
+   ],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "journal": "LOG_S05_A"
+    },
+    "B": {
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S05_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "journal": "LOG_S05_C"
+    }
+   },
+   "after": null
+  },
+  "S06": {
+   "title": "오염된 바다의 정화 유닛",
+   "pool": 1,
+   "kind": "모드 연계",
+   "art": "Tier B",
+   "approachDeltas": [
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   ],
+   "results": {
+    "A": {
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S06_A"
+    },
+    "B": {
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S06_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "journal": "LOG_S06_C"
+    }
+   },
+   "after": null
+  },
+  "S07": {
+   "title": "개미지옥의 탈출",
+   "pool": 1,
+   "kind": "모드 연계",
+   "art": "Tier B",
+   "approachDeltas": [
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   ],
+   "results": {
+    "A": {
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S07_A"
+    },
+    "B": {
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S07_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "journal": "LOG_S07_C"
+    }
+   },
+   "after": "A·B 선택 시: 다음 비행에서 안전 통로 표시 + 위험 장애물 사전 경고 + (A 선택 시) 수송선 선장의 감사 무전"
+  },
+  "S08": {
+   "title": "항로 비콘 수호",
+   "pool": 1,
+   "kind": "모드 연계",
+   "art": "Tier C",
+   "approachDeltas": [
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     1,
+     0
+    ]
+   ],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S08_A"
+    },
+    "B": {
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "journal": "LOG_S08_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "journal": "LOG_S08_C"
+    }
+   },
+   "after": "A 선택 시: 다음 2막 비행 구간 항로 유도선 점등 (B·C는 현장 여운 완결)"
+  },
+  "S09": {
+   "title": "잠들지 않는 행성",
+   "pool": 1,
+   "kind": "모드 연계",
+   "art": "Tier B",
+   "approachDeltas": [
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   ],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S09_A"
+    },
+    "B": {
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S09_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "journal": "LOG_S09_C"
+    }
+   },
+   "after": null
+  },
+  "S10": {
+   "title": "채굴 드릴과 비명지르는 수정 산맥",
+   "pool": 1,
+   "kind": "모드 연계",
+   "art": "Tier A",
+   "approachDeltas": [
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   ],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      1
+     ],
+     "journal": "LOG_S10_A"
+    },
+    "B": {
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S10_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "journal": "LOG_S10_C"
+    }
+   },
+   "after": "A 선택 시: 규소 체인 1/4 달성 — 성도에 다음 규소 공명(S58) 단서 점등"
+  },
+  "S11": {
+   "title": "데이터 유배지",
+   "pool": 1,
+   "kind": "모드 연계",
+   "art": "Tier B",
+   "approachDeltas": [
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   ],
+   "results": {
+    "A": {
+     "delta": [
+      1,
+      0,
+      0,
+      1,
+      0
+     ],
+     "journal": "LOG_S11_A"
+    },
+    "B": {
+     "delta": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "journal": "LOG_S11_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S11_C"
+    }
+   },
+   "after": null
+  },
+  "S12": {
+   "title": "강철 도금 이식",
+   "pool": 1,
+   "kind": "모드 연계",
+   "art": "Tier B",
+   "approachDeltas": [
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     1,
+     0
+    ]
+   ],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "journal": "LOG_S12_A"
+    },
+    "B": {
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S12_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "journal": "LOG_S12_C"
+    }
+   },
+   "after": null
+  },
+  "S13": {
+   "title": "회색 지대",
+   "pool": 1,
+   "kind": "모드 연계",
+   "art": "Tier B",
+   "approachDeltas": [
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     1,
+     0
+    ]
+   ],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "journal": "LOG_S13_A"
+    },
+    "B": {
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S13_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "journal": "LOG_S13_C"
+    }
+   },
+   "after": "A·C 선택 시: 다음 2막 진입 구간에서 경계 포탑 사각지대 안내 1회 제공"
+  },
+  "S14": {
+   "title": "은빛 수호자",
+   "pool": 1,
+   "kind": "모드 연계",
+   "art": "Tier B",
+   "approachDeltas": [
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     1,
+     0,
+     0,
+     0,
+     0
+    ]
+   ],
+   "results": {
+    "A": {
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S14_A"
+    },
+    "B": {
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S14_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "journal": "LOG_S14_C"
+    }
+   },
+   "after": null
+  },
+  "S15": {
+   "title": "대도적의 요람",
+   "pool": 1,
+   "kind": "현장 판단",
+   "art": "Tier B",
+   "approachDeltas": [],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "journal": "LOG_S15_A"
+    },
+    "B": {
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S15_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "journal": "LOG_S15_C"
+    }
+   },
+   "after": "A 선택 시: 2막 변방 비행에서 해적 매복 조우 확률 감소 + 민간 수송선 짧은 무전"
+  },
+  "S16": {
+   "title": "수백년의 수신",
+   "pool": 1,
+   "kind": "감상",
+   "art": "Tier C",
+   "approachDeltas": [],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S16_A"
+    }
+   },
+   "after": null
+  },
+  "S17": {
+   "title": "끝없는 여름의 밭을 일구는 유닛",
+   "pool": 1,
+   "kind": "현장 판단",
+   "art": "Tier A",
+   "approachDeltas": [],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      1
+     ],
+     "journal": "LOG_S17_A"
+    },
+    "B": {
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S17_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "journal": "LOG_S17_C"
+    }
+   },
+   "after": null
+  },
+  "S18": {
+   "title": "고장난 중계 위성",
+   "pool": 1,
+   "kind": "감상",
+   "art": "Tier C",
+   "approachDeltas": [],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S18_A"
+    }
+   },
+   "after": null
+  },
+  "S19": {
+   "title": "고뇌의 시간",
+   "pool": 1,
+   "kind": "현장 판단",
+   "art": "Tier B",
+   "approachDeltas": [],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S19_A"
+    },
+    "B": {
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S19_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "journal": "LOG_S19_C"
+    }
+   },
+   "after": null
+  },
+  "S20": {
+   "title": "충전소의 묵묵한 정비공",
+   "pool": 1,
+   "kind": "현장 판단",
+   "art": "Tier B",
+   "approachDeltas": [],
+   "results": {
+    "A": {
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S20_A"
+    },
+    "B": {
+     "delta": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "journal": "LOG_S20_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "journal": "LOG_S20_C"
+    }
+   },
+   "after": null
+  },
+  "S21": {
+   "title": "난파선의 마지막 희망",
+   "pool": 1,
+   "kind": "현장 판단",
+   "art": "Tier B",
+   "approachDeltas": [],
+   "results": {
+    "A": {
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S21_A"
+    },
+    "B": {
+     "delta": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "journal": "LOG_S21_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "journal": "LOG_S21_C"
+    }
+   },
+   "after": "A·C 선택 시: 다음 2막 비행에서 조난선 생존자가 보내는 짧은 위험 구역 경고 무전 1회 수신"
+  },
+  "S22": {
+   "title": "17억의 방전된 별",
+   "pool": 1,
+   "kind": "현장 판단",
+   "art": "Tier B",
+   "approachDeltas": [],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S22_A"
+    },
+    "B": {
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "journal": "LOG_S22_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "journal": "LOG_S22_C"
+    }
+   },
+   "after": null
+  },
+  "S23": {
+   "title": "빌리지",
+   "pool": 1,
+   "kind": "현장 판단",
+   "art": "Tier B",
+   "approachDeltas": [],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "journal": "LOG_S23_A"
+    },
+    "B": {
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S23_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "journal": "LOG_S23_C"
+    }
+   },
+   "after": null
+  },
+  "S24": {
+   "title": "영원한 산성비와 녹슨 계급",
+   "pool": 1,
+   "kind": "현장 판단",
+   "art": "Tier B",
+   "approachDeltas": [],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S24_A"
+    },
+    "B": {
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S24_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "journal": "LOG_S24_C"
+    }
+   },
+   "after": null
+  },
+  "S25": {
+   "title": "기억 제한 구역",
+   "pool": 1,
+   "kind": "현장 판단",
+   "art": "Tier A",
+   "approachDeltas": [],
+   "results": {
+    "A": {
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      1
+     ],
+     "journal": "LOG_S25_A"
+    },
+    "B": {
+     "delta": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "journal": "LOG_S25_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S25_C"
+    }
+   },
+   "after": "B 선택 시: 다음 2막 비행에서 정밀 항로 유도선 1회 표시 (A·C는 현장 여운 완결)"
+  },
+  "S26": {
+   "title": "자동 연산 AI",
+   "pool": 1,
+   "kind": "현장 판단",
+   "art": "Tier B",
+   "approachDeltas": [],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "journal": "LOG_S26_A"
+    },
+    "B": {
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S26_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "journal": "LOG_S26_C"
+    }
+   },
+   "after": null
+  },
+  "S27": {
+   "title": "가짜 낙원의 데이터 징수원",
+   "pool": 1,
+   "kind": "모드 연계",
+   "art": "Tier B",
+   "approachDeltas": [
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     1,
+     0
+    ]
+   ],
+   "results": {
+    "A": {
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S27_A"
+    },
+    "B": {
+     "delta": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "journal": "LOG_S27_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "journal": "LOG_S27_C"
+    }
+   },
+   "after": "B 선택 시: 다음 2막 성계 비행 시 숨은 우회 항로 1곳 표시 (A·C는 현장 여운 완결)"
+  },
+  "S28": {
+   "title": "잠자는 전사의 유품",
+   "pool": 1,
+   "kind": "현장 판단",
+   "art": "Tier A",
+   "approachDeltas": [],
+   "results": {
+    "A": {
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S28_A"
+    },
+    "B": {
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "journal": "LOG_S28_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "journal": "LOG_S28_C"
+    }
+   },
+   "after": "B 선택 시: 3~4막 포식자 정체 추리 아카이브에 '식별 파형' 핵심 단서 추가"
+  },
+  "S29": {
+   "title": "마지막 생체 외계인의 메시지",
+   "pool": 1,
+   "kind": "감상",
+   "art": "Tier C",
+   "approachDeltas": [],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S29_A"
+    }
+   },
+   "after": null
+  },
+  "S30": {
+   "title": "가장 작은 나사를 깎는 기계장인",
+   "pool": 1,
+   "kind": "감상",
+   "art": "Tier B",
+   "approachDeltas": [],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S30_A"
+    }
+   },
+   "after": null
+  },
+  "S31": {
+   "title": "마지막 배터리를 건넨 구형 로봇",
+   "pool": 1,
+   "kind": "감상",
+   "art": "Tier B",
+   "approachDeltas": [],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S31_A"
+    }
+   },
+   "after": null
+  },
+  "S32": {
+   "title": "대화가 어긋난 두 시간의 정거장",
+   "pool": 1,
+   "kind": "감상",
+   "art": "Tier C",
+   "approachDeltas": [],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S32_A"
+    }
+   },
+   "after": null
+  },
+  "S33": {
+   "title": "버려진 구형 기계와 풍화된 바위의 묘비",
+   "pool": 1,
+   "kind": "감상",
+   "art": "Tier B",
+   "approachDeltas": [],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S33_A"
+    }
+   },
+   "after": null
+  },
+  "S34": {
+   "title": "황무지에 홀로 고대 씨앗을 심는 노인",
+   "pool": 1,
+   "kind": "감상",
+   "art": "Tier B",
+   "approachDeltas": [],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S34_A"
+    }
+   },
+   "after": null
+  },
+  "S35": {
+   "title": "우주 거울",
+   "pool": 2,
+   "kind": "모드 연계",
+   "art": "Tier C",
+   "approachDeltas": [
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   ],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      1
+     ],
+     "journal": "LOG_S35_A"
+    },
+    "B": {
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S35_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "journal": "LOG_S35_C"
+    }
+   },
+   "after": "C 선택 시: 4막 정체 자각 전 '생체 반사 파형' 단서 로그 추가"
+  },
+  "S36": {
+   "title": "격리 구역",
+   "pool": 2,
+   "kind": "모드 연계",
+   "art": "Tier B",
+   "approachDeltas": [
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   ],
+   "results": {
+    "A": {
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S36_A"
+    },
+    "B": {
+     "delta": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "journal": "LOG_S36_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "journal": "LOG_S36_C"
+    }
+   },
+   "after": "A·C 선택 시: 다음 3막 전선 비행에서 의료선이 공유한 검문 사각지대 경고 1회 표시"
+  },
+  "S37": {
+   "title": "신경 노이즈의 거울",
+   "pool": 2,
+   "kind": "모드 연계",
+   "art": "Tier C",
+   "approachDeltas": [
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   ],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S37_A"
+    },
+    "B": {
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "journal": "LOG_S37_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "journal": "LOG_S37_C"
+    }
+   },
+   "after": "C 선택 시: 4막 파동 대조 아카이브에 '원형 노이즈 파형' 단서 추가"
+  },
+  "S38": {
+   "title": "고깃덩어리 격리 구역",
+   "pool": 2,
+   "kind": "모드 연계",
+   "art": "Tier A",
+   "approachDeltas": [
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     1,
+     0
+    ]
+   ],
+   "results": {
+    "A": {
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S38_A"
+    },
+    "B": {
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      1
+     ],
+     "journal": "LOG_S38_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S38_C"
+    }
+   },
+   "after": null
+  },
+  "S39": {
+   "title": "가짜 기억의 빙하 균열",
+   "pool": 2,
+   "kind": "모드 연계",
+   "art": "Tier B",
+   "approachDeltas": [
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     1,
+     0
+    ]
+   ],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "journal": "LOG_S39_A"
+    },
+    "B": {
+     "delta": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "journal": "LOG_S39_B"
+    },
+    "C": {
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S39_C"
+    }
+   },
+   "after": null
+  },
+  "S40": {
+   "title": "공명 주파수 차단 벙커",
+   "pool": 2,
+   "kind": "모드 연계",
+   "art": "Tier A",
+   "approachDeltas": [
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     1,
+     0
+    ]
+   ],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S40_A"
+    },
+    "B": {
+     "delta": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "journal": "LOG_S40_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "journal": "LOG_S40_C"
+    }
+   },
+   "after": "A·C 선택 시: 5막 돌파전 지원 해금 — 모체 공명파 교란 대역 데이터 확보"
+  },
+  "S41": {
+   "title": "유기물 해부 기록실",
+   "pool": 2,
+   "kind": "모드 연계",
+   "art": "Tier B",
+   "approachDeltas": [
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   ],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "journal": "LOG_S41_A"
+    },
+    "B": {
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S41_B"
+    },
+    "C": {
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S41_C"
+    }
+   },
+   "after": "A 선택 시: 4막 정체 자각 시 포식 생체 구조 이해 대사·기록 보강"
+  },
+  "S42": {
+   "title": "무소속 용병단의 생체 검문",
+   "pool": 2,
+   "kind": "모드 연계",
+   "art": "Tier C",
+   "approachDeltas": [
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     1,
+     0,
+     0
+    ]
+   ],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S42_A"
+    },
+    "B": {
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S42_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "journal": "LOG_S42_C"
+    }
+   },
+   "after": "A·B·C 선택 시: 5막 돌파전 지원 해금 — 외곽 밀수·우회 항로 좌표 확보"
+  },
+  "S43": {
+   "title": "고철 요새의 데이터 납치극",
+   "pool": 2,
+   "kind": "모드 연계",
+   "art": "Tier B",
+   "approachDeltas": [
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   ],
+   "results": {
+    "A": {
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S43_A"
+    },
+    "B": {
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "journal": "LOG_S43_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S43_C"
+    }
+   },
+   "after": null
+  },
+  "S44": {
+   "title": "기생 기계 여왕의 포식선",
+   "pool": 2,
+   "kind": "모드 연계",
+   "art": "Tier C",
+   "approachDeltas": [
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   ],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S44_A"
+    },
+    "B": {
+     "delta": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "journal": "LOG_S44_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "journal": "LOG_S44_C"
+    }
+   },
+   "after": null
+  },
+  "S45": {
+   "title": "심우주 약탈자 '스캐빈저'",
+   "pool": 2,
+   "kind": "모드 연계",
+   "art": "Tier B",
+   "approachDeltas": [
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   ],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "journal": "LOG_S45_A"
+    },
+    "B": {
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S45_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "journal": "LOG_S45_C"
+    }
+   },
+   "after": "A 선택 시: 다음 3막 비행에서 해방된 죄수선 1척이 위험 매복 좌표를 무전으로 알림"
+  },
+  "S46": {
+   "title": "무인 시뮬레이션 전쟁터",
+   "pool": 2,
+   "kind": "모드 연계",
+   "art": "Tier B",
+   "approachDeltas": [
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   ],
+   "results": {
+    "A": {
+     "delta": [
+      1,
+      0,
+      0,
+      1,
+      0
+     ],
+     "journal": "LOG_S46_A"
+    },
+    "B": {
+     "delta": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "journal": "LOG_S46_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S46_C"
+    }
+   },
+   "after": "A 선택 시: 3막 다음 비행 구간에 안전 유도 비콘 불빛 표시"
+  },
+  "S47": {
+   "title": "0.01% 오차의 심판소",
+   "pool": 2,
+   "kind": "모드 연계",
+   "art": "Tier B",
+   "approachDeltas": [
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   ],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S47_A"
+    },
+    "B": {
+     "delta": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "journal": "LOG_S47_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      1
+     ],
+     "journal": "LOG_S47_C"
+    }
+   },
+   "after": null
+  },
+  "S48": {
+   "title": "신경 덮어쓰기 병동",
+   "pool": 2,
+   "kind": "현장 판단",
+   "art": "Tier A",
+   "approachDeltas": [],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "journal": "LOG_S48_A"
+    },
+    "B": {
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S48_B"
+    },
+    "C": {
+     "delta": [
+      1,
+      0,
+      0,
+      1,
+      0
+     ],
+     "journal": "LOG_S48_C"
+    }
+   },
+   "after": null
+  },
+  "S49": {
+   "title": "모방자의 방",
+   "pool": 2,
+   "kind": "현장 판단",
+   "art": "Tier A",
+   "approachDeltas": [],
+   "results": {
+    "A": {
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S49_A"
+    },
+    "B": {
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "journal": "LOG_S49_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "journal": "LOG_S49_C"
+    }
+   },
+   "after": null
+  },
+  "S50": {
+   "title": "기억을 파는 데이터 소각장",
+   "pool": 2,
+   "kind": "현장 판단",
+   "art": "Tier B",
+   "approachDeltas": [],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "journal": "LOG_S50_A"
+    },
+    "B": {
+     "delta": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "journal": "LOG_S50_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S50_C"
+    }
+   },
+   "after": null
+  },
+  "S51": {
+   "title": "두 개의 심장 박동",
+   "pool": 2,
+   "kind": "현장 판단",
+   "art": "Tier C",
+   "approachDeltas": [],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "journal": "LOG_S51_A"
+    },
+    "B": {
+     "delta": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "journal": "LOG_S51_B"
+    },
+    "C": {
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S51_C"
+    }
+   },
+   "after": null
+  },
+  "S52": {
+   "title": "블랙박스 연산 점술가",
+   "pool": 2,
+   "kind": "현장 판단",
+   "art": "Tier A",
+   "approachDeltas": [],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "journal": "LOG_S52_A"
+    },
+    "B": {
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "journal": "LOG_S52_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "journal": "LOG_S52_C"
+    }
+   },
+   "after": null
+  },
+  "S53": {
+   "title": "고통 삭제 패치의 온실",
+   "pool": 2,
+   "kind": "현장 판단",
+   "art": "Tier B",
+   "approachDeltas": [],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S53_A"
+    },
+    "B": {
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S53_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "journal": "LOG_S53_C"
+    }
+   },
+   "after": null
+  },
+  "S54": {
+   "title": "폐기 코어 공장",
+   "pool": 2,
+   "kind": "현장 판단",
+   "art": "Tier B",
+   "approachDeltas": [],
+   "results": {
+    "A": {
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S54_A"
+    },
+    "B": {
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      1
+     ],
+     "journal": "LOG_S54_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "journal": "LOG_S54_C"
+    }
+   },
+   "after": null
+  },
+  "S55": {
+   "title": "공감 회로가 바이러스인 제국",
+   "pool": 2,
+   "kind": "현장 판단",
+   "art": "Tier B",
+   "approachDeltas": [],
+   "results": {
+    "A": {
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S55_A"
+    },
+    "B": {
+     "delta": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "journal": "LOG_S55_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      1
+     ],
+     "journal": "LOG_S55_C"
+    }
+   },
+   "after": null
+  },
+  "S56": {
+   "title": "수명을 거래하는 시간 전당포",
+   "pool": 2,
+   "kind": "현장 판단",
+   "art": "Tier B",
+   "approachDeltas": [],
+   "results": {
+    "A": {
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S56_A"
+    },
+    "B": {
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "journal": "LOG_S56_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S56_C"
+    }
+   },
+   "after": null
+  },
+  "S57": {
+   "title": "보급 코어 강탈 미수 사건",
+   "pool": 2,
+   "kind": "현장 판단",
+   "art": "Tier C",
+   "approachDeltas": [],
+   "results": {
+    "A": {
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S57_A"
+    },
+    "B": {
+     "delta": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "journal": "LOG_S57_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "journal": "LOG_S57_C"
+    }
+   },
+   "after": "A·C 선택 시: 3막 다음 비행에서 봉쇄 구역 우회 통로 1곳 표시"
+  },
+  "S58": {
+   "title": "수정 골렘 행성의 밀렵 함대",
+   "pool": 2,
+   "kind": "모드 연계",
+   "art": "Tier A",
+   "approachDeltas": [
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   ],
+   "results": {
+    "A": {
+     "delta": [
+      1,
+      0,
+      0,
+      1,
+      0
+     ],
+     "journal": "LOG_S58_A"
+    },
+    "B": {
+     "delta": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "journal": "LOG_S58_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "journal": "LOG_S58_C"
+    }
+   },
+   "after": "A 선택 시: 규소 체인 2/4 달성 — 성도에 다음 규소 공명(S73) 단서 점등"
+  },
+  "S59": {
+   "title": "혜성 아카이브의 마지막 사서",
+   "pool": 2,
+   "kind": "감상",
+   "art": "Tier B",
+   "approachDeltas": [],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S59_A"
+    }
+   },
+   "after": null
+  },
+  "S60": {
+   "title": "유리병 속의 은하",
+   "pool": 2,
+   "kind": "감상",
+   "art": "Tier C",
+   "approachDeltas": [],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S60_A"
+    }
+   },
+   "after": null
+  },
+  "S61": {
+   "title": "폐기된 정찰 개체 #01~#08",
+   "pool": 2,
+   "kind": "현장 판단",
+   "art": "Tier A",
+   "approachDeltas": [],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      0,
+      0,
+      2,
+      0
+     ],
+     "journal": "LOG_S61_A"
+    },
+    "B": {
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "journal": "LOG_S61_B"
+    }
+   },
+   "after": null
+  },
+  "S62": {
+   "title": "붉은 사막의 녹슨 기계",
+   "pool": 2,
+   "kind": "감상",
+   "art": "Tier B",
+   "approachDeltas": [],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S62_A"
+    }
+   },
+   "after": null
+  },
+  "S63": {
+   "title": "그림자가 길어지는 시간",
+   "pool": 2,
+   "kind": "감상",
+   "art": "Tier B",
+   "approachDeltas": [],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S63_A"
+    }
+   },
+   "after": null
+  },
+  "S64": {
+   "title": "인공 '생체 시대' 테마파크",
+   "pool": 2,
+   "kind": "감상",
+   "art": "Tier B",
+   "approachDeltas": [],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S64_A"
+    }
+   },
+   "after": null
+  },
+  "S65": {
+   "title": "끝나지 않은 방어선",
+   "pool": 2,
+   "kind": "감상",
+   "art": "Tier B",
+   "approachDeltas": [],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S65_A"
+    }
+   },
+   "after": null
+  },
+  "S66": {
+   "title": "기억의 용광로",
+   "pool": 3,
+   "kind": "모드 연계",
+   "art": "Tier A",
+   "approachDeltas": [
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   ],
+   "results": {
+    "A": {
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      1
+     ],
+     "journal": "LOG_S66_A"
+    },
+    "B": {
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S66_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "journal": "LOG_S66_C"
+    }
+   },
+   "after": "C 선택 시: 엔딩 A 기저 파동 상쇄 연출의 과학적 개연성·아카이브 보강"
+  },
+  "S67": {
+   "title": "망령의 기억 회랑",
+   "pool": 3,
+   "kind": "모드 연계",
+   "art": "Tier C",
+   "approachDeltas": [
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   ],
+   "results": {
+    "A": {
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S67_A"
+    },
+    "B": {
+     "delta": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "journal": "LOG_S67_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "journal": "LOG_S67_C"
+    }
+   },
+   "after": null
+  },
+  "S68": {
+   "title": "환영의 식탁",
+   "pool": 3,
+   "kind": "모드 연계",
+   "art": "Tier A",
+   "approachDeltas": [
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   ],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "journal": "LOG_S68_A"
+    },
+    "B": {
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "journal": "LOG_S68_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "journal": "LOG_S68_C"
+    }
+   },
+   "after": null
+  },
+  "S69": {
+   "title": "차가운 정화기의 결투",
+   "pool": 3,
+   "kind": "모드 연계",
+   "art": "Tier B",
+   "approachDeltas": [
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   ],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S69_A"
+    },
+    "B": {
+     "delta": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "journal": "LOG_S69_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      1
+     ],
+     "journal": "LOG_S69_C"
+    }
+   },
+   "after": null
+  },
+  "S70": {
+   "title": "정화",
+   "pool": 3,
+   "kind": "모드 연계",
+   "art": "Tier B",
+   "approachDeltas": [
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   ],
+   "results": {
+    "A": {
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S70_A"
+    },
+    "B": {
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S70_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "journal": "LOG_S70_C"
+    }
+   },
+   "after": null
+  },
+  "S71": {
+   "title": "기계 연합 봉쇄망 돌파",
+   "pool": 3,
+   "kind": "모드 연계",
+   "art": "Tier C",
+   "approachDeltas": [
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   ],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S71_A"
+    },
+    "B": {
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "journal": "LOG_S71_B"
+    },
+    "C": {
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S71_C"
+    }
+   },
+   "after": "A·B·C 선택 시: 5막 돌파전 지원 해금 — 기계 연합 봉쇄망 사각지대 및 통과 타이밍 확보"
+  },
+  "S72": {
+   "title": "성간 전장 한복판 강행 돌파",
+   "pool": 3,
+   "kind": "모드 연계",
+   "art": "Tier B",
+   "approachDeltas": [
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   ],
+   "results": {
+    "A": {
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S72_A"
+    },
+    "B": {
+     "delta": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "journal": "LOG_S72_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "journal": "LOG_S72_C"
+    }
+   },
+   "after": null
+  },
+  "S73": {
+   "title": "궤도 방주와 버려진 지반",
+   "pool": 3,
+   "kind": "모드 연계",
+   "art": "Tier A",
+   "approachDeltas": [
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   ],
+   "results": {
+    "A": {
+     "delta": [
+      1,
+      0,
+      0,
+      1,
+      0
+     ],
+     "journal": "LOG_S73_A"
+    },
+    "B": {
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S73_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S73_C"
+    }
+   },
+   "after": "A 선택 시: 규소 체인 3/4 달성 — 성도에 최종 규소 성역(S87) 좌표 개방"
+  },
+  "S74": {
+   "title": "유령역 13호의 생체 표본실",
+   "pool": 3,
+   "kind": "현장 판단",
+   "art": "Tier B",
+   "approachDeltas": [],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "journal": "LOG_S74_A"
+    },
+    "B": {
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S74_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "journal": "LOG_S74_C"
+    }
+   },
+   "after": null
+  },
+  "S75": {
+   "title": "분열하는 두 개의 심장 박동",
+   "pool": 3,
+   "kind": "현장 판단",
+   "art": "Tier A",
+   "approachDeltas": [],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      2
+     ],
+     "journal": "LOG_S75_A"
+    },
+    "B": {
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S75_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S75_C"
+    }
+   },
+   "after": null
+  },
+  "S76": {
+   "title": "복수귀의 마지막 총구",
+   "pool": 3,
+   "kind": "현장 판단",
+   "art": "Tier B",
+   "approachDeltas": [],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S76_A"
+    },
+    "B": {
+     "delta": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "journal": "LOG_S76_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "journal": "LOG_S76_C"
+    }
+   },
+   "after": null
+  },
+  "S77": {
+   "title": "생체 반응 자동 프로토콜",
+   "pool": 3,
+   "kind": "현장 판단",
+   "art": "Tier C",
+   "approachDeltas": [],
+   "results": {
+    "A": {
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S77_A"
+    },
+    "B": {
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S77_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "journal": "LOG_S77_C"
+    }
+   },
+   "after": null
+  },
+  "S78": {
+   "title": "폭주하는 공명 반사",
+   "pool": 3,
+   "kind": "현장 판단",
+   "art": "Tier A",
+   "approachDeltas": [],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S78_A"
+    },
+    "B": {
+     "delta": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "journal": "LOG_S78_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "journal": "LOG_S78_C"
+    }
+   },
+   "after": "C 선택 시: 5막 돌파전 모체 공명 발작 구간에서 자동 1회 완충 보호"
+  },
+  "S79": {
+   "title": "모체의 달콤한 공명",
+   "pool": 3,
+   "kind": "현장 판단",
+   "art": "Tier A",
+   "approachDeltas": [],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      2
+     ],
+     "journal": "LOG_S79_A"
+    },
+    "B": {
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "journal": "LOG_S79_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "journal": "LOG_S79_C"
+    }
+   },
+   "after": "B 선택 시: 5막 돌파전 모체 함대 약점·화망 예고 표시"
+  },
+  "S80": {
+   "title": "군체 강제 동기화",
+   "pool": 3,
+   "kind": "현장 판단",
+   "art": "Tier C",
+   "approachDeltas": [],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "journal": "LOG_S80_A"
+    },
+    "B": {
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S80_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "journal": "LOG_S80_C"
+    }
+   },
+   "after": "B·C 선택 시: 5막 돌파전 지원 해금 — 군체 척후선 이동 암호 및 매복 회피선 확보"
+  },
+  "S81": {
+   "title": "반란군의 무모한 돌격",
+   "pool": 3,
+   "kind": "현장 판단",
+   "art": "Tier C",
+   "approachDeltas": [],
+   "results": {
+    "A": {
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S81_A"
+    },
+    "B": {
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "journal": "LOG_S81_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "journal": "LOG_S81_C"
+    }
+   },
+   "after": "A 선택 시: 5막 돌파전 지원 해금 — 살아남은 기계 저항군 잔여 함대가 측면 혼전 지원"
+  },
+  "S82": {
+   "title": "성간 전쟁",
+   "pool": 3,
+   "kind": "현장 판단",
+   "art": "Tier B",
+   "approachDeltas": [],
+   "results": {
+    "A": {
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S82_A"
+    },
+    "B": {
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "journal": "LOG_S82_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S82_C"
+    }
+   },
+   "after": "A·B 선택 시: 5막 돌파전 지원 해금 — 양 진영 교전 공백 틈새 좌표 확보"
+  },
+  "S83": {
+   "title": "가짜 생체 조난 신호의 함정",
+   "pool": 3,
+   "kind": "현장 판단",
+   "art": "Tier C",
+   "approachDeltas": [],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S83_A"
+    },
+    "B": {
+     "delta": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "journal": "LOG_S83_B"
+    },
+    "C": {
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "journal": "LOG_S83_C"
+    }
+   },
+   "after": "A 선택 시: 다음 5막 진입 직전 우회 항로 경고 1회 수신 (B·C는 현장 여운 완결)"
+  },
+  "S84": {
+   "title": "꿈속에 비친 낯선 시선의 식탁",
+   "pool": 3,
+   "kind": "감상",
+   "art": "Tier A",
+   "approachDeltas": [],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S84_A"
+    }
+   },
+   "after": null
+  },
+  "S85": {
+   "title": "이름 없는 젊은 전사의 묘비",
+   "pool": 3,
+   "kind": "감상",
+   "art": "Tier B",
+   "approachDeltas": [],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S85_A"
+    }
+   },
+   "after": null
+  },
+  "S86": {
+   "title": "난파선의 일지",
+   "pool": 3,
+   "kind": "감상",
+   "art": "Tier B",
+   "approachDeltas": [],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S86_A"
+    }
+   },
+   "after": null
+  },
+  "S87": {
+   "title": "무기를 버린 규소 성역의 파동",
+   "pool": 3,
+   "kind": "감상",
+   "art": "Tier A",
+   "approachDeltas": [],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S87_A"
+    }
+   },
+   "after": "규소 체인 4/4 완주 — 1순위 히든 엔딩 E 『제3의 고향 — 규소 성역』 해금 조건 충족"
+  },
+  "S88": {
+   "title": "상처 입은 유성우 속의 비행",
+   "pool": 3,
+   "kind": "감상",
+   "art": "Tier C",
+   "approachDeltas": [],
+   "results": {
+    "A": {
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "journal": "LOG_S88_A"
+    }
+   },
+   "after": null
+  }
+ },
+ "examples": [
+  {
+   "name": "구조 우선",
+   "gear": "번역기",
+   "seekTruce": true,
+   "steps": [
+    {
+     "id": "P-1",
+     "v": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "bond": 0,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "회중시계를 집고 격벽 너머의 소리를 따라 뛴다."
+    },
+    {
+     "id": "P-2",
+     "v": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "bond": 1,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "오르를 부축한다."
+    },
+    {
+     "id": "P-3",
+     "v": [
+      2,
+      0,
+      0,
+      0,
+      0
+     ],
+     "bond": 1,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "번역기 장착"
+    },
+    {
+     "id": "1-1",
+     "v": [
+      2,
+      0,
+      0,
+      0,
+      0
+     ],
+     "bond": 1,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "엔진을 낮추고 회중시계에 손을 얹는다."
+    },
+    {
+     "id": "01",
+     "v": [
+      3,
+      0,
+      0,
+      0,
+      0
+     ],
+     "bond": 1,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "offers": [
+      "S02",
+      "S01"
+     ],
+     "event": "S02",
+     "mode": "플래피",
+     "approach": 1,
+     "choice": "A",
+     "log": "LOG_S02_A",
+     "minutes": 5
+    },
+    {
+     "id": "02",
+     "v": [
+      3,
+      0,
+      0,
+      1,
+      1
+     ],
+     "bond": 1,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      1
+     ],
+     "offers": [
+      "S17",
+      "S20"
+     ],
+     "event": "S17",
+     "mode": "현장 선택",
+     "approach": null,
+     "choice": "A",
+     "log": "LOG_S17_A",
+     "minutes": 3
+    },
+    {
+     "id": "1-2",
+     "v": [
+      3,
+      0,
+      0,
+      2,
+      1
+     ],
+     "bond": 2,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "action": "마지막 음성을 남기고 두 번 두드린다."
+    },
+    {
+     "id": "03",
+     "v": [
+      4,
+      0,
+      0,
+      2,
+      1
+     ],
+     "bond": 2,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "offers": [
+      "S07",
+      "S04"
+     ],
+     "event": "S07",
+     "mode": "플래피",
+     "approach": 2,
+     "choice": "A",
+     "log": "LOG_S07_A",
+     "minutes": 5
+    },
+    {
+     "id": "04",
+     "v": [
+      4,
+      0,
+      0,
+      2,
+      1
+     ],
+     "bond": 2,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "offers": [
+      "S31",
+      "S29"
+     ],
+     "event": "S31",
+     "mode": "감상",
+     "approach": null,
+     "choice": null,
+     "log": "LOG_S31_A",
+     "minutes": 1
+    },
+    {
+     "id": "1-3",
+     "v": [
+      4,
+      0,
+      0,
+      2,
+      1
+     ],
+     "bond": 2,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "파편 사이를 날아 아크-벨에 진입한다."
+    },
+    {
+     "id": "2-1",
+     "v": [
+      4,
+      0,
+      0,
+      2,
+      1
+     ],
+     "bond": 2,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "항구를 가로질러 성도를 조회한다."
+    },
+    {
+     "id": "05",
+     "v": [
+      5,
+      0,
+      0,
+      2,
+      1
+     ],
+     "bond": 2,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "offers": [
+      "S09",
+      "S05"
+     ],
+     "event": "S09",
+     "mode": "행성런",
+     "approach": 1,
+     "choice": "B",
+     "log": "LOG_S09_B",
+     "minutes": 5
+    },
+    {
+     "id": "06",
+     "v": [
+      6,
+      0,
+      0,
+      2,
+      1
+     ],
+     "bond": 2,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "offers": [
+      "S25",
+      "S21"
+     ],
+     "event": "S21",
+     "mode": "현장 선택",
+     "approach": null,
+     "choice": "A",
+     "log": "LOG_S21_A",
+     "minutes": 3
+    },
+    {
+     "id": "2-2",
+     "v": [
+      6,
+      0,
+      0,
+      2,
+      2
+     ],
+     "bond": 2,
+     "W": true,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "action": "원리만 남기고 내 몸에 대한 질문을 접는다."
+    },
+    {
+     "id": "07",
+     "v": [
+      6,
+      1,
+      0,
+      2,
+      2
+     ],
+     "bond": 2,
+     "W": true,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "offers": [
+      "S10",
+      "S06"
+     ],
+     "event": "S10",
+     "mode": "플래피",
+     "approach": 2,
+     "choice": "B",
+     "log": "LOG_S10_B",
+     "minutes": 5
+    },
+    {
+     "id": "08",
+     "v": [
+      7,
+      1,
+      0,
+      2,
+      2
+     ],
+     "bond": 2,
+     "W": true,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "offers": [
+      "S28",
+      "S23"
+     ],
+     "event": "S28",
+     "mode": "현장 선택",
+     "approach": null,
+     "choice": "A",
+     "log": "LOG_S28_A",
+     "minutes": 3
+    },
+    {
+     "id": "2-3",
+     "v": [
+      8,
+      1,
+      0,
+      2,
+      2
+     ],
+     "bond": 3,
+     "W": true,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "오르의 두드림에 답한다."
+    },
+    {
+     "id": "09",
+     "v": [
+      9,
+      1,
+      0,
+      2,
+      2
+     ],
+     "bond": 3,
+     "W": true,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "offers": [
+      "S49",
+      "S48"
+     ],
+     "event": "S49",
+     "mode": "현장 선택",
+     "approach": null,
+     "choice": "A",
+     "log": "LOG_S49_A",
+     "minutes": 3
+    },
+    {
+     "id": "3-1",
+     "v": [
+      9,
+      1,
+      0,
+      2,
+      2
+     ],
+     "bond": 3,
+     "W": true,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "잔해를 피하고 전방 사격선을 뚫는다."
+    },
+    {
+     "id": "10",
+     "v": [
+      10,
+      1,
+      0,
+      2,
+      2
+     ],
+     "bond": 3,
+     "W": true,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "offers": [
+      "S40",
+      "S42"
+     ],
+     "event": "S42",
+     "mode": "슈팅",
+     "approach": 1,
+     "choice": "B",
+     "log": "LOG_S42_B",
+     "minutes": 5
+    },
+    {
+     "id": "11",
+     "v": [
+      10,
+      1,
+      0,
+      3,
+      2
+     ],
+     "bond": 3,
+     "W": true,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "offers": [
+      "S61",
+      "S51"
+     ],
+     "event": "S51",
+     "mode": "현장 선택",
+     "approach": null,
+     "choice": "A",
+     "log": "LOG_S51_A",
+     "minutes": 3
+    },
+    {
+     "id": "12",
+     "v": [
+      11,
+      1,
+      0,
+      3,
+      2
+     ],
+     "bond": 3,
+     "W": true,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "offers": [
+      "S41",
+      "S46"
+     ],
+     "event": "S41",
+     "mode": "행성런",
+     "approach": 1,
+     "choice": "C",
+     "log": "LOG_S41_C",
+     "minutes": 5
+    },
+    {
+     "id": "13",
+     "v": [
+      12,
+      1,
+      0,
+      3,
+      2
+     ],
+     "bond": 3,
+     "W": true,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "offers": [
+      "S52",
+      "S54"
+     ],
+     "event": "S54",
+     "mode": "현장 선택",
+     "approach": null,
+     "choice": "A",
+     "log": "LOG_S54_A",
+     "minutes": 3
+    },
+    {
+     "id": "14",
+     "v": [
+      12,
+      1,
+      0,
+      3,
+      2
+     ],
+     "bond": 3,
+     "W": true,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "offers": [
+      "S63",
+      "S59"
+     ],
+     "event": "S59",
+     "mode": "감상",
+     "approach": null,
+     "choice": null,
+     "log": "LOG_S59_A",
+     "minutes": 1
+    },
+    {
+     "id": "3-2",
+     "v": [
+      12,
+      1,
+      0,
+      3,
+      2
+     ],
+     "bond": 3,
+     "W": true,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "추격선을 떼고 봉쇄 구간을 달린다."
+    },
+    {
+     "id": "4-1",
+     "v": [
+      12,
+      1,
+      0,
+      3,
+      2
+     ],
+     "bond": 3,
+     "W": true,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "스캐너를 통과한다."
+    },
+    {
+     "id": "4-2",
+     "v": [
+      12,
+      1,
+      0,
+      3,
+      2
+     ],
+     "bond": 3,
+     "W": true,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "두 번 두드리는 소리를 따라간다."
+    },
+    {
+     "id": "4-3",
+     "v": [
+      12,
+      1,
+      0,
+      3,
+      2
+     ],
+     "bond": 3,
+     "W": true,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "복도를 달려 로그와 쇄골 핀을 확인한다."
+    },
+    {
+     "id": "4-4",
+     "v": [
+      13,
+      1,
+      0,
+      3,
+      2
+     ],
+     "bond": 3,
+     "W": true,
+     "T": true,
+     "chain": 0,
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "말로 증언한다."
+    },
+    {
+     "id": "15",
+     "v": [
+      13,
+      1,
+      0,
+      3,
+      2
+     ],
+     "bond": 3,
+     "W": true,
+     "T": true,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "offers": [
+      "S84",
+      "S85"
+     ],
+     "event": "S84",
+     "mode": "감상",
+     "approach": null,
+     "choice": null,
+     "log": "LOG_S84_A",
+     "minutes": 1
+    },
+    {
+     "id": "16",
+     "v": [
+      14,
+      1,
+      0,
+      3,
+      2
+     ],
+     "bond": 3,
+     "W": true,
+     "T": true,
+     "chain": 0,
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "offers": [
+      "S73",
+      "S71"
+     ],
+     "event": "S73",
+     "mode": "플래피",
+     "approach": 1,
+     "choice": "B",
+     "log": "LOG_S73_B",
+     "minutes": 5
+    },
+    {
+     "id": "17",
+     "v": [
+      15,
+      1,
+      0,
+      3,
+      2
+     ],
+     "bond": 3,
+     "W": true,
+     "T": true,
+     "chain": 0,
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "offers": [
+      "S81",
+      "S75"
+     ],
+     "event": "S81",
+     "mode": "현장 선택",
+     "approach": null,
+     "choice": "A",
+     "log": "LOG_S81_A",
+     "minutes": 3
+    },
+    {
+     "id": "18",
+     "v": [
+      15,
+      1,
+      0,
+      3,
+      2
+     ],
+     "bond": 3,
+     "W": true,
+     "T": true,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "offers": [
+      "S88",
+      "S86"
+     ],
+     "event": "S88",
+     "mode": "감상",
+     "approach": null,
+     "choice": null,
+     "log": "LOG_S88_A",
+     "minutes": 1
+    },
+    {
+     "id": "5-1",
+     "v": [
+      15,
+      1,
+      0,
+      3,
+      2
+     ],
+     "bond": 3,
+     "W": true,
+     "T": true,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "화망을 피해 날고 마지막 차단선을 쏜다."
+    },
+    {
+     "id": "5-2",
+     "v": [
+      15,
+      1,
+      0,
+      3,
+      2
+     ],
+     "bond": 3,
+     "W": true,
+     "T": true,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "관문에 닿으면 항해 기록으로 결말이 정해진다."
+    }
+   ],
+   "minutes": [
+    12,
+    22,
+    28,
+    32,
+    24,
+    12
+   ],
+   "beforeVera": [
+    12,
+    1,
+    0,
+    3,
+    2
+   ],
+   "canTruce": true,
+   "support": [
+    "우회 좌표",
+    "저항군 엄호",
+    "베라의 엄호"
+   ],
+   "ending": "A",
+   "swaps": [
+    {
+     "device": "번역기",
+     "end": "A",
+     "elig": true,
+     "talk": true,
+     "v": [
+      15,
+      1,
+      0,
+      3,
+      2
+     ]
+    },
+    {
+     "device": "나침반",
+     "end": "A",
+     "elig": true,
+     "talk": true,
+     "v": [
+      14,
+      1,
+      0,
+      4,
+      2
+     ]
+    },
+    {
+     "device": "저항기",
+     "end": "A",
+     "elig": true,
+     "talk": true,
+     "v": [
+      14,
+      1,
+      1,
+      3,
+      2
+     ]
+    }
+   ],
+   "counterfactual": {
+    "edit": "2-2 이탈",
+    "end": "B",
+    "v": [
+     15,
+     1,
+     1,
+     3,
+     1
+    ],
+    "bond": 3,
+    "W": false,
+    "T": true,
+    "chain": 0,
+    "fx": [
+     "우회 좌표",
+     "저항군 엄호",
+     "베라의 엄호"
+    ]
+   }
+  },
+  {
+   "name": "귀환 최우선",
+   "gear": "나침반",
+   "seekTruce": false,
+   "steps": [
+    {
+     "id": "P-1",
+     "v": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "bond": 0,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "회중시계를 집고 격벽 너머의 소리를 따라 뛴다."
+    },
+    {
+     "id": "P-2",
+     "v": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "bond": 0,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "action": "무너질 곳부터 살펴 오르를 이끈다."
+    },
+    {
+     "id": "P-3",
+     "v": [
+      0,
+      0,
+      1,
+      1,
+      0
+     ],
+     "bond": 0,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "action": "나침반 장착"
+    },
+    {
+     "id": "1-1",
+     "v": [
+      0,
+      0,
+      1,
+      1,
+      0
+     ],
+     "bond": 0,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "엔진을 낮추고 회중시계에 손을 얹는다."
+    },
+    {
+     "id": "01",
+     "v": [
+      1,
+      0,
+      1,
+      1,
+      0
+     ],
+     "bond": 0,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "offers": [
+      "S02",
+      "S01"
+     ],
+     "event": "S01",
+     "mode": "플래피",
+     "approach": 1,
+     "choice": "B",
+     "log": "LOG_S01_B",
+     "minutes": 5
+    },
+    {
+     "id": "02",
+     "v": [
+      1,
+      0,
+      2,
+      1,
+      0
+     ],
+     "bond": 0,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "offers": [
+      "S17",
+      "S20"
+     ],
+     "event": "S17",
+     "mode": "현장 선택",
+     "approach": null,
+     "choice": "C",
+     "log": "LOG_S17_C",
+     "minutes": 3
+    },
+    {
+     "id": "1-2",
+     "v": [
+      1,
+      1,
+      2,
+      1,
+      0
+     ],
+     "bond": 0,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "action": "펄서 좌표만 받아 곧장 떠난다."
+    },
+    {
+     "id": "03",
+     "v": [
+      1,
+      2,
+      2,
+      1,
+      0
+     ],
+     "bond": 0,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "offers": [
+      "S07",
+      "S04"
+     ],
+     "event": "S07",
+     "mode": "플래피",
+     "approach": 2,
+     "choice": "B",
+     "log": "LOG_S07_B",
+     "minutes": 5
+    },
+    {
+     "id": "04",
+     "v": [
+      1,
+      2,
+      2,
+      1,
+      0
+     ],
+     "bond": 0,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "offers": [
+      "S31",
+      "S29"
+     ],
+     "event": "S29",
+     "mode": "감상",
+     "approach": null,
+     "choice": null,
+     "log": "LOG_S29_A",
+     "minutes": 1
+    },
+    {
+     "id": "1-3",
+     "v": [
+      1,
+      2,
+      2,
+      1,
+      0
+     ],
+     "bond": 0,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "파편 사이를 날아 아크-벨에 진입한다."
+    },
+    {
+     "id": "2-1",
+     "v": [
+      1,
+      2,
+      2,
+      1,
+      0
+     ],
+     "bond": 0,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "항구를 가로질러 성도를 조회한다."
+    },
+    {
+     "id": "05",
+     "v": [
+      1,
+      3,
+      2,
+      1,
+      0
+     ],
+     "bond": 0,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "offers": [
+      "S09",
+      "S05"
+     ],
+     "event": "S09",
+     "mode": "행성런",
+     "approach": 1,
+     "choice": "A",
+     "log": "LOG_S09_A",
+     "minutes": 5
+    },
+    {
+     "id": "06",
+     "v": [
+      1,
+      4,
+      2,
+      1,
+      0
+     ],
+     "bond": 0,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "offers": [
+      "S25",
+      "S21"
+     ],
+     "event": "S25",
+     "mode": "현장 선택",
+     "approach": null,
+     "choice": "C",
+     "log": "LOG_S25_C",
+     "minutes": 3
+    },
+    {
+     "id": "2-2",
+     "v": [
+      1,
+      4,
+      2,
+      2,
+      0
+     ],
+     "bond": 0,
+     "W": true,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "action": "상쇄 원리를 자세히 기록한다."
+    },
+    {
+     "id": "07",
+     "v": [
+      1,
+      5,
+      2,
+      2,
+      0
+     ],
+     "bond": 0,
+     "W": true,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "offers": [
+      "S10",
+      "S06"
+     ],
+     "event": "S10",
+     "mode": "플래피",
+     "approach": 2,
+     "choice": "B",
+     "log": "LOG_S10_B",
+     "minutes": 5
+    },
+    {
+     "id": "08",
+     "v": [
+      1,
+      5,
+      2,
+      3,
+      0
+     ],
+     "bond": 0,
+     "W": true,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "offers": [
+      "S28",
+      "S23"
+     ],
+     "event": "S28",
+     "mode": "현장 선택",
+     "approach": null,
+     "choice": "B",
+     "log": "LOG_S28_B",
+     "minutes": 3
+    },
+    {
+     "id": "2-3",
+     "v": [
+      1,
+      6,
+      2,
+      3,
+      0
+     ],
+     "bond": 0,
+     "W": true,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "action": "곧장 출력을 올린다."
+    },
+    {
+     "id": "09",
+     "v": [
+      1,
+      7,
+      2,
+      3,
+      0
+     ],
+     "bond": 0,
+     "W": true,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "offers": [
+      "S49",
+      "S48"
+     ],
+     "event": "S48",
+     "mode": "현장 선택",
+     "approach": null,
+     "choice": "B",
+     "log": "LOG_S48_B",
+     "minutes": 3
+    },
+    {
+     "id": "3-1",
+     "v": [
+      1,
+      7,
+      2,
+      3,
+      0
+     ],
+     "bond": 0,
+     "W": true,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "잔해를 피하고 전방 사격선을 뚫는다."
+    },
+    {
+     "id": "10",
+     "v": [
+      1,
+      8,
+      2,
+      3,
+      0
+     ],
+     "bond": 0,
+     "W": true,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "offers": [
+      "S40",
+      "S42"
+     ],
+     "event": "S40",
+     "mode": "슈팅",
+     "approach": 1,
+     "choice": "A",
+     "log": "LOG_S40_A",
+     "minutes": 5
+    },
+    {
+     "id": "11",
+     "v": [
+      2,
+      8,
+      2,
+      3,
+      0
+     ],
+     "bond": 0,
+     "W": true,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "offers": [
+      "S61",
+      "S51"
+     ],
+     "event": "S51",
+     "mode": "현장 선택",
+     "approach": null,
+     "choice": "C",
+     "log": "LOG_S51_C",
+     "minutes": 3
+    },
+    {
+     "id": "12",
+     "v": [
+      2,
+      9,
+      2,
+      3,
+      0
+     ],
+     "bond": 0,
+     "W": true,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "offers": [
+      "S41",
+      "S46"
+     ],
+     "event": "S41",
+     "mode": "슈팅",
+     "approach": 2,
+     "choice": "B",
+     "log": "LOG_S41_B",
+     "minutes": 5
+    },
+    {
+     "id": "13",
+     "v": [
+      3,
+      9,
+      2,
+      3,
+      0
+     ],
+     "bond": 0,
+     "W": true,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "offers": [
+      "S52",
+      "S54"
+     ],
+     "event": "S54",
+     "mode": "현장 선택",
+     "approach": null,
+     "choice": "A",
+     "log": "LOG_S54_A",
+     "minutes": 3
+    },
+    {
+     "id": "14",
+     "v": [
+      3,
+      9,
+      2,
+      3,
+      0
+     ],
+     "bond": 0,
+     "W": true,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "offers": [
+      "S63",
+      "S59"
+     ],
+     "event": "S63",
+     "mode": "감상",
+     "approach": null,
+     "choice": null,
+     "log": "LOG_S63_A",
+     "minutes": 1
+    },
+    {
+     "id": "3-2",
+     "v": [
+      3,
+      9,
+      2,
+      3,
+      0
+     ],
+     "bond": 0,
+     "W": true,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "추격선을 떼고 봉쇄 구간을 달린다."
+    },
+    {
+     "id": "4-1",
+     "v": [
+      3,
+      9,
+      2,
+      3,
+      0
+     ],
+     "bond": 0,
+     "W": true,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "스캐너를 통과한다."
+    },
+    {
+     "id": "4-2",
+     "v": [
+      3,
+      9,
+      2,
+      3,
+      0
+     ],
+     "bond": 0,
+     "W": true,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "두 번 두드리는 소리를 따라간다."
+    },
+    {
+     "id": "4-3",
+     "v": [
+      3,
+      9,
+      2,
+      3,
+      0
+     ],
+     "bond": 0,
+     "W": true,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "복도를 달려 로그와 쇄골 핀을 확인한다."
+    },
+    {
+     "id": "4-4",
+     "v": [
+      3,
+      10,
+      2,
+      3,
+      0
+     ],
+     "bond": 0,
+     "W": true,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "action": "설득할 수 있지만 셔터를 강제로 연다."
+    },
+    {
+     "id": "15",
+     "v": [
+      3,
+      10,
+      2,
+      3,
+      0
+     ],
+     "bond": 0,
+     "W": true,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "offers": [
+      "S84",
+      "S85"
+     ],
+     "event": "S85",
+     "mode": "감상",
+     "approach": null,
+     "choice": null,
+     "log": "LOG_S85_A",
+     "minutes": 1
+    },
+    {
+     "id": "16",
+     "v": [
+      3,
+      11,
+      2,
+      3,
+      0
+     ],
+     "bond": 0,
+     "W": true,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "offers": [
+      "S73",
+      "S71"
+     ],
+     "event": "S73",
+     "mode": "슈팅",
+     "approach": 2,
+     "choice": "C",
+     "log": "LOG_S73_C",
+     "minutes": 5
+    },
+    {
+     "id": "17",
+     "v": [
+      3,
+      12,
+      2,
+      3,
+      0
+     ],
+     "bond": 0,
+     "W": true,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "offers": [
+      "S81",
+      "S75"
+     ],
+     "event": "S75",
+     "mode": "현장 선택",
+     "approach": null,
+     "choice": "C",
+     "log": "LOG_S75_C",
+     "minutes": 3
+    },
+    {
+     "id": "18",
+     "v": [
+      3,
+      12,
+      2,
+      3,
+      0
+     ],
+     "bond": 0,
+     "W": true,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "offers": [
+      "S88",
+      "S86"
+     ],
+     "event": "S88",
+     "mode": "감상",
+     "approach": null,
+     "choice": null,
+     "log": "LOG_S88_A",
+     "minutes": 1
+    },
+    {
+     "id": "5-1",
+     "v": [
+      3,
+      12,
+      2,
+      3,
+      0
+     ],
+     "bond": 0,
+     "W": true,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "화망을 피해 날고 마지막 차단선을 쏜다."
+    },
+    {
+     "id": "5-2",
+     "v": [
+      3,
+      12,
+      2,
+      3,
+      0
+     ],
+     "bond": 0,
+     "W": true,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "관문에 닿으면 항해 기록으로 결말이 정해진다."
+    }
+   ],
+   "minutes": [
+    12,
+    22,
+    28,
+    32,
+    24,
+    12
+   ],
+   "beforeVera": [
+    3,
+    9,
+    2,
+    3,
+    0
+   ],
+   "canTruce": true,
+   "support": [
+    "교란 대역"
+   ],
+   "ending": "C",
+   "swaps": [
+    {
+     "device": "번역기",
+     "end": "C",
+     "elig": true,
+     "talk": false,
+     "v": [
+      4,
+      12,
+      2,
+      2,
+      0
+     ]
+    },
+    {
+     "device": "나침반",
+     "end": "C",
+     "elig": true,
+     "talk": false,
+     "v": [
+      3,
+      12,
+      2,
+      3,
+      0
+     ]
+    },
+    {
+     "device": "저항기",
+     "end": "C",
+     "elig": true,
+     "talk": false,
+     "v": [
+      3,
+      12,
+      3,
+      2,
+      0
+     ]
+    }
+   ],
+   "counterfactual": {
+    "edit": "4-4 설득",
+    "end": "A",
+    "v": [
+     4,
+     11,
+     2,
+     3,
+     0
+    ],
+    "bond": 0,
+    "W": true,
+    "T": true,
+    "chain": 0,
+    "fx": [
+     "교란 대역",
+     "베라의 엄호"
+    ]
+   }
+  },
+  {
+   "name": "진실 추적",
+   "gear": "나침반",
+   "seekTruce": true,
+   "steps": [
+    {
+     "id": "P-1",
+     "v": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "bond": 0,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "회중시계를 집고 격벽 너머의 소리를 따라 뛴다."
+    },
+    {
+     "id": "P-2",
+     "v": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "bond": 1,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "오르를 부축한다."
+    },
+    {
+     "id": "P-3",
+     "v": [
+      1,
+      0,
+      0,
+      1,
+      0
+     ],
+     "bond": 1,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "action": "나침반 장착"
+    },
+    {
+     "id": "1-1",
+     "v": [
+      1,
+      0,
+      0,
+      1,
+      0
+     ],
+     "bond": 1,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "엔진을 낮추고 회중시계에 손을 얹는다."
+    },
+    {
+     "id": "01",
+     "v": [
+      1,
+      0,
+      0,
+      3,
+      0
+     ],
+     "bond": 1,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      2,
+      0
+     ],
+     "offers": [
+      "S02",
+      "S01"
+     ],
+     "event": "S02",
+     "mode": "비전투",
+     "approach": 2,
+     "choice": "C",
+     "log": "LOG_S02_C",
+     "minutes": 3
+    },
+    {
+     "id": "02",
+     "v": [
+      2,
+      0,
+      0,
+      3,
+      0
+     ],
+     "bond": 1,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "offers": [
+      "S17",
+      "S20"
+     ],
+     "event": "S17",
+     "mode": "현장 선택",
+     "approach": null,
+     "choice": "B",
+     "log": "LOG_S17_B",
+     "minutes": 3
+    },
+    {
+     "id": "1-2",
+     "v": [
+      2,
+      0,
+      0,
+      4,
+      0
+     ],
+     "bond": 2,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "action": "마지막 음성을 남기고 두 번 두드린다."
+    },
+    {
+     "id": "03",
+     "v": [
+      2,
+      0,
+      0,
+      5,
+      0
+     ],
+     "bond": 2,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "offers": [
+      "S07",
+      "S04"
+     ],
+     "event": "S07",
+     "mode": "행성런",
+     "approach": 1,
+     "choice": "C",
+     "log": "LOG_S07_C",
+     "minutes": 5
+    },
+    {
+     "id": "04",
+     "v": [
+      2,
+      0,
+      0,
+      5,
+      0
+     ],
+     "bond": 2,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "offers": [
+      "S31",
+      "S29"
+     ],
+     "event": "S29",
+     "mode": "감상",
+     "approach": null,
+     "choice": null,
+     "log": "LOG_S29_A",
+     "minutes": 1
+    },
+    {
+     "id": "1-3",
+     "v": [
+      2,
+      0,
+      0,
+      5,
+      0
+     ],
+     "bond": 2,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "파편 사이를 날아 아크-벨에 진입한다."
+    },
+    {
+     "id": "2-1",
+     "v": [
+      2,
+      0,
+      0,
+      5,
+      0
+     ],
+     "bond": 2,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "항구를 가로질러 성도를 조회한다."
+    },
+    {
+     "id": "05",
+     "v": [
+      2,
+      0,
+      0,
+      6,
+      0
+     ],
+     "bond": 2,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "offers": [
+      "S09",
+      "S05"
+     ],
+     "event": "S09",
+     "mode": "플래피",
+     "approach": 2,
+     "choice": "C",
+     "log": "LOG_S09_C",
+     "minutes": 5
+    },
+    {
+     "id": "06",
+     "v": [
+      2,
+      0,
+      1,
+      6,
+      0
+     ],
+     "bond": 2,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "offers": [
+      "S25",
+      "S21"
+     ],
+     "event": "S25",
+     "mode": "현장 선택",
+     "approach": null,
+     "choice": "B",
+     "log": "LOG_S25_B",
+     "minutes": 3
+    },
+    {
+     "id": "2-2",
+     "v": [
+      2,
+      0,
+      1,
+      7,
+      0
+     ],
+     "bond": 2,
+     "W": true,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "action": "상쇄 원리를 자세히 기록한다."
+    },
+    {
+     "id": "07",
+     "v": [
+      2,
+      0,
+      2,
+      7,
+      0
+     ],
+     "bond": 2,
+     "W": true,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "offers": [
+      "S10",
+      "S06"
+     ],
+     "event": "S10",
+     "mode": "플래피",
+     "approach": 2,
+     "choice": "C",
+     "log": "LOG_S10_C",
+     "minutes": 5
+    },
+    {
+     "id": "08",
+     "v": [
+      2,
+      0,
+      2,
+      8,
+      0
+     ],
+     "bond": 2,
+     "W": true,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "offers": [
+      "S28",
+      "S23"
+     ],
+     "event": "S28",
+     "mode": "현장 선택",
+     "approach": null,
+     "choice": "B",
+     "log": "LOG_S28_B",
+     "minutes": 3
+    },
+    {
+     "id": "2-3",
+     "v": [
+      3,
+      0,
+      2,
+      8,
+      0
+     ],
+     "bond": 3,
+     "W": true,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "오르의 두드림에 답한다."
+    },
+    {
+     "id": "09",
+     "v": [
+      3,
+      0,
+      2,
+      8,
+      1
+     ],
+     "bond": 3,
+     "W": true,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "offers": [
+      "S49",
+      "S48"
+     ],
+     "event": "S49",
+     "mode": "현장 선택",
+     "approach": null,
+     "choice": "B",
+     "log": "LOG_S49_B",
+     "minutes": 3
+    },
+    {
+     "id": "3-1",
+     "v": [
+      3,
+      0,
+      2,
+      8,
+      1
+     ],
+     "bond": 3,
+     "W": true,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "잔해를 피하고 전방 사격선을 뚫는다."
+    },
+    {
+     "id": "10",
+     "v": [
+      3,
+      0,
+      2,
+      10,
+      1
+     ],
+     "bond": 3,
+     "W": true,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      2,
+      0
+     ],
+     "offers": [
+      "S40",
+      "S42"
+     ],
+     "event": "S40",
+     "mode": "비전투",
+     "approach": 2,
+     "choice": "C",
+     "log": "LOG_S40_C",
+     "minutes": 3
+    },
+    {
+     "id": "11",
+     "v": [
+      3,
+      0,
+      2,
+      12,
+      1
+     ],
+     "bond": 3,
+     "W": true,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      2,
+      0
+     ],
+     "offers": [
+      "S61",
+      "S51"
+     ],
+     "event": "S61",
+     "mode": "현장 선택",
+     "approach": null,
+     "choice": "A",
+     "log": "LOG_S61_A",
+     "minutes": 3
+    },
+    {
+     "id": "12",
+     "v": [
+      3,
+      0,
+      2,
+      13,
+      1
+     ],
+     "bond": 3,
+     "W": true,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "offers": [
+      "S41",
+      "S46"
+     ],
+     "event": "S41",
+     "mode": "행성런",
+     "approach": 1,
+     "choice": "A",
+     "log": "LOG_S41_A",
+     "minutes": 5
+    },
+    {
+     "id": "13",
+     "v": [
+      3,
+      0,
+      2,
+      14,
+      1
+     ],
+     "bond": 3,
+     "W": true,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "offers": [
+      "S52",
+      "S54"
+     ],
+     "event": "S52",
+     "mode": "현장 선택",
+     "approach": null,
+     "choice": "B",
+     "log": "LOG_S52_B",
+     "minutes": 3
+    },
+    {
+     "id": "14",
+     "v": [
+      3,
+      0,
+      2,
+      14,
+      1
+     ],
+     "bond": 3,
+     "W": true,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "offers": [
+      "S63",
+      "S59"
+     ],
+     "event": "S63",
+     "mode": "감상",
+     "approach": null,
+     "choice": null,
+     "log": "LOG_S63_A",
+     "minutes": 1
+    },
+    {
+     "id": "3-2",
+     "v": [
+      3,
+      0,
+      2,
+      14,
+      1
+     ],
+     "bond": 3,
+     "W": true,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "추격선을 떼고 봉쇄 구간을 달린다."
+    },
+    {
+     "id": "4-1",
+     "v": [
+      3,
+      0,
+      2,
+      14,
+      1
+     ],
+     "bond": 3,
+     "W": true,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "스캐너를 통과한다."
+    },
+    {
+     "id": "4-2",
+     "v": [
+      3,
+      0,
+      2,
+      14,
+      1
+     ],
+     "bond": 3,
+     "W": true,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "두 번 두드리는 소리를 따라간다."
+    },
+    {
+     "id": "4-3",
+     "v": [
+      3,
+      0,
+      2,
+      14,
+      1
+     ],
+     "bond": 3,
+     "W": true,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "복도를 달려 로그와 쇄골 핀을 확인한다."
+    },
+    {
+     "id": "4-4",
+     "v": [
+      4,
+      0,
+      2,
+      14,
+      1
+     ],
+     "bond": 3,
+     "W": true,
+     "T": true,
+     "chain": 0,
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "파동 로그와 항적을 보낸다."
+    },
+    {
+     "id": "15",
+     "v": [
+      4,
+      0,
+      2,
+      14,
+      1
+     ],
+     "bond": 3,
+     "W": true,
+     "T": true,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "offers": [
+      "S84",
+      "S85"
+     ],
+     "event": "S84",
+     "mode": "감상",
+     "approach": null,
+     "choice": null,
+     "log": "LOG_S84_A",
+     "minutes": 1
+    },
+    {
+     "id": "16",
+     "v": [
+      4,
+      0,
+      2,
+      14,
+      2
+     ],
+     "bond": 3,
+     "W": true,
+     "T": true,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "offers": [
+      "S73",
+      "S71"
+     ],
+     "event": "S71",
+     "mode": "플래피",
+     "approach": 1,
+     "choice": "B",
+     "log": "LOG_S71_B",
+     "minutes": 5
+    },
+    {
+     "id": "17",
+     "v": [
+      4,
+      0,
+      3,
+      14,
+      2
+     ],
+     "bond": 3,
+     "W": true,
+     "T": true,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "offers": [
+      "S81",
+      "S75"
+     ],
+     "event": "S81",
+     "mode": "현장 선택",
+     "approach": null,
+     "choice": "C",
+     "log": "LOG_S81_C",
+     "minutes": 3
+    },
+    {
+     "id": "18",
+     "v": [
+      4,
+      0,
+      3,
+      14,
+      2
+     ],
+     "bond": 3,
+     "W": true,
+     "T": true,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "offers": [
+      "S88",
+      "S86"
+     ],
+     "event": "S86",
+     "mode": "감상",
+     "approach": null,
+     "choice": null,
+     "log": "LOG_S86_A",
+     "minutes": 1
+    },
+    {
+     "id": "5-1",
+     "v": [
+      4,
+      0,
+      3,
+      14,
+      2
+     ],
+     "bond": 3,
+     "W": true,
+     "T": true,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "화망을 피해 날고 마지막 차단선을 쏜다."
+    },
+    {
+     "id": "5-2",
+     "v": [
+      4,
+      0,
+      3,
+      14,
+      2
+     ],
+     "bond": 3,
+     "W": true,
+     "T": true,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "관문에 닿으면 항해 기록으로 결말이 정해진다."
+    }
+   ],
+   "minutes": [
+    12,
+    20,
+    28,
+    30,
+    24,
+    12
+   ],
+   "beforeVera": [
+    3,
+    0,
+    2,
+    14,
+    1
+   ],
+   "canTruce": true,
+   "support": [
+    "교란 대역",
+    "봉쇄 사각",
+    "베라의 엄호"
+   ],
+   "ending": "B",
+   "swaps": [
+    {
+     "device": "번역기",
+     "end": "B",
+     "elig": true,
+     "talk": true,
+     "v": [
+      5,
+      0,
+      3,
+      13,
+      2
+     ]
+    },
+    {
+     "device": "나침반",
+     "end": "B",
+     "elig": true,
+     "talk": true,
+     "v": [
+      4,
+      0,
+      3,
+      14,
+      2
+     ]
+    },
+    {
+     "device": "저항기",
+     "end": "B",
+     "elig": true,
+     "talk": true,
+     "v": [
+      4,
+      0,
+      4,
+      13,
+      2
+     ]
+    }
+   ],
+   "counterfactual": {
+    "edit": "방문 12 S41 C",
+    "end": "B",
+    "v": [
+     5,
+     0,
+     3,
+     13,
+     2
+    ],
+    "bond": 3,
+    "W": true,
+    "T": true,
+    "chain": 0,
+    "fx": [
+     "교란 대역",
+     "봉쇄 사각",
+     "베라의 엄호"
+    ]
+   }
+  },
+  {
+   "name": "거리 두기",
+   "gear": "저항기",
+   "seekTruce": true,
+   "steps": [
+    {
+     "id": "P-1",
+     "v": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "bond": 0,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "회중시계를 집고 격벽 너머의 소리를 따라 뛴다."
+    },
+    {
+     "id": "P-2",
+     "v": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "bond": 0,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "action": "무너질 곳부터 살펴 오르를 이끈다."
+    },
+    {
+     "id": "P-3",
+     "v": [
+      0,
+      0,
+      2,
+      0,
+      0
+     ],
+     "bond": 0,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "action": "저항기 장착"
+    },
+    {
+     "id": "1-1",
+     "v": [
+      0,
+      0,
+      2,
+      0,
+      0
+     ],
+     "bond": 0,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "엔진을 낮추고 회중시계에 손을 얹는다."
+    },
+    {
+     "id": "01",
+     "v": [
+      0,
+      0,
+      3,
+      1,
+      0
+     ],
+     "bond": 0,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      1,
+      1,
+      0
+     ],
+     "offers": [
+      "S02",
+      "S01"
+     ],
+     "event": "S02",
+     "mode": "비전투",
+     "approach": 2,
+     "choice": "B",
+     "log": "LOG_S02_B",
+     "minutes": 3
+    },
+    {
+     "id": "02",
+     "v": [
+      0,
+      0,
+      4,
+      1,
+      0
+     ],
+     "bond": 0,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "offers": [
+      "S17",
+      "S20"
+     ],
+     "event": "S17",
+     "mode": "현장 선택",
+     "approach": null,
+     "choice": "C",
+     "log": "LOG_S17_C",
+     "minutes": 3
+    },
+    {
+     "id": "1-2",
+     "v": [
+      0,
+      1,
+      4,
+      1,
+      0
+     ],
+     "bond": 0,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "action": "펄서 좌표만 받아 곧장 떠난다."
+    },
+    {
+     "id": "03",
+     "v": [
+      0,
+      2,
+      4,
+      1,
+      0
+     ],
+     "bond": 0,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "offers": [
+      "S07",
+      "S04"
+     ],
+     "event": "S07",
+     "mode": "행성런",
+     "approach": 1,
+     "choice": "B",
+     "log": "LOG_S07_B",
+     "minutes": 5
+    },
+    {
+     "id": "04",
+     "v": [
+      0,
+      2,
+      4,
+      1,
+      0
+     ],
+     "bond": 0,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "offers": [
+      "S31",
+      "S29"
+     ],
+     "event": "S31",
+     "mode": "감상",
+     "approach": null,
+     "choice": null,
+     "log": "LOG_S31_A",
+     "minutes": 1
+    },
+    {
+     "id": "1-3",
+     "v": [
+      0,
+      2,
+      4,
+      1,
+      0
+     ],
+     "bond": 0,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "파편 사이를 날아 아크-벨에 진입한다."
+    },
+    {
+     "id": "2-1",
+     "v": [
+      0,
+      2,
+      4,
+      1,
+      0
+     ],
+     "bond": 0,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "항구를 가로질러 성도를 조회한다."
+    },
+    {
+     "id": "05",
+     "v": [
+      0,
+      2,
+      5,
+      1,
+      0
+     ],
+     "bond": 0,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "offers": [
+      "S09",
+      "S05"
+     ],
+     "event": "S05",
+     "mode": "행성런",
+     "approach": 1,
+     "choice": "C",
+     "log": "LOG_S05_C",
+     "minutes": 5
+    },
+    {
+     "id": "06",
+     "v": [
+      1,
+      2,
+      5,
+      1,
+      0
+     ],
+     "bond": 0,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "offers": [
+      "S25",
+      "S21"
+     ],
+     "event": "S21",
+     "mode": "현장 선택",
+     "approach": null,
+     "choice": "A",
+     "log": "LOG_S21_A",
+     "minutes": 3
+    },
+    {
+     "id": "2-2",
+     "v": [
+      1,
+      2,
+      6,
+      1,
+      0
+     ],
+     "bond": 0,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "action": "기록을 남기지 않고 나간다."
+    },
+    {
+     "id": "07",
+     "v": [
+      1,
+      2,
+      7,
+      1,
+      0
+     ],
+     "bond": 0,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "offers": [
+      "S10",
+      "S06"
+     ],
+     "event": "S10",
+     "mode": "플래피",
+     "approach": 2,
+     "choice": "C",
+     "log": "LOG_S10_C",
+     "minutes": 5
+    },
+    {
+     "id": "08",
+     "v": [
+      1,
+      2,
+      8,
+      1,
+      0
+     ],
+     "bond": 0,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "offers": [
+      "S28",
+      "S23"
+     ],
+     "event": "S23",
+     "mode": "현장 선택",
+     "approach": null,
+     "choice": "C",
+     "log": "LOG_S23_C",
+     "minutes": 3
+    },
+    {
+     "id": "2-3",
+     "v": [
+      1,
+      3,
+      8,
+      1,
+      0
+     ],
+     "bond": 0,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "action": "곧장 출력을 올린다."
+    },
+    {
+     "id": "09",
+     "v": [
+      1,
+      3,
+      8,
+      1,
+      1
+     ],
+     "bond": 0,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "offers": [
+      "S49",
+      "S48"
+     ],
+     "event": "S49",
+     "mode": "현장 선택",
+     "approach": null,
+     "choice": "B",
+     "log": "LOG_S49_B",
+     "minutes": 3
+    },
+    {
+     "id": "3-1",
+     "v": [
+      1,
+      3,
+      8,
+      1,
+      1
+     ],
+     "bond": 0,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "잔해를 피하고 전방 사격선을 뚫는다."
+    },
+    {
+     "id": "10",
+     "v": [
+      1,
+      3,
+      9,
+      1,
+      1
+     ],
+     "bond": 0,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "offers": [
+      "S40",
+      "S42"
+     ],
+     "event": "S40",
+     "mode": "슈팅",
+     "approach": 1,
+     "choice": "B",
+     "log": "LOG_S40_B",
+     "minutes": 5
+    },
+    {
+     "id": "11",
+     "v": [
+      1,
+      3,
+      10,
+      1,
+      1
+     ],
+     "bond": 0,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "offers": [
+      "S61",
+      "S51"
+     ],
+     "event": "S51",
+     "mode": "현장 선택",
+     "approach": null,
+     "choice": "B",
+     "log": "LOG_S51_B",
+     "minutes": 3
+    },
+    {
+     "id": "12",
+     "v": [
+      1,
+      3,
+      11,
+      1,
+      1
+     ],
+     "bond": 0,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "offers": [
+      "S41",
+      "S46"
+     ],
+     "event": "S46",
+     "mode": "행성런",
+     "approach": 2,
+     "choice": "B",
+     "log": "LOG_S46_B",
+     "minutes": 5
+    },
+    {
+     "id": "13",
+     "v": [
+      1,
+      3,
+      11,
+      2,
+      1
+     ],
+     "bond": 0,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "offers": [
+      "S52",
+      "S54"
+     ],
+     "event": "S52",
+     "mode": "현장 선택",
+     "approach": null,
+     "choice": "B",
+     "log": "LOG_S52_B",
+     "minutes": 3
+    },
+    {
+     "id": "14",
+     "v": [
+      1,
+      3,
+      11,
+      2,
+      1
+     ],
+     "bond": 0,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "offers": [
+      "S63",
+      "S59"
+     ],
+     "event": "S63",
+     "mode": "감상",
+     "approach": null,
+     "choice": null,
+     "log": "LOG_S63_A",
+     "minutes": 1
+    },
+    {
+     "id": "3-2",
+     "v": [
+      1,
+      3,
+      11,
+      2,
+      1
+     ],
+     "bond": 0,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "추격선을 떼고 봉쇄 구간을 달린다."
+    },
+    {
+     "id": "4-1",
+     "v": [
+      1,
+      3,
+      11,
+      2,
+      1
+     ],
+     "bond": 0,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "스캐너를 통과한다."
+    },
+    {
+     "id": "4-2",
+     "v": [
+      1,
+      3,
+      11,
+      2,
+      1
+     ],
+     "bond": 0,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "두 번 두드리는 소리를 따라간다."
+    },
+    {
+     "id": "4-3",
+     "v": [
+      1,
+      3,
+      11,
+      2,
+      1
+     ],
+     "bond": 0,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "복도를 달려 로그와 쇄골 핀을 확인한다."
+    },
+    {
+     "id": "4-4",
+     "v": [
+      1,
+      4,
+      11,
+      2,
+      1
+     ],
+     "bond": 0,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "action": "증명이 부족해 셔터를 뚫는다."
+    },
+    {
+     "id": "15",
+     "v": [
+      1,
+      4,
+      11,
+      2,
+      1
+     ],
+     "bond": 0,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "offers": [
+      "S84",
+      "S85"
+     ],
+     "event": "S85",
+     "mode": "감상",
+     "approach": null,
+     "choice": null,
+     "log": "LOG_S85_A",
+     "minutes": 1
+    },
+    {
+     "id": "16",
+     "v": [
+      1,
+      5,
+      11,
+      2,
+      1
+     ],
+     "bond": 0,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "offers": [
+      "S73",
+      "S71"
+     ],
+     "event": "S73",
+     "mode": "플래피",
+     "approach": 1,
+     "choice": "C",
+     "log": "LOG_S73_C",
+     "minutes": 5
+    },
+    {
+     "id": "17",
+     "v": [
+      1,
+      5,
+      12,
+      2,
+      1
+     ],
+     "bond": 0,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "offers": [
+      "S81",
+      "S75"
+     ],
+     "event": "S81",
+     "mode": "현장 선택",
+     "approach": null,
+     "choice": "C",
+     "log": "LOG_S81_C",
+     "minutes": 3
+    },
+    {
+     "id": "18",
+     "v": [
+      1,
+      5,
+      12,
+      2,
+      1
+     ],
+     "bond": 0,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "offers": [
+      "S88",
+      "S86"
+     ],
+     "event": "S88",
+     "mode": "감상",
+     "approach": null,
+     "choice": null,
+     "log": "LOG_S88_A",
+     "minutes": 1
+    },
+    {
+     "id": "5-1",
+     "v": [
+      1,
+      5,
+      12,
+      2,
+      1
+     ],
+     "bond": 0,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "화망을 피해 날고 마지막 차단선을 쏜다."
+    },
+    {
+     "id": "5-2",
+     "v": [
+      1,
+      5,
+      12,
+      2,
+      1
+     ],
+     "bond": 0,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "관문에 닿으면 항해 기록으로 결말이 정해진다."
+    }
+   ],
+   "minutes": [
+    12,
+    20,
+    28,
+    32,
+    24,
+    12
+   ],
+   "beforeVera": [
+    1,
+    3,
+    11,
+    2,
+    1
+   ],
+   "canTruce": false,
+   "support": [],
+   "ending": "D",
+   "swaps": [
+    {
+     "device": "번역기",
+     "end": "D",
+     "elig": true,
+     "talk": true,
+     "v": [
+      3,
+      4,
+      11,
+      2,
+      1
+     ]
+    },
+    {
+     "device": "나침반",
+     "end": "D",
+     "elig": true,
+     "talk": true,
+     "v": [
+      2,
+      4,
+      11,
+      3,
+      1
+     ]
+    },
+    {
+     "device": "저항기",
+     "end": "D",
+     "elig": false,
+     "talk": false,
+     "v": [
+      1,
+      5,
+      12,
+      2,
+      1
+     ]
+    }
+   ],
+   "counterfactual": {
+    "edit": "P-2 부축과 2-3 응답",
+    "end": "B",
+    "v": [
+     4,
+     3,
+     11,
+     2,
+     1
+    ],
+    "bond": 2,
+    "W": false,
+    "T": true,
+    "chain": 0,
+    "fx": [
+     "베라의 엄호"
+    ]
+   }
+  },
+  {
+   "name": "규소 공존",
+   "gear": "저항기",
+   "seekTruce": true,
+   "steps": [
+    {
+     "id": "P-1",
+     "v": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "bond": 0,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "회중시계를 집고 격벽 너머의 소리를 따라 뛴다."
+    },
+    {
+     "id": "P-2",
+     "v": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "bond": 1,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "오르를 부축한다."
+    },
+    {
+     "id": "P-3",
+     "v": [
+      1,
+      0,
+      1,
+      0,
+      0
+     ],
+     "bond": 1,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "action": "저항기 장착"
+    },
+    {
+     "id": "1-1",
+     "v": [
+      1,
+      0,
+      1,
+      0,
+      0
+     ],
+     "bond": 1,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "엔진을 낮추고 회중시계에 손을 얹는다."
+    },
+    {
+     "id": "01",
+     "v": [
+      2,
+      0,
+      1,
+      0,
+      0
+     ],
+     "bond": 1,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "offers": [
+      "S02",
+      "S01"
+     ],
+     "event": "S02",
+     "mode": "플래피",
+     "approach": 1,
+     "choice": "A",
+     "log": "LOG_S02_A",
+     "minutes": 5
+    },
+    {
+     "id": "02",
+     "v": [
+      2,
+      0,
+      1,
+      1,
+      1
+     ],
+     "bond": 1,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      1
+     ],
+     "offers": [
+      "S17",
+      "S20"
+     ],
+     "event": "S17",
+     "mode": "현장 선택",
+     "approach": null,
+     "choice": "A",
+     "log": "LOG_S17_A",
+     "minutes": 3
+    },
+    {
+     "id": "1-2",
+     "v": [
+      2,
+      0,
+      1,
+      2,
+      1
+     ],
+     "bond": 2,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "action": "마지막 음성을 남기고 두 번 두드린다."
+    },
+    {
+     "id": "03",
+     "v": [
+      2,
+      0,
+      1,
+      3,
+      1
+     ],
+     "bond": 2,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "offers": [
+      "S07",
+      "S04"
+     ],
+     "event": "S04",
+     "mode": "플래피",
+     "approach": 2,
+     "choice": "C",
+     "log": "LOG_S04_C",
+     "minutes": 5
+    },
+    {
+     "id": "04",
+     "v": [
+      2,
+      0,
+      1,
+      3,
+      1
+     ],
+     "bond": 2,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "offers": [
+      "S31",
+      "S29"
+     ],
+     "event": "S31",
+     "mode": "감상",
+     "approach": null,
+     "choice": null,
+     "log": "LOG_S31_A",
+     "minutes": 1
+    },
+    {
+     "id": "1-3",
+     "v": [
+      2,
+      0,
+      1,
+      3,
+      1
+     ],
+     "bond": 2,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "파편 사이를 날아 아크-벨에 진입한다."
+    },
+    {
+     "id": "2-1",
+     "v": [
+      2,
+      0,
+      1,
+      3,
+      1
+     ],
+     "bond": 2,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "항구를 가로질러 성도를 조회한다."
+    },
+    {
+     "id": "05",
+     "v": [
+      3,
+      0,
+      1,
+      3,
+      1
+     ],
+     "bond": 2,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "offers": [
+      "S09",
+      "S05"
+     ],
+     "event": "S09",
+     "mode": "플래피",
+     "approach": 2,
+     "choice": "B",
+     "log": "LOG_S09_B",
+     "minutes": 5
+    },
+    {
+     "id": "06",
+     "v": [
+      4,
+      0,
+      1,
+      3,
+      1
+     ],
+     "bond": 2,
+     "W": false,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "offers": [
+      "S25",
+      "S21"
+     ],
+     "event": "S21",
+     "mode": "현장 선택",
+     "approach": null,
+     "choice": "A",
+     "log": "LOG_S21_A",
+     "minutes": 3
+    },
+    {
+     "id": "2-2",
+     "v": [
+      4,
+      0,
+      1,
+      3,
+      2
+     ],
+     "bond": 2,
+     "W": true,
+     "T": false,
+     "chain": 0,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "action": "원리만 남기고 내 몸에 대한 질문을 접는다."
+    },
+    {
+     "id": "07",
+     "v": [
+      4,
+      0,
+      1,
+      4,
+      3
+     ],
+     "bond": 2,
+     "W": true,
+     "T": false,
+     "chain": 1,
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      1
+     ],
+     "offers": [
+      "S10",
+      "S06"
+     ],
+     "event": "S10",
+     "mode": "플래피",
+     "approach": 2,
+     "choice": "A",
+     "log": "LOG_S10_A",
+     "minutes": 5
+    },
+    {
+     "id": "08",
+     "v": [
+      4,
+      0,
+      1,
+      5,
+      3
+     ],
+     "bond": 2,
+     "W": true,
+     "T": false,
+     "chain": 1,
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "offers": [
+      "S28",
+      "S23"
+     ],
+     "event": "S28",
+     "mode": "현장 선택",
+     "approach": null,
+     "choice": "B",
+     "log": "LOG_S28_B",
+     "minutes": 3
+    },
+    {
+     "id": "2-3",
+     "v": [
+      5,
+      0,
+      1,
+      5,
+      3
+     ],
+     "bond": 3,
+     "W": true,
+     "T": false,
+     "chain": 1,
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "오르의 두드림에 답한다."
+    },
+    {
+     "id": "09",
+     "v": [
+      6,
+      0,
+      1,
+      5,
+      3
+     ],
+     "bond": 3,
+     "W": true,
+     "T": false,
+     "chain": 1,
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "offers": [
+      "S49",
+      "S48"
+     ],
+     "event": "S49",
+     "mode": "현장 선택",
+     "approach": null,
+     "choice": "A",
+     "log": "LOG_S49_A",
+     "minutes": 3
+    },
+    {
+     "id": "3-1",
+     "v": [
+      6,
+      0,
+      1,
+      5,
+      3
+     ],
+     "bond": 3,
+     "W": true,
+     "T": false,
+     "chain": 1,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "잔해를 피하고 전방 사격선을 뚫는다."
+    },
+    {
+     "id": "10",
+     "v": [
+      6,
+      0,
+      1,
+      6,
+      3
+     ],
+     "bond": 3,
+     "W": true,
+     "T": false,
+     "chain": 1,
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "offers": [
+      "S40",
+      "S42"
+     ],
+     "event": "S40",
+     "mode": "슈팅",
+     "approach": 1,
+     "choice": "C",
+     "log": "LOG_S40_C",
+     "minutes": 5
+    },
+    {
+     "id": "11",
+     "v": [
+      6,
+      0,
+      1,
+      8,
+      3
+     ],
+     "bond": 3,
+     "W": true,
+     "T": false,
+     "chain": 1,
+     "delta": [
+      0,
+      0,
+      0,
+      2,
+      0
+     ],
+     "offers": [
+      "S61",
+      "S51"
+     ],
+     "event": "S61",
+     "mode": "현장 선택",
+     "approach": null,
+     "choice": "A",
+     "log": "LOG_S61_A",
+     "minutes": 3
+    },
+    {
+     "id": "12",
+     "v": [
+      7,
+      0,
+      1,
+      9,
+      3
+     ],
+     "bond": 3,
+     "W": true,
+     "T": false,
+     "chain": 2,
+     "delta": [
+      1,
+      0,
+      0,
+      1,
+      0
+     ],
+     "offers": [
+      "S58",
+      "S41"
+     ],
+     "event": "S58",
+     "mode": "플래피",
+     "approach": 2,
+     "choice": "A",
+     "log": "LOG_S58_A",
+     "minutes": 5
+    },
+    {
+     "id": "13",
+     "v": [
+      7,
+      0,
+      1,
+      10,
+      3
+     ],
+     "bond": 3,
+     "W": true,
+     "T": false,
+     "chain": 2,
+     "delta": [
+      0,
+      0,
+      0,
+      1,
+      0
+     ],
+     "offers": [
+      "S52",
+      "S54"
+     ],
+     "event": "S52",
+     "mode": "현장 선택",
+     "approach": null,
+     "choice": "B",
+     "log": "LOG_S52_B",
+     "minutes": 3
+    },
+    {
+     "id": "14",
+     "v": [
+      7,
+      0,
+      1,
+      10,
+      3
+     ],
+     "bond": 3,
+     "W": true,
+     "T": false,
+     "chain": 2,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "offers": [
+      "S63",
+      "S59"
+     ],
+     "event": "S59",
+     "mode": "감상",
+     "approach": null,
+     "choice": null,
+     "log": "LOG_S59_A",
+     "minutes": 1
+    },
+    {
+     "id": "3-2",
+     "v": [
+      7,
+      0,
+      1,
+      10,
+      3
+     ],
+     "bond": 3,
+     "W": true,
+     "T": false,
+     "chain": 2,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "추격선을 떼고 봉쇄 구간을 달린다."
+    },
+    {
+     "id": "4-1",
+     "v": [
+      7,
+      0,
+      1,
+      10,
+      3
+     ],
+     "bond": 3,
+     "W": true,
+     "T": false,
+     "chain": 2,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "스캐너를 통과한다."
+    },
+    {
+     "id": "4-2",
+     "v": [
+      7,
+      0,
+      1,
+      10,
+      3
+     ],
+     "bond": 3,
+     "W": true,
+     "T": false,
+     "chain": 2,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "두 번 두드리는 소리를 따라간다."
+    },
+    {
+     "id": "4-3",
+     "v": [
+      7,
+      0,
+      1,
+      10,
+      3
+     ],
+     "bond": 3,
+     "W": true,
+     "T": false,
+     "chain": 2,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "복도를 달려 로그와 쇄골 핀을 확인한다."
+    },
+    {
+     "id": "4-4",
+     "v": [
+      8,
+      0,
+      1,
+      10,
+      3
+     ],
+     "bond": 3,
+     "W": true,
+     "T": true,
+     "chain": 2,
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "타 버린 장치와 로그를 내민다."
+    },
+    {
+     "id": "15",
+     "v": [
+      8,
+      0,
+      1,
+      10,
+      3
+     ],
+     "bond": 3,
+     "W": true,
+     "T": true,
+     "chain": 2,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "offers": [
+      "S84",
+      "S85"
+     ],
+     "event": "S84",
+     "mode": "감상",
+     "approach": null,
+     "choice": null,
+     "log": "LOG_S84_A",
+     "minutes": 1
+    },
+    {
+     "id": "16",
+     "v": [
+      9,
+      0,
+      1,
+      11,
+      3
+     ],
+     "bond": 3,
+     "W": true,
+     "T": true,
+     "chain": 3,
+     "delta": [
+      1,
+      0,
+      0,
+      1,
+      0
+     ],
+     "offers": [
+      "S73",
+      "S71"
+     ],
+     "event": "S73",
+     "mode": "플래피",
+     "approach": 1,
+     "choice": "A",
+     "log": "LOG_S73_A",
+     "minutes": 5
+    },
+    {
+     "id": "17",
+     "v": [
+      10,
+      0,
+      1,
+      11,
+      3
+     ],
+     "bond": 3,
+     "W": true,
+     "T": true,
+     "chain": 3,
+     "delta": [
+      1,
+      0,
+      0,
+      0,
+      0
+     ],
+     "offers": [
+      "S81",
+      "S75"
+     ],
+     "event": "S81",
+     "mode": "현장 선택",
+     "approach": null,
+     "choice": "A",
+     "log": "LOG_S81_A",
+     "minutes": 3
+    },
+    {
+     "id": "18",
+     "v": [
+      10,
+      0,
+      1,
+      11,
+      3
+     ],
+     "bond": 3,
+     "W": true,
+     "T": true,
+     "chain": 4,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "offers": [
+      "S87",
+      "S88"
+     ],
+     "event": "S87",
+     "mode": "감상",
+     "approach": null,
+     "choice": null,
+     "log": "LOG_S87_A",
+     "minutes": 1
+    },
+    {
+     "id": "5-1",
+     "v": [
+      10,
+      0,
+      1,
+      11,
+      3
+     ],
+     "bond": 3,
+     "W": true,
+     "T": true,
+     "chain": 4,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "화망을 피해 날고 마지막 차단선을 쏜다."
+    },
+    {
+     "id": "5-2",
+     "v": [
+      10,
+      0,
+      1,
+      11,
+      3
+     ],
+     "bond": 3,
+     "W": true,
+     "T": true,
+     "chain": 4,
+     "delta": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "action": "관문에 닿으면 항해 기록으로 결말이 정해진다."
+    }
+   ],
+   "minutes": [
+    12,
+    22,
+    28,
+    32,
+    24,
+    12
+   ],
+   "beforeVera": [
+    7,
+    0,
+    1,
+    10,
+    3
+   ],
+   "canTruce": true,
+   "support": [
+    "교란 대역",
+    "저항군 엄호",
+    "베라의 엄호"
+   ],
+   "ending": "E",
+   "swaps": [
+    {
+     "device": "번역기",
+     "end": "E",
+     "elig": true,
+     "talk": true,
+     "v": [
+      11,
+      0,
+      0,
+      11,
+      3
+     ]
+    },
+    {
+     "device": "나침반",
+     "end": "E",
+     "elig": true,
+     "talk": true,
+     "v": [
+      10,
+      0,
+      0,
+      12,
+      3
+     ]
+    },
+    {
+     "device": "저항기",
+     "end": "E",
+     "elig": true,
+     "talk": true,
+     "v": [
+      10,
+      0,
+      1,
+      11,
+      3
+     ]
+    }
+   ],
+   "counterfactual": {
+    "edit": "방문 02 S17 B",
+    "end": "A",
+    "v": [
+     11,
+     0,
+     1,
+     10,
+     2
+    ],
+    "bond": 3,
+    "W": true,
+    "T": true,
+    "chain": 4,
+    "fx": [
+     "교란 대역",
+     "저항군 엄호",
+     "베라의 엄호"
+    ]
+   }
+  }
+ ]
+}
